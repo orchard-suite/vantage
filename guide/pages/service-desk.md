@@ -39,7 +39,7 @@ A note for the team is not on the page of the person who asked, and not in their
 5. **The work happens.** If it takes real work, the request becomes an [item](view:items), or joins one. It then says how far that work is.
 6. **It ends.** The request is **Resolved**, and everyone who asked for it gets an email that says what was done.
 
-If the answer does not help, the person says so on the page, and the request opens again.
+That email asks **Did this solve it?** If the answer is no, the request opens again.
 
 ## See what you have from the first day {#what-you-have}
 
@@ -76,6 +76,9 @@ All of this is there as soon as your space exists. What needs a switch or a sett
 | Make your own types, each with its own form and owner | [Choose what people can ask for](view:set-up-a-desk#types) |
 | Have someone approve a request first | [Requests that need a yes first](view:set-up-a-desk#approvers) |
 | Sort the people who ask into groups | [Groups](view:set-up-a-desk#who-asks) |
+| Decide how the desk works, one plain question at a time | [The Playbook](view:playbook#decide) |
+| Have the steps for a common problem on the ticket | [Follow the steps on a ticket](view:playbook#steps) |
+| Hear from each customer if it is solved, and how it went | [Ask customers if it is solved](view:playbook#ask-when-solved) |
 | Promise how fast you answer, in working hours | [Promise how fast you answer](view:set-up-a-desk#promises) |
 | Have a yes start an action that does the work | [Let an action do the work](view:set-up-a-desk#by-action) |
 | Ask Sprout to look for the cause | [Find out what is wrong](view:desk-with-sprout#find-the-cause) |
@@ -91,6 +94,7 @@ Everything else in Vantage works on a request too: [comments](view:comments), [s
 | **The person who asked** | Says what is wrong, answers your questions, and says if it is solved |
 | **The team** | Reads each request, answers it, and does the work |
 | **The owner of the request** | The one person who sees to it that it gets an answer |
+| **The person who runs the desk** | Decides how the desk works, in its [Playbook](view:playbook) |
 | **The owner of the space** | Chooses who can ask, the types, the groups, and the promises |
 | **Someone who approves** | Says yes or no to a request that needs it, such as one that costs money |
 | **A stakeholder** | Reads the open requests and what the team plans, and changes nothing |
@@ -127,6 +131,8 @@ There are [badges](view:badges) for what you learn and do here. Open your profil
 | **Note for the team** | A note your team reads. It is not on the asker's page |
 | **Reply to the asker** | A note the asker gets by email |
 | **Help pages** | Pages of your space that answer what people ask most |
+| **Playbook** | How your desk works, in plain sentences. The person who runs the desk decides it |
+| **Play** | A short list of steps for something that comes in again and again |
 
 ## What each state means {#states}
 
@@ -136,7 +142,7 @@ There are [badges](view:badges) for what you learn and do here. Open your profil
 | **With the triage agent** | An agent is sorting it | It goes to **Triaged**, or back to **New** with a note |
 | **Triaged** | It has an owner, a size, and a type | A person decides |
 | **Under way** | The team said yes. Once the work has a stage of its own, the request says that instead, such as **Building** | It is resolved when the work is done |
-| **Resolved** | The person has what they asked for | They can answer back, and it is **New** again |
+| **Resolved** | The team is done, and the person is asked if it is solved | If they say no, it is **New** again |
 | **Declined** | The team said no, and why | They can answer back, and it is **New** again |
 | **Duplicate** | It is the same as another request | The people who asked follow the other one |
 | **Withdrawn** | The person who asked took it back | Nothing |

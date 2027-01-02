@@ -888,9 +888,28 @@ features:
   surfaces:
     api:
     - GET /api/v1/service-desk/calls
+    - POST /api/v1/service-desk/called
+    - GET /api/v1/service-desk/draft
+    - POST /api/v1/service-desk/draft
     - POST /api/v1/service-desk/hand
+    - POST /api/v1/service-desk/step
     - POST /api/v1/service-desk/take
     pages: [/desk]
+- id: desk-playbook
+  title: The Playbook of a desk
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - PUT /api/v1/playbook/:space/:question
+    - GET /api/v1/playbook/:space/:question/changes
+    - GET /api/v1/playbook/:space/plays
+    - POST /api/v1/playbook/:space/plays
+    - PUT /api/v1/playbook/:space/plays/:play
+    - DELETE /api/v1/playbook/:space/plays/:play
+    - POST /api/v1/playbook/:space/read
+    pages: [/playbook/:space, /playbook/:space/plays, /playbook/:space/plays/:play, /playbook/:space/:question]
+    jobs: [desk-quiet]
 - id: desk-roster
   title: Who works a desk
   domain: desk
@@ -914,6 +933,7 @@ features:
     - GET /api/v1/intake
     - POST /api/v1/items/:item/align
     - POST /api/v1/items/:item/askers
+    - POST /api/v1/items/:item/rating
     - POST /api/v1/items/:item/suggest
     - GET /api/v1/catalog/things
     - "GET /api/v1/catalog/things/:kind/:key{.+}"
@@ -924,7 +944,9 @@ features:
     - POST /api/v1/requests/route
     - GET /api/v1/requests/:space
     - POST /api/v1/requests/:space/answers
-    pages: [/request, /request/:at, "/catalog/:kind/:key{.+}"]
+    - "POST /solved/:said{yes|no}/:token"
+    - POST /solved/rate/:token
+    pages: [/request, /request/:at, "/catalog/:kind/:key{.+}", "/solved/:said{yes|no}/:token"]
     jobs: [job-intake, note-mail, target-notice]
 - id: insights
   title: Insights

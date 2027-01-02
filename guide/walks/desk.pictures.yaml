@@ -33,6 +33,15 @@ pictures:
     size: {width: 1100, height: 2400}
     of: 'css #sp-desk'
     pad: 8
+  # The Playbook, as the desk reads it and as its manager decides it
+  - {name: playbook-team, at: /playbook/shop-support, size: {width: 1300, height: 1300}, crop: {height: 900}, headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}}
+  - {name: playbook-news, at: /desk, size: {width: 1300, height: 1100}, of: 'css .qd-new', pad: 14, marks: [{before: 'css .qd-new a'}, {after: 'css .qd-new button'}], headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}}
+  - {name: playbook-steps, at: /w/shop-support/work/SUP-3, size: {width: 1300, height: 900}, of: 'css .ps-card', pad: 14, marks: [{after: 'css .ps-list li >> nth=0'}, {after: 'css .ps-list li >> nth=1'}, {after: 'css .ps-list li >> nth=2'}, {after: 'css .ps-list li >> nth=3'}], headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}}
+  - {name: playbook-parts, at: /playbook/shop-support, size: {width: 1300, height: 1300}, crop: {height: 960}, headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
+  - {name: playbook-question, at: /playbook/shop-support/chase, size: {width: 1500, height: 1000}, crop: {height: 780}, steps: [{press: 'css .pbk-pick >> nth=0'}, {hold: 1}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
+  - {name: playbook-tell, at: /playbook/shop-support/chase, size: {width: 1300, height: 1100}, of: 'css .pbk-tell', pad: 14, steps: [{press: 'css .pbk-pick >> nth=0'}, {press: 'button "Decide and tell the team"'}, {type: most people answer the first time, into: 'css .pbk-tell input >> nth=1'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
+  - {name: playbook-write, at: /playbook/shop-support/plays/new, size: {width: 1300, height: 1000}, crop: {height: 620}, steps: [{type: A card reader is offline, into: 'css .pbk-form input'}, {type: Ask for a full restart, into: 'css .pbk-steps input >> nth=0'}, {press: 'button "Add a step"'}, {type: Tell them to take cash until it is back, into: 'textbox "Step 2"'}, {press: 'css button[aria-label="What step 2 is"]'}, {press: 'text "Say it in the reply"'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
+  - {name: playbook-rating, at: /w/shop-support/work/SUP-10, size: {width: 1300, height: 1200}, of: css .item-case, pad: 14, crop: {height: 480}, steps: [{press: 'css .rate label >> nth=3'}], headers: {x-forwarded-user: eve, x-forwarded-email: eve@example.com, cookie: vt_pass=1}}
   # One request, from both sides
   - name: desk-asker
     at: /w/stores/work/STO-1
@@ -107,4 +116,5 @@ pictures:
   - {name: desk-job, at: /w/stores/jobs, size: {width: 1300, height: 1900}, crop: {height: 760}, steps: [{press: 'css summary:has-text("How it acts")'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   # The steps of saying who takes it, and of asking again
   - {name: desk-take, at: /w/stores/work/STO-6, of: css .item-case, pad: 14, crop: {height: 400}, box: ['css .it-assign button:text-is("Make owner")'], steps: [{press: 'css button[aria-label="Change the owner"]'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: desk-solved, at: /w/shop-support/work/SUP-11, size: {width: 1300, height: 1200}, of: css .item-case, pad: 14, crop: {height: 400}, steps: [{press: 'button "No, not yet"'}, {type: 'It still beeps when the door is open.', into: 'textbox "What is still wrong?"'}], headers: {x-forwarded-user: dee, x-forwarded-email: dee@example.com, cookie: vt_pass=1}}
   - {name: desk-back, at: /w/stores/work/STO-13, of: css .item-case, pad: 14, crop: {height: 350}, steps: [{press: 'css .item-case button:has-text("nswer back") >> nth=0'}], headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}

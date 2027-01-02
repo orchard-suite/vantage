@@ -94,7 +94,7 @@ export async function readersNotices(db: Db, input: NoticeInput): Promise<Notice
     if (!whole.has(user)) news.push(...only(noticesOf({ ...rest, data: shown, after: open, actor: { ...actor, label: who }, ...cited }), (u) => u === user));
     if (!followers.includes(user)) continue;
     const asked = shown.type === 'asked' && shown.to.some((o) => (o.kind === 'user' ? o.id === user : teamIds.includes(o.id)));
-    const step = stepOf({ def, before, after: open, data: shown, who, byHub: actor.hub === true, yours: user === asking.askerId, asks: isAsker(asking, user), asked, ...cited, ...(input.shipped ? { shipped: input.shipped } : {}) });
+    const step = stepOf({ def, before, after: open, data: shown, who, byHub: actor.hub === true, yours: user === asking.askerId, asks: isAsker(asking, user), asked, ...cited, ...(input.shipped ? { shipped: input.shipped } : {}), ...(input.solves?.has(user) ? { solves: input.solves.get(user)! } : {}) });
     if (step) steps.push({ ...step, ...(data.type === 'note-audience' ? { once: `opened:${after.id}:${data.note}` } : {}), kind: 'request', to: [user], follows: after.id });
   }
   const told = (notices: readonly Notice[]): Set<string> => new Set(notices.flatMap((n) => n.to));

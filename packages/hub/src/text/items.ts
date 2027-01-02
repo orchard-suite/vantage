@@ -6,6 +6,7 @@
  * through the same put every other door calls.
  */
 import { queueWords, targetsLine, targetsPart } from '../tracking/request-queue.ts';
+import { solvedPart } from '../tracking/solved.ts';
 import { beforeFiling, typeLine } from '../tracking/request-types.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { hasHorizon, HORIZONS } from '../tracking/horizon.ts';
@@ -72,6 +73,7 @@ import { inFlightLines } from '../tracking/streams.ts';
 import { nextLines, programNext } from '../tracking/next.ts';
 import { restOf } from '../tracking/worked.ts';
 import { capacityOf } from '../steering/capacity.ts';
+import { stepsOf as deskSteps, stepsText as deskStepsText } from '../service-desk/steps.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -144,7 +146,9 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   if (f.publicly) return publicThing(ctx, p, f);
   const card = await cardOf(ctx, p, f);
   const link = itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key);
-  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link, await filesNamed(ctx, f)), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
+  const body = await bodyOf(ctx, f.item);
+  const play = isRequest(f.kind.definition) ? deskStepsText(await deskSteps(ctx.dbRead, f.item, body)) : undefined;
+  return { address: f.item.key, version: String(f.item.position), text: itemText(play ? { ...card, play } : card, body, link, await filesNamed(ctx, f)), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
 }
 
 const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path', 'burndown'] as const;
@@ -248,6 +252,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const at = listAddress(kind.address);
   if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
   if (part === 'targets' && isRequest(def)) return targetsPart(ctx.dbRead, p.orgId, at, kind.id);
+  if (part === 'solved' && isRequest(def)) return solvedPart(ctx.dbRead, p.orgId, at, def, kind.id);
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
   if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels, await spaceTags(ctx.db, kind.workspace_id));
   if (part === 'next-up') return [`${at}#next-up: each item free to start, by running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
@@ -302,6 +307,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         `flow and forecast: ${at}#flow (cycle time and throughput, by owner and agent), ${at}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
         ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
           ...(isRequest(def) ? [`targets: ${at}#targets (first answers and resolves met and missed, by lane and type)`] : []),
+          ...(isRequest(def) ? [`solved: ${at}#solved (resolved requests their askers say were solved, answered back, or never answered for, beside the declined, by lane and type)`] : []),
           ...(def.states.some((st) => st.class === 'parked') ? [`declines: ${at}#declines (its declined items by the line each quotes, most hit first)`] : []),
         ]
       : []),

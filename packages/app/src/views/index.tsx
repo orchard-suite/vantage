@@ -23,6 +23,7 @@ import { FrictionPersonView, FrictionRoomView } from './friction-room.tsx';
 import { AskedView } from './asked.tsx';
 import { ServiceDeskView } from './service-desk.tsx';
 import { TicketView } from './ticket.tsx';
+import { PlaybookView } from './playbook.tsx';
 import { StakeholderView } from './stakeholder.tsx';
 import { ItemView } from './item.tsx';
 import { WorkView } from './work.tsx';
@@ -126,6 +127,7 @@ const VIEWS: Views = {
   stakeholder: StakeholderView,
   'service-desk': ServiceDeskView,
   ticket: TicketView,
+  playbook: PlaybookView,
   'your-requests': YourRequestsView,
   work: WorkView,
   'space-work': SpaceWorkView,

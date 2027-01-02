@@ -12,6 +12,9 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { clockOf } from '../day.ts';
 import { HOUR_MS, workingText } from '../time/working.ts';
+import { managersOf } from '../service-desk/hand.ts';
+import { wayOf } from '../service-desk/playbook/answers.ts';
+import { keepsDesk } from '../service-desk/roster.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { enqueueSooner } from '../worker/jobs.ts';
 import { kindById, rootOf } from './kinds.ts';
@@ -74,8 +77,8 @@ async function tellOne(ctx: AppContext, itemId: string, since: number, now: numb
   // A target whose time is up says so alone.
   const told = came.filter((m) => m.how === 'passed' || !came.some((o) => o.how === 'passed' && o.target.what === m.target.what));
   if (told.length) {
-    const to = await workers(ctx, s);
-    await Promise.all(await sendNotices(ctx, s, told.map((m) => noticeFor(s, t, m, to))));
+    const [to, managers] = await Promise.all([workers(ctx, s), managersTold(ctx, s)]);
+    await Promise.all(await sendNotices(ctx, s, told.map((m) => noticeFor(s, t, m, [...new Set([...to, ...managers(m.how)])]))));
     for (const m of told) if (m.how === 'passed') count(m.target, 'missed');
   }
   await setNext(ctx.db, s.orgId, itemId, t, now);
@@ -92,6 +95,13 @@ async function workers(ctx: AppContext, s: ItemState): Promise<string[]> {
   if (to.length) return to;
   const owner = (await workspaceById(ctx.db, s.workspaceId))?.owner_user_id;
   return owner ? [owner] : [];
+}
+
+/** The managers of a request's service desk who hear of a moment of its target, as the desk's Playbook says. */
+async function managersTold(ctx: AppContext, s: ItemState): Promise<(how: Moment['how']) => readonly string[]> {
+  if (!(await keepsDesk(ctx.db, s.orgId, s.workspaceId))) return () => [];
+  const [{ rules }, ids] = await Promise.all([wayOf(ctx.db, s.orgId, s.workspaceId), managersOf(ctx.db, s.workspaceId)]);
+  return (how) => (rules.tells === 'soon' || (rules.tells === 'late' && how === 'passed') ? ids : []);
 }
 
 function noticeFor(s: ItemState, t: RequestTargets, m: Moment, to: readonly string[]): Notice {

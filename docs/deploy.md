@@ -732,8 +732,9 @@ Every other kind of item notice is a `vantage.item.<kind>` event of the
 same shape. A question's event also holds a `brief`, the question and its
 choices in full, and, where one press can answer it, `actions`: a button
 for each choice. A step of a request carries a second link, which stops
-that request's notices with no sign-in, so the front door must let
-`/unfollow/` past (below). A person who never signed in is mailed of a
+that request's notices with no sign-in, and a request that was resolved
+carries two, a yes and a no to whether it is solved, so the front door
+must let `/unfollow/` and `/solved/` past (below). A person who never signed in is mailed of a
 request they asked for, and of nothing else.
 
 To let a person answer in Teams, Dispatch's bot must call this hub as
@@ -1320,6 +1321,7 @@ is asked again after ten minutes.
 | `/api/v1/connector/` and below | Connector runners; only connectors' app tokens from the issuer |
 | `/api/v1/connector-pool/` and below | The shared pool; only the pool app's token from the issuer |
 | `/unfollow/` and below | The stop link in a request's email, for people who may have no sign-in: the address is signed, ends one person's watch of one request, and shows nothing |
+| `/solved/` and below | The yes and no links in the email that says a request is resolved, and the rating after a yes, for people who may have no sign-in: the address is signed, answers for one person on one request, acts only on a press, and shows nothing of the request |
 | `/healthz`, `/readyz` | Health checks |
 | Any path, with `Authorization: Session` | Sprout's pane inside Word, Excel, PowerPoint, and Outlook, which carries the person's own hub session there; the hub opens it itself, and signs in no one when it does not open |
 | `/beside` | The page of Sprout's panel beside another app (`MEMBER_ORIGINS`), which holds no one's data and draws its own sign-in; `/beside/signed-in`, where that sign-in ends, stays behind the door |
@@ -1384,7 +1386,9 @@ Three counters say who tries to get in, and who should not have:
 
 `vantage.request.notices` counts the emails that told someone a step of a
 request, by `outcome` (sent, failed). The log keeps each as
-`notify.person.end`, and `item.unfollow` each press of a stop link.
+`notify.person.end`, `item.unfollow` each press of a stop link, and
+`item.solved.pressed` and `item.rated.pressed` each answer given from an
+email.
 
 The log keeps each refused key as `auth.refused`, with the address, the
 surface, why, and whose key it was when it was a real one that had ended,

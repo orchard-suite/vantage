@@ -23,12 +23,13 @@ import { writeLoadBudgetsText } from '../load/text.ts';
 import { writeSproutThing } from '../sprout/text.ts';
 import { writeFile } from '../files/write.ts';
 import { writeTies } from '../catalog/feature-text.ts';
+import { writePlaybook } from '../service-desk/playbook/text.ts';
 import { writePoint } from '../friction/point-text.ts';
 
 /** The addresses these writes take. */
-export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'sprout' | 'file' | 'friction-point' | 'features' }>;
+export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'playbook' | 'sprout' | 'file' | 'friction-point' | 'features' }>;
 
-export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'friction-point' || a.kind === 'features';
+export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'playbook' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'friction-point' || a.kind === 'features';
 
 export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, text: string): Promise<ChangeResult> {
   if (a.kind === 'time') {
@@ -41,6 +42,8 @@ export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, 
   if (a.kind === 'features') return writeTies(ctx, p, text);
   if (a.kind === 'file') return writeFile(ctx, p, a.id, text);
   if (a.kind === 'timesheet') return writeTimesheet(ctx, p, a.period, a.person, text);
+  // How a desk works (VAN-3223): a write decides what it changed.
+  if (a.kind === 'playbook') return writePlaybook(ctx, p, a.space, text);
   if (a.kind === 'load-budgets') {
     const r = await writeLoadBudgetsText(ctx, p, text, p.surface);
     return { address: LOAD_BUDGETS, status: 'saved', version: r.version, message: r.message };

@@ -19,7 +19,7 @@ import { reindexMasked } from '../tracking/store.ts';
 export const MASK_RULES = 2;
 
 const CHUNK = 200;
-const TEXT_EVENTS = ['created', 'mirrored', 'changed', 'noted', 'note-edited', 'note-settled', 'tracked'];
+const TEXT_EVENTS = ['created', 'mirrored', 'changed', 'noted', 'note-edited', 'note-settled', 'tracked', 'rated'];
 
 /** An event with every text it carries masked, and how many values went. */
 export function maskEvent(d: EventData): { data: EventData; count: number } {
@@ -37,6 +37,8 @@ export function maskEvent(d: EventData): { data: EventData; count: number } {
       return { data: d.title === undefined ? d : { ...d, title: m(d.title) }, count };
     case 'noted':
       return { data: { ...d, text: m(d.text) }, count };
+    case 'rated':
+      return { data: { ...d, ...(d.text ? { text: m(d.text) } : {}) }, count };
     case 'note-edited':
       return { data: { ...d, text: m(d.text), was: m(d.was) }, count };
     case 'note-settled':

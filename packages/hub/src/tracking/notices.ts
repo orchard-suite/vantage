@@ -38,6 +38,8 @@ export interface Notice {
   readonly ask?: NoticeAsk;
   /** The part of the item's page it opens, by the id of the act that waits there; a question's own opens its card. */
   readonly at?: string;
+  /** It asks its one person whether the request is solved, by the question's id: its mail carries the two answers. */
+  readonly solves?: string;
   /** The note it is about, by id: its link opens the item's page there. */
   readonly note?: number;
   /** Who reads the note's words, where the event says; the thread's own reader otherwise. */
@@ -79,6 +81,8 @@ export interface NoticeInput {
   readonly decider?: string;
   /** For a request its proof resolved: the work it became that is done, by title (VAN-3155). */
   readonly shipped?: readonly string[];
+  /** For a request this write resolved: the question whether it is solved that asks each person, by their id. */
+  readonly solves?: ReadonlyMap<string, string>;
 }
 
 /** The longest text a notice carries, so a card shows it whole. */
@@ -288,6 +292,10 @@ function eventNotices(input: NoticeInput): Notice[] {
       if (data.text) mention(data.text);
       break;
     }
+    case 'rated':
+      // A good mark with nothing said is a number for the count; one that says something, or a low one, is for whoever worked it.
+      if (data.text || data.stars <= 2) out.push({ kind: 'answered', to: [...(after.owner ? ownerPeople(after.owner, teams) : []), ...after.holders], title: `${by} gave ${k} ${data.stars} of 5: ${title}`, text: clip(data.text || 'They said nothing more.') });
+      break;
     case 'withdrawn': {
       // A withdrawal tells the people the question asked, so it leaves their Desk with a reason, and the item's holders.
       const q = before?.questions.find((x) => x.id === data.asked);

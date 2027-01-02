@@ -30,7 +30,7 @@ export interface RefusedSignIn {
 }
 
 /** Why a request was refused: a fixed list, since each is a label on a metric. */
-export type Refusal = 'unsigned' | 'forbidden' | 'limited' | 'cross_site' | 'passcode' | 'guest_link' | 'device_code' | 'sign_in_code' | 'refresh_reused' | 'stop_link';
+export type Refusal = 'unsigned' | 'forbidden' | 'limited' | 'cross_site' | 'passcode' | 'guest_link' | 'device_code' | 'sign_in_code' | 'refresh_reused' | 'stop_link' | 'solved_link';
 
 /** What an admin is told of: keys or codes being guessed, one link's passcode being guessed, or a signed-in caller refused far and wide. */
 export type Suspicion = 'keys' | 'passcode' | 'probing';

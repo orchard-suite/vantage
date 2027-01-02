@@ -83,6 +83,7 @@ export async function erase(ctx: AppContext, p: Principal, ref: string, reason: 
     await tx.query("update item_bodies set text = '' where item_id = $1", [f.item.id]);
     await tx.query("update item_files set name = '(erased)', caption = null, shot = null where item_id = $1", [f.item.id]);
     await tx.query('delete from item_summaries where item_id = $1', [f.item.id]);
+    await tx.query('delete from reply_drafts where item_id = $1', [f.item.id]);
     // An approval's words may tell this item's story.
     await tx.query("delete from approval_summaries where org_id = $1 and held -> 'items' ? $2", [p.orgId, f.item.id]);
     await tx.query('delete from item_contacts where item_id = $1', [f.item.id]);

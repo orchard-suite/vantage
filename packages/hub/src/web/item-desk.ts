@@ -7,6 +7,7 @@
  * answer, so the team reads that it waits, and never that it needs them.
  */
 import { whenText } from '../day.ts';
+import { isSolvedAsk } from '../tracking/hub-questions.ts';
 import { asks } from '../tracking/questions.ts';
 import { people } from '../tracking/read.ts';
 import { askingSide } from '../tracking/still-asked.ts';
@@ -41,7 +42,7 @@ export interface DeskFacts {
 
 /** The open questions that ask the request's asker and not this reader: the team waits on them, and owes them nothing. */
 export const waitsOnAsker = (s: Pick<Found['item'], 'questions' | 'askerId'>, p: Pick<Principal, 'userId' | 'teamIds'>): readonly Question[] =>
-  s.askerId === null || s.askerId === p.userId ? [] : [...s.questions].reverse().filter((q) => !q.gate && !q.approval && !asks(q, p) && q.to.some((o) => o.kind === 'user' && o.id === s.askerId));
+  s.askerId === null || s.askerId === p.userId ? [] : [...s.questions].reverse().filter((q) => !q.gate && !q.approval && !isSolvedAsk(q) && !asks(q, p) && q.to.some((o) => o.kind === 'user' && o.id === s.askerId));
 
 /** An open request as its reader's desk meets it. */
 export async function deskOf(ctx: AppContext, p: Principal, f: Found, o: { readonly edits: boolean; readonly clock: boolean }): Promise<DeskFacts> {

@@ -9,13 +9,16 @@
  * the first move the asker is told of. What the hub or an agent wrote is
  * one only when the asker says it solved it (`SOLVED_HEAD`). The resolve
  * holds for a question and a problem; a change shows its work's forecast
- * instead. The clock stands still while a question waits on the asker,
- * while the team said it waits for them, until the time it set, and while
- * the request is closed.
+ * instead. The clock stands still while the request is closed, and while it
+ * is with the asker as its space's Playbook counts that (VAN-3223): while a
+ * question waits on them, and while the team said it waits for them, until
+ * the time it set.
  */
 import type { LaneTargets, RequestNature } from '@vantage/model';
 import type { Db } from '../db/db.ts';
-import { HOUR_MS, workCalendar, type WorkCalendar } from '../time/working.ts';
+import { waysOf, type DeskWay } from '../service-desk/playbook/answers.ts';
+import { isHigh, type DeskRules } from '../service-desk/rules.ts';
+import { HOUR_MS, type WorkCalendar } from '../time/working.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { SOLVED, SOLVED_HEAD } from './hub-questions.ts';
 import { kindById, rootOf, type KindDef } from './kinds.ts';
@@ -86,9 +89,11 @@ interface Course {
   readonly answered?: number;
   readonly closed?: { readonly at: number; readonly byAsker: boolean };
   readonly onAsker: boolean;
+  /** It stands still now, for the asker. */
+  readonly still: boolean;
 }
 
-function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[], now: number): Course {
+function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[], clock: DeskRules['clock'], now: number): Course {
   const gone = new Set(events.flatMap((e) => (e.data.type === 'note-retracted' ? [e.data.note] : [])));
   /** Notes a person on the team wrote and never took back, by position. */
   const words = new Set<number>();
@@ -100,10 +105,11 @@ function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[],
   let answered: number | undefined;
   /** When the team asks the asker again, while it waits for them. */
   let wait: number | undefined;
+  const still = (): boolean => (clock !== 'never' && asking.size > 0) || (clock === 'with-them' && wait !== undefined);
   /** Runs the clock again from the moment a wait ran out. */
   const waited = (at: number): void => {
     if (wait === undefined || wait > at) return;
-    if (cls !== undefined && !closed && !asking.size) ran.push({ from: wait });
+    if (clock === 'with-them' && cls !== undefined && !closed && !asking.size) ran.push({ from: wait });
     wait = undefined;
   };
   for (const e of events) {
@@ -143,13 +149,13 @@ function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[],
       cls = d.class;
     }
     if (answers) answered ??= e.at;
-    const runs = cls !== undefined && !closed && !asking.size && wait === undefined;
+    const runs = cls !== undefined && !closed && !still();
     const last = ran.at(-1);
     if (runs && (!last || last.to !== undefined)) ran.push({ from: e.at });
     else if (!runs && last && last.to === undefined) last.to = e.at;
   }
   waited(now);
-  return { ran, ...(answered !== undefined ? { answered } : {}), ...(closed ? { closed } : {}), onAsker: (asking.size > 0 || wait !== undefined) && !closed };
+  return { ran, ...(answered !== undefined ? { answered } : {}), ...(closed ? { closed } : {}), onAsker: (asking.size > 0 || wait !== undefined) && !closed, still: still() && !closed };
 }
 
 /** One target on a request's course, at `now`; none when the asker closed the request before it was owed. */
@@ -174,13 +180,13 @@ function targetOn(what: TargetName, hours: number, c: Course, cal: WorkCalendar,
   // An asker who closed it themselves, with time to spare, was owed nothing more.
   if (ended !== undefined && left >= 0 && c.closed?.byAsker && (what === 'resolve' || c.answered === undefined)) return undefined;
   const late = ended !== undefined ? left < 0 : left <= 0;
-  return { what, hours, state: late ? 'missed' : ended !== undefined ? 'met' : c.onAsker ? 'waiting' : 'running', left, ...(ended !== undefined ? { ended } : {}), ...(soon !== undefined ? { soon } : {}), ...(due !== undefined ? { due } : {}) };
+  return { what, hours, state: late ? 'missed' : ended !== undefined ? 'met' : c.still ? 'waiting' : 'running', left, ...(ended !== undefined ? { ended } : {}), ...(soon !== undefined ? { soon } : {}), ...(due !== undefined ? { due } : {}) };
 }
 
 /** A request's targets, from its log: the one function that says what a target is. */
-export function targetsOf(input: { readonly def: KindDef; readonly askerId: string; readonly type: unknown; readonly lane: string; readonly promised: LaneTargets; readonly events: readonly TargetEvent[]; readonly calendar: WorkCalendar; readonly now: number }): RequestTargets {
+export function targetsOf(input: { readonly def: KindDef; readonly askerId: string; readonly type: unknown; readonly lane: string; readonly promised: LaneTargets; readonly events: readonly TargetEvent[]; readonly calendar: WorkCalendar; readonly clock: DeskRules['clock']; readonly now: number }): RequestTargets {
   const nature = natureOf(input.def, input.type);
-  const c = courseOf(input.def, input.askerId, input.events, input.now);
+  const c = courseOf(input.def, input.askerId, input.events, input.clock, input.now);
   const at = (what: TargetName, hours: number | undefined): Target[] => {
     const t = hours === undefined ? undefined : targetOn(what, hours, c, input.calendar, input.now);
     return t ? [t] : [];
@@ -205,6 +211,7 @@ interface Asked {
   readonly kind_id: string;
   readonly asker_id: string;
   readonly type: unknown;
+  readonly priority: unknown;
 }
 
 /** The spaces among these with a lane that promises anything, so a request elsewhere costs no read. */
@@ -214,10 +221,16 @@ export async function promising(db: Db, workspaceIds: readonly string[]): Promis
   return new Set(ids.filter((_, i) => spaceLanes(rows[i]).some((l) => l.targets?.answer !== undefined || l.targets?.resolve !== undefined)));
 }
 
-/** The targets of these items by id, all in one read: only a request with an asker whose lane promises something has any. */
-export async function requestTargets(db: Db, orgId: string, ids: readonly string[], now = Date.now()): Promise<Map<string, RequestTargets>> {
+/** What a request is promised: its lane's times, and a High one's first answer by the sooner time its space's Playbook names. */
+function promisedTo(r: Pick<Asked, 'priority'> & { readonly promised: LaneTargets }, { rules, decided }: DeskWay): LaneTargets {
+  const answer = r.promised.answer;
+  return answer === undefined || !decided.has('answer') || !isHigh(r.priority) ? r.promised : { ...r.promised, answer: Math.min(answer, rules.reply.high / HOUR_MS) };
+}
+
+/** The targets of these items by id, all in one read: only a request with an asker whose lane promises something has any. Each is counted in its space's own hours, or the ones handed in. */
+export async function requestTargets(db: Db, orgId: string, ids: readonly string[], now = Date.now(), known?: ReadonlyMap<string, DeskWay>): Promise<Map<string, RequestTargets>> {
   if (!ids.length) return new Map();
-  const asked = await db.query<Asked>("select id, workspace_id, kind_id, asker_id, labels -> 'type' as type from item_rows where org_id = $1 and id = any($2::text[]) and asker_id is not null", [orgId, [...ids]]);
+  const asked = await db.query<Asked>("select id, workspace_id, kind_id, asker_id, labels -> 'type' as type, labels -> 'priority' as priority from item_rows where org_id = $1 and id = any($2::text[]) and asker_id is not null", [orgId, [...ids]]);
   const spaces = await promising(db, asked.map((r) => r.workspace_id));
   const defs = new Map<string, KindDef>();
   for (const id of new Set(asked.map((r) => r.kind_id))) {
@@ -232,8 +245,8 @@ export async function requestTargets(db: Db, orgId: string, ids: readonly string
     return lane?.targets ? [{ ...r, lane: lane.name, promised: lane.targets }] : [];
   });
   if (!held.length) return new Map();
-  const [calendar, rows] = await Promise.all([
-    workCalendar(db, orgId),
+  const [ways, rows] = await Promise.all([
+    known ?? waysOf(db, orgId, held.map((r) => r.workspace_id)),
     db.query<{ item_id: string; position: string | number; at: Date; data: EventData; actor_id: string | null; actor_kind: ActorKind; team: boolean }>(
       `select e.item_id, e.position, e.at, e.data, e.actor_id, e.actor_kind,
               e.actor_kind = 'person' and (${writerSql('i.workspace_id', 'e.actor_id')} or ${deskSql('i.workspace_id', 'e.actor_id')} or (i.owner_kind = 'user' and i.owner_id = e.actor_id)
@@ -245,5 +258,10 @@ export async function requestTargets(db: Db, orgId: string, ids: readonly string
   ]);
   const logs = new Map<string, TargetEvent[]>();
   for (const r of rows) logs.set(r.item_id, [...(logs.get(r.item_id) ?? []), { position: Number(r.position), at: +r.at, data: r.data, actorId: r.actor_id, actorKind: r.actor_kind, team: r.team }]);
-  return new Map(held.map((r) => [r.id, targetsOf({ def: defs.get(r.kind_id)!, askerId: r.asker_id, type: r.type, lane: r.lane, promised: r.promised, events: trackerCourse(r.asker_id, logs.get(r.id) ?? []), calendar, now })]));
+  return new Map(
+    held.map((r) => {
+      const way = ways.get(r.workspace_id)!;
+      return [r.id, targetsOf({ def: defs.get(r.kind_id)!, askerId: r.asker_id, type: r.type, lane: r.lane, promised: promisedTo(r, way), events: trackerCourse(r.asker_id, logs.get(r.id) ?? []), calendar: way.calendar, clock: way.rules.clock, now })];
+    }),
+  );
 }

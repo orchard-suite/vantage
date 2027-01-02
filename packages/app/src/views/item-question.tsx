@@ -61,6 +61,7 @@ import { ItemStartCard } from './item-start-card.tsx';
 import { FieldsQuestion } from './item-fields.tsx';
 import { CardTop } from './item-card-top.tsx';
 import { AgentFold, Choices } from './item-choices.tsx';
+import { SolvedQuestion } from './item-solved.tsx';
 
 /** How often the card asks whether its explanation is written, and how many times before it stops asking. */
 const LOOK_MS = 2_000;
@@ -87,6 +88,7 @@ type QuestionProps = { readonly card: AskCard; readonly onDone?: (said: string) 
 export function ItemQuestion(props: QuestionProps) {
   const { card, short, inside, onDone, act } = props;
   const host = short ? { title: !!short.said, ...short.said } : inside ? { title: true } : undefined;
+  if (card.kind === 'solved') return <SolvedQuestion card={card} inside={inside || short !== undefined} onDone={onDone} />;
   if (card.fields?.length) return <FieldsQuestion card={card} fields={card.fields} onDone={onDone} act={act} host={host} />;
   return card.start ? <ItemStartCard card={card} start={card.start} onDone={onDone} act={act} host={host} /> : <AskQuestion {...props} />;
 }

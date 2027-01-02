@@ -22,6 +22,7 @@ import { AskedBy, JoinButton } from './item-askers.tsx';
 import { Fact } from './item-lead.tsx';
 import { OwnRequestActs } from './item-own.tsx';
 import { ItemQuestion } from './item-question.tsx';
+import { RateCard } from './item-solved.tsx';
 
 /** The look of the state's mark, by how far along it is. */
 const LOOK: Readonly<Record<PublicItemModel['cls'], string>> = { 'not-started': 'plain', 'in-progress': 'work', done: 'done', parked: 'plain' };
@@ -38,6 +39,7 @@ function planned(m: PublicItemModel): string {
 
 /** One line that says where it stands, for a reader who knows none of the team's words. */
 function stands(m: PublicItemModel): string {
+  if (m.card?.kind === 'solved') return m.card.header;
   if (m.card) return 'It needs an answer from you.';
   if (m.plan) return planned(m);
   if (m.repeats) return 'It asks for the same thing as another request.';
@@ -107,7 +109,7 @@ function Card({ m }: { readonly m: PublicItemModel }) {
           </p>
         ) : null}
         {m.approval && !m.card ? <p className="nw-say2">{named(m.approval.says)}</p> : null}
-        {m.card ? <ItemQuestion key={m.card.id ?? 'question'} card={m.card} /> : null}
+        {m.card ? <ItemQuestion key={m.card.id ?? 'question'} card={m.card} inside={m.card.kind === 'solved'} /> : null}
         {rows.length ? (
           <ul className="nw-way" aria-label={m.repeats ? 'The request it repeats' : 'The work it became'}>
             {rows.map((x, i) => (
@@ -145,6 +147,7 @@ export function AskedCase({ m }: { readonly m: PublicItemModel }) {
         <div className="oi-cols">
           <div className="oi-main">
             <Card m={m} />
+            {m.asking ? <RateCard a={m.asking} /> : null}
             {m.body ? (
               <section className="oi-lead" aria-label={m.plan ? 'What it is' : 'What was asked'}>
                 <div className="rec-body" dangerouslySetInnerHTML={{ __html: m.body.html }} />

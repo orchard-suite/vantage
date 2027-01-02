@@ -11,7 +11,8 @@ import { nearDay } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
 import { inOwnSpace } from '../workspace-by-id.ts';
 import { askerActs } from '../tracking/asker-join.ts';
-import { askersOf } from '../tracking/asker-shape.ts';
+import { ratingOwed } from '../tracking/rating.ts';
+import { askersOf, isAsker } from '../tracking/asker-shape.ts';
 import { notesAsAsker, ownsAsk, type Found } from '../tracking/access.ts';
 import { embedsFrom, fileView, type FileLookup } from './item-files.ts';
 import { asksNote, type MoveOption } from '../tracking/gate.ts';
@@ -62,6 +63,8 @@ export interface Asking {
   /** The reader may ask for it too, and may add a person who does. */
   readonly join: boolean;
   readonly add: boolean;
+  /** The reader said it is solved on a desk that asks how it went, and has not said. */
+  readonly rate?: true;
 }
 
 /** What the page of a request says of its notes and offers its asker, beside the item it draws whole. */
@@ -148,13 +151,16 @@ async function ownOf(ctx: AppContext, f: Found, moves: readonly MoveOption[], bo
   };
 }
 
+/** Whether a closed request's page asks its reader how it went. */
+const rateOf = async (ctx: AppContext, p: Principal, f: Found): Promise<Pick<Asking, 'rate'>> => (f.item.class === 'done' && isAsker(f.item, p.userId) && (await ratingOwed(ctx.db, f.item.id, p.userId)) ? { rate: true } : {});
+
 /** What a request's page adds for a reader of the whole of it; none on any other kind. */
 export async function requestSide(ctx: AppContext, p: Principal, f: Found, moves: readonly MoveOption[], jobs: readonly JobForAsker[]): Promise<RequestSide | undefined> {
   if (!isRequest(f.kind.definition)) return undefined;
   const mine = notesAsAsker(f);
   const askers = askersOf(f.item);
-  const [names, acts, help] = await Promise.all([people(ctx, askers), askerActs(ctx, p, f), mine ? undefined : helpToSend(ctx, p, f)]);
-  const asking: Asking = { api: apiOf(f.item.key), count: askers.length, mine, who: askers.map((a) => names.get(a) ?? 'a person'), ...acts };
+  const [names, acts, owed, help] = await Promise.all([people(ctx, askers), askerActs(ctx, p, f), rateOf(ctx, p, f), mine ? undefined : helpToSend(ctx, p, f)]);
+  const asking: Asking = { api: apiOf(f.item.key), count: askers.length, mine, who: askers.map((a) => names.get(a) ?? 'a person'), ...acts, ...owed };
   const sendOn = f.caller.role === 'author' && !f.locked && !f.managed && !f.bundled && f.item.class !== 'done' && f.item.class !== 'parked';
   return { asking, ...(sendOn ? { sendOn: true as const } : {}), ...(help ? { help } : {}), ...(jobs.length ? { jobs } : {}), ...(ownsAsk(f) ? { own: await ownOf(ctx, f, moves, await bodyOf(ctx, f.item)) } : {}) };
 }
@@ -172,7 +178,7 @@ async function publicTalk(ctx: AppContext, p: Principal, f: Found, stream: Await
 /** The page of an item for a reader of its public view. */
 export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promise<PublicItemModel> {
   const stream = await logOf(ctx, f);
-  const [v, files, acts] = await Promise.all([publicView(ctx, p, f, stream), filesOf(ctx, f), askerActs(ctx, p, f)]);
+  const [v, files, acts, owed] = await Promise.all([publicView(ctx, p, f, stream), filesOf(ctx, f), askerActs(ctx, p, f), rateOf(ctx, p, f)]);
   const [talk, since, me] = await Promise.all([publicTalk(ctx, p, f, stream), lastVisit(ctx, p.userId, 'item', f.item.id), people(ctx, [p.userId])]);
   const keys = await linksFor(ctx, p, [...keysOf(v.body), ...talk.keys]);
   const states = new Map(f.kind.definition.states.map((s) => [s.id, s.text ?? s.id]));
@@ -186,7 +192,7 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     cls: v.class,
     since: nearDay(v.since),
     filed: nearDay(v.filed),
-    ...(v.asks === undefined ? {} : { asking: { api: apiOf(v.key), count: v.asked, mine: v.asks, ...acts } }),
+    ...(v.asks === undefined ? {} : { asking: { api: apiOf(v.key), count: v.asked, mine: v.asks, ...acts, ...owed } }),
     ...(v.filedBy ? { filedBy: v.filedBy } : {}),
     open: v.open,
     ...(v.type ? { type: v.type.title } : {}),
@@ -201,7 +207,8 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     ...(v.repeats ? { repeats: workOf(v.repeats) } : {}),
     ...(v.asks === undefined ? { plan: { asked: v.asked, ...(v.horizon ? { horizon: v.horizon } : {}) } } : {}),
     ...(card ? { card } : {}),
-    moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
+    // While a closed request asks whether it is solved, a no is its answer back.
+    moves: (card?.kind === 'solved' && v.class === 'done' ? [] : v.moves.filter((m) => m.to !== duplicateOf(v.moves))).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
     files: files.map((x) => fileView(v.key, x)),
     notes: itemNotesModel(talk, apiOf(v.key), keys, { me: me.get(p.userId), write: v.asks ? { as: 'own' } : undefined, since, attached, states: (id) => (id === v.state ? v.stateText : states.get(id)) }),
     ...(ownsAsk(f) ? { own: await ownOf(ctx, f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),

@@ -12,14 +12,11 @@ import { every, refsAt, some, textAt, thingsOf, type Thing } from '../day/calls/
 import { numberText } from '../day/phone.ts';
 import { customerOf, linesOf, OWED_MS } from '../day/sources/calls.ts';
 import { HttpError } from '../http.ts';
-import { workCalendar, HOUR_MS, type WorkCalendar } from '../time/working.ts';
 import { readerFor, type Reader } from '../widgets/panel/orrery.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { waysOf, type DeskWay } from './playbook/answers.ts';
 import type { MyDesk } from './roster.ts';
 import { byOwed, type DeskRow } from './rows.ts';
-
-/** How long a missed caller waits at most, in working hours. */
-const CALL_HOURS = 2;
 
 const FIELDS = ['started_at', 'outcome', 'caller_number', 'callback', 'voicemail', 'returned_at'] as const;
 
@@ -40,13 +37,13 @@ async function asThey<T>(read: () => Promise<T>, none: T): Promise<T> {
 }
 
 /** A missed call as a row of the queue; none when nothing is owed on it. */
-export function callRow(t: Thing, s: DayCalls, calendar: WorkCalendar, desk: string | undefined, now: number): DeskRow | undefined {
+export function callRow(t: Thing, s: DayCalls, { rules, calendar }: DeskWay, desk: string | undefined, now: number): DeskRow | undefined {
   const at = Date.parse(textAt(t, 'started_at') ?? '');
   const number = textAt(t, 'caller_number');
   if (!Number.isFinite(at) || !number || textAt(t, 'outcome') !== 'unanswered' || textAt(t, 'callback') !== 'open' || textAt(t, 'returned_at') || now - at > OWED_MS) return undefined;
   const from = customerOf(t, s)?.title ?? numberText(number);
-  const due = calendar.after(at, CALL_HOURS * HOUR_MS);
-  const late = calendar.between(at, now) - CALL_HOURS * HOUR_MS;
+  const due = calendar.after(at, rules.call);
+  const late = calendar.between(at, now) - rules.call;
   return {
     id: `call:${t.key}`,
     kind: 'call',
@@ -64,13 +61,13 @@ export async function callsOwed(ctx: AppContext, p: Principal, desks: readonly M
   const s = dayCalls(ctx.config);
   const r = s && desks.length ? await readerFor(ctx, p) : undefined;
   if (!s || !r) return [];
-  const named = new Map<string, string>();
-  for (const d of desks) for (const key of phonesOf((await workspaceById(ctx.dbRead, d.id))?.settings)) named.set(key, d.name);
+  const named = new Map<string, MyDesk>();
+  for (const d of desks) for (const key of phonesOf((await workspaceById(ctx.dbRead, d.id))?.settings)) named.set(key, d);
   const own = await asThey(() => linesOf(r, s), []);
   const lines = [...new Set([...named.keys(), ...own.map((l) => l.id)])];
   if (!lines.length) return [];
-  const [calendar, got] = await Promise.all([
-    workCalendar(ctx.dbRead, p.orgId),
+  const [ways, got] = await Promise.all([
+    waysOf(ctx.dbRead, p.orgId, desks.map((d) => d.id)),
     asThey(
       () =>
         thingsOf(r, s.call, {
@@ -84,7 +81,9 @@ export async function callsOwed(ctx: AppContext, p: Principal, desks: readonly M
   return got.things
     .flatMap((t) => {
       const queue = refsAt(t, 'queue')[0];
-      const row = callRow(t, s, calendar, desks.length > 1 && queue ? (named.get(queue.key) ?? queue.title ?? undefined) : undefined, now);
+      const of = queue ? named.get(queue.key) : undefined;
+      // A call to a phone of the person's own follows the first desk they work.
+      const row = callRow(t, s, ways.get((of ?? desks[0]!).id)!, desks.length > 1 && queue ? (of?.name ?? queue.title ?? undefined) : undefined, now);
       return row ? [row] : [];
     })
     .sort(byOwed(now));

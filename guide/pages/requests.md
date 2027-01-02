@@ -150,7 +150,7 @@ Each email is about one step. It says only what you can read on the page. Notes 
 | **Triaged** | It has been looked at. A person decides next |
 | **It waits for** a name **to approve it** | Someone must say yes before the team can. See [requests that need a yes first](view:set-up-a-desk#approvers) |
 | **Under way** | The team said yes. The page shows the work. Once the work itself moves, you see that instead, such as **Building** |
-| **Resolved** | You have what you asked for |
+| **Resolved** | The team is done. [Say if it is solved](#answer-back) |
 | **Declined** | The team said no. The reason is on the page |
 
 If the team has a question for you, it comes to your [Inbox](view:inbox). Answer it there.
@@ -215,17 +215,28 @@ Did you join a request someone else sent? Then you can write to the team, add pe
 
 The person who owns the request, and whoever works on it, are told when you write. The page keeps what you changed and when.
 
-### Say that it is not solved {#answer-back}
+### Say if it is solved {#answer-back}
 
-Did the team close your request, and your problem is still there? You do not need a new request.
+When the team solves your request, you are asked one thing: **Did this solve it?** The question is in the email, and on the page of your request.
 
-1. Open the request.
-2. Press **Answer back**.
-3. Say what is still wrong, and send it.
+1. Press **Yes, it did** or **No, not yet**. In the email, you do not need to sign in.
+2. If it is a no, say what is still wrong. You can leave that empty.
+3. Press **Send it back to the team**.
 
-   ![A finished request, with the box to answer back](pictures/desk-back.webp)
+   ![A solved request, with the question whether it is solved, and the box for what is still wrong](pictures/desk-solved.webp)
 
-It is **New** again, with everything that was said before. The team sees it in their list. You can do the same when the team said no and you have something to add.
+After a no, the request is **New** again, with everything that was said before. The team sees it in their list. You do not need a new request.
+
+After a yes, some teams also ask how it went, from 1 to 5. You can add a few words, or skip it.
+
+**Did the team say no,** and you have something to add?
+
+1. Open the request and press **Answer back**.
+2. Say why, and press **Answer back** again. It is **New** again.
+
+   ![A request the team said no to, with the box to answer back](pictures/desk-back.webp)
+
+Some teams ask you nothing when they are done. Then **Answer back** is on that page too.
 
 When your request led to work, the page also shows your words beside what was made, so you can compare them.
 
@@ -314,7 +325,7 @@ The team chooses which requests need this. See [Requests that need a yes first](
   why: 'One request with two people helps the team more than two requests. You hear each step.'
   part: 'join'
 - ask: 'Your request is done, but it is not what you meant. What do you do?'
-  right: 'Press Answer back, and it opens again'
+  right: 'Press No, not yet, and it opens again'
   wrong:
     - 'File a new one'
     - 'Nothing. A finished request is closed for good'

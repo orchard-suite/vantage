@@ -56,6 +56,7 @@ const shop = world(async (t) => {
 const WRITES: Readonly<Record<string, unknown>> = {
   'POST /items/:item/move': { to: 'done' },
   'POST /items/:item/askers': { person: 'cy@example.com' },
+  'POST /items/:item/rating': { stars: 5 },
   'POST /items/:item/hold': { person: 'me' },
   'POST /items/:item/release': {},
   'POST /items/:item/abort': { note: 'Stop.' },

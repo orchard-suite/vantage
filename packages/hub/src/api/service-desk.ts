@@ -5,15 +5,34 @@ import type { AppContext } from '../context.ts';
 import { callsOwed, phonesToPick } from '../service-desk/calls.ts';
 import { worked } from '../service-desk/queue.ts';
 import { handOn } from '../service-desk/hand.ts';
+import { calledInVain } from '../service-desk/called.ts';
+import { checkedAnswer, decide, mayDecide, placeOf } from '../service-desk/playbook/decide.ts';
+import { gotIt } from '../service-desk/playbook/news.ts';
+import { AnswerBody, DecideBody, PlaySent, toldBy } from '../service-desk/playbook/sent.ts';
+import { NEWS_MAX } from '../service-desk/playbook/words.ts';
+import { changesOf } from '../service-desk/playbook/facts.ts';
+import { dropPlay, playsIn, savePlay } from '../service-desk/playbook/plays-store.ts';
+import { askDraft, draftOn } from '../service-desk/draft.ts';
+import { press } from '../service-desk/steps.ts';
 import { takeNext } from '../service-desk/take.ts';
 import type { HubEnv } from '../web/env.ts';
-import { body, principal } from './common.ts';
+import { badRequest, forbidden } from '../http.ts';
+import { body, principal, who } from './common.ts';
 import { idempotencyKey } from './items.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 
 const TakeBody = z.object({ ticket: z.string().min(1).max(64).optional() }).strict();
 
 const HandBody = z.object({ ticket: z.string().min(1).max(64), to: z.string().min(1).max(200), why: z.string().trim().min(1, 'say why in a line, so whoever gets it knows').max(2000) }).strict();
+
+const ReadBody = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(50) }).strict();
+
+const CalledBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
+
+const TELL_WORDS = { new: `what is new, in one line of at most ${NEWS_MAX.line} characters, which each person on the desk reads until they press Got it; needed when the change is real and somebody else works the desk`, why: 'why, as it finishes "they changed it because" (optional)' };
+const PLAY_WORDS = { title: 'what goes wrong, as it follows "when": "A till will not open"', types: 'the types of request it is for, by name; any when left out', steps: '[{ id, kind: do | ask | reply | call | later, text, link, opens, who, phone, when }], in order; id is left out on a new step, link (https, with {ticket}, {title}, {name}, or {email} filled in) and opens go with do, who and phone with call, when (morning, or a length such as 2h or 1d) with later', ...TELL_WORDS };
+const PressBody = z.object({ ticket: z.string().min(1).max(64), play: z.string().min(1).max(64), step: z.string().min(1).max(64).optional(), done: z.boolean().default(true), said: z.string().max(500).optional() }).strict();
+const DraftBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
 
 export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -33,5 +52,83 @@ export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   reg.add({ method: 'post', path: '/service-desk/hand', summary: 'Hand a ticket of a desk the caller works on, with a line of why: to someone else who works that desk, who then has it and reads why in a note for the team, or to another desk, whose ticket it becomes and whose followers read why', tag: 'service desk', body: { ticket: "the ticket's key", to: "the email of a person on the ticket's desk, or the slug of another desk's space", why: 'why, in a line' }, auth: 'user', responses: { '200': '{ key, line }', '404': 'no such person on the desk, and no such desk' } });
   app.post('/service-desk/hand', async (c) => c.json(await handOn(ctx, principal(c), await body(c, HandBody), idempotencyKey(c))));
 
+  reg.add({ method: 'post', path: '/service-desk/called', summary: 'Say that the caller phoned whoever asked and nobody answered, on a ticket whose desk calls before it closes (VAN-3223). The team reads it, the ticket waits once more, and closes by itself when nobody answers', tag: 'service desk', body: { ticket: "the ticket's key" }, auth: 'user', responses: { '200': '{ key, line, until }', '400': 'the ticket does not wait for a call' } });
+  app.post('/service-desk/called', async (c) => c.json(await calledInVain(ctx, principal(c), (await body(c, CalledBody)).ticket, idempotencyKey(c))));
+
+  reg.add({ method: 'post', path: '/service-desk/step', summary: "Work a ticket by the steps of its desk's Playbook (VAN-3223): with a step, tick it as done, or with done: false take the tick back; with no step, pick the list the ticket follows. The ticket's history keeps who did it and when. When the next step is for later, the ticket comes back for it by itself. Only people who work the desk", tag: 'service desk', body: { ticket: "the ticket's key", play: "the list's id", step: "the step's id (optional)", done: 'false takes a tick back (optional)', said: 'what they answered, which a step that asks something needs (optional)' }, auth: 'user', responses: { '200': '{ key, line }', '404': 'the Playbook has no such list or step any more' } });
+  app.post('/service-desk/step', async (c) => {
+    const done = await press(ctx, principal(c), await body(c, PressBody), idempotencyKey(c));
+    return c.json({ key: done.key, line: done.line });
+  });
+
+  reg.add({ method: 'post', path: '/service-desk/draft', summary: "The reply Sprout has for a ticket the caller opened: from the next step of its list once the customer wrote, or to ask a quiet customer again. `{when}` in it stands for when the desk writes again. While what it was written from holds, it is the same words with no model call; else Sprout writes it in a few seconds, metered to the person, and GET with the ask reads it. Nothing is sent. A person's own ask only", tag: 'service desk', body: { ticket: "the ticket's key" }, auth: 'user', responses: { '200': 'said and at, or ask: the write to wait on', '404': 'no reply is ready to write, or this hub has no Sprout' } });
+  app.post('/service-desk/draft', async (c) => c.json(await askDraft(ctx, principal(c), (await body(c, DraftBody)).ticket)));
+  reg.add({ method: 'get', path: '/service-desk/draft', summary: 'How one write of a reply stands. It never calls a model', tag: 'service desk', query: ['ticket', 'ask'], auth: 'user', responses: { '200': 'said and at, or ask while it is written, or failed' } });
+  app.get('/service-desk/draft', async (c) => c.json(await draftOn(ctx, principal(c), c.req.query('ticket') ?? '', c.req.query('ask') ?? '')));
+
+  reg.add({ method: 'get', path: '/playbook/:space/plays', summary: 'The lists of steps a space keeps for what comes in again and again (VAN-3223), each with the types of request it is for', tag: 'service desk', auth: 'user', responses: { '200': '{ plays: [{ id, title, types, steps }] }' } });
+  app.get('/playbook/:space/plays', async (c) => {
+    const p = principal(c);
+    const place = await placeOf(ctx, p, c.req.param('space'));
+    return c.json({ plays: (await playsIn(ctx.dbRead, p.orgId, place.id)).map(({ by: _, at: __, ...play }) => play) });
+  });
+  reg.add({ method: 'post', path: '/playbook/:space/plays', summary: "Write a list of steps into a space's Playbook: every open ticket it fits shows it from now on. The people who run the desk, and the space's owner", tag: 'service desk', body: PLAY_WORDS, auth: 'user', responses: { '201': '{ id, title, types, steps }' } });
+  app.post('/playbook/:space/plays', async (c) => {
+    const p = principal(c);
+    const { new: line, why, ...play } = await body(c, PlaySent);
+    return c.json(await savePlay(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), undefined, play, toldBy({ new: line, why })), 201);
+  });
+  reg.add({ method: 'put', path: '/playbook/:space/plays/:play', summary: 'Change a list of steps: the tickets open now show it as it reads from now on, and keep the steps that were done. A step keeps its tick by its id', tag: 'service desk', body: PLAY_WORDS, auth: 'user', responses: { '200': '{ id, title, types, steps }' } });
+  app.put('/playbook/:space/plays/:play', async (c) => {
+    const p = principal(c);
+    const { new: line, why, ...play } = await body(c, PlaySent);
+    return c.json(await savePlay(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), c.req.param('play'), play, toldBy({ new: line, why })));
+  });
+  reg.add({ method: 'delete', path: '/playbook/:space/plays/:play', summary: 'Take a list of steps out of a Playbook. A ticket that followed it keeps the steps that were done, and the people on the desk read that it is gone', tag: 'service desk', auth: 'user', responses: { '204': 'it is out' } });
+  app.delete('/playbook/:space/plays/:play', async (c) => {
+    const p = principal(c);
+    await dropPlay(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), c.req.param('play'));
+    return c.body(null, 204);
+  });
+
+  reg.add({ method: 'post', path: '/playbook/:space/read', summary: "Say that the caller read what is new in a space's Playbook (VAN-3223), so those lines leave their Desk and whoever runs the desk sees who knows", tag: 'service desk', body: { ids: 'the lines, by id' }, auth: 'user', responses: { '204': 'kept' } });
+  app.post('/playbook/:space/read', async (c) => {
+    const p = principal(c);
+    const { ids } = await body(c, ReadBody);
+    await gotIt(ctx.db, p.userId, await placeOf(ctx, p, c.req.param('space')), ids);
+    return c.body(null, 204);
+  });
+
+  reg.add({ method: 'get', path: '/playbook/:space/:question/changes', summary: "What an answer to a question of a space's Playbook would change on its desk today, in a sentence or two, before anyone gives it (VAN-3223): `answer` is the answer as JSON, { pick: [choice ids], with: { detail: value } }. Only whoever decides it reads it", tag: 'service desk', query: ['answer'], auth: 'user', responses: { '200': '{ changes }' } });
+  app.get('/playbook/:space/:question/changes', async (c) => {
+    const p = principal(c);
+    const place = await placeOf(ctx, p, c.req.param('space'));
+    const { q, answer } = await checkedAnswer(ctx, place, c.req.param('question'), answerIn(c.req.query('answer')));
+    if (!mayDecide(place, q)) throw forbidden('only whoever decides this reads what it would change');
+    return c.json({ changes: place.desk ? await changesOf(ctx.dbRead, p.orgId, place.id, q.id, answer) : '' });
+  });
+
+  reg.add({ method: 'put', path: '/playbook/:space/:question', summary: "Decide a question of a space's Playbook (VAN-3223): its desk works by the answer from now on. The people who run the desk decide, with the space's owner; who may ask is the owner's alone. An answer that is a setting of the space writes that setting. Each person on the desk reads the line that says what is new", tag: 'service desk', body: { pick: 'the ids of the choices', with: 'each detail by its id (optional; a detail left out takes its usual value)', ...TELL_WORDS }, auth: 'user', responses: { '200': '{ question }' } });
+  app.put('/playbook/:space/:question', async (c) => {
+    const p = principal(c);
+    const question = c.req.param('question');
+    const { pick, with: details, new: line, why } = await body(c, DecideBody);
+    await decide(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), question, { pick, with: details }, toldBy({ new: line, why }));
+    return c.json({ question });
+  });
+
   return app;
+}
+
+/** An answer sent in an address. */
+function answerIn(raw: string | undefined): z.infer<typeof AnswerBody> {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw ?? '');
+  } catch {
+    throw badRequest('answer is JSON: { pick: [choice ids], with: { detail: value } }');
+  }
+  const a = AnswerBody.safeParse(value);
+  if (!a.success) throw badRequest('answer is { pick: [choice ids], with: { detail: value } }');
+  return a.data;
 }
