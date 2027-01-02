@@ -7,13 +7,15 @@
  * longer waits, the card is one line that says how it ended. T3 Code's
  * reference sources and several fields are not here: the hub's store is
  * the one place a secret goes, and Sprout asks for one value at a time.
+ * T3 Code masks with a password field; this one is a text field drawn as
+ * dots (`kit/secret-box.ts`), so no browser offers to save the value.
  */
 import { createContext, use, useId, useRef, useState, type FormEvent } from 'react';
-import { flushSync } from 'react-dom';
 import type { Answer, Ask } from '../../../../hub/src/sprout/contract.ts';
 import { Button } from '../ui/button.tsx';
 import { CheckIcon, EyeIcon, LockIcon } from '../ui/icons.tsx';
 import { Input } from '../ui/input.tsx';
+import { secretBox } from '../../kit/secret-box.ts';
 import { WorkLogRow } from './work-log.tsx';
 import { useAgentName } from '../state/agent-name.ts';
 
@@ -58,7 +60,6 @@ function PendingSecretForm({ id, body, on }: { readonly id: string; readonly bod
   const [revealed, setRevealed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const field = useRef<HTMLInputElement>(null);
   // Enter and click can both submit before a render.
   const inFlight = useRef(false);
   const describedBy = error !== null ? `${privacyId} ${errorId}` : privacyId;
@@ -68,7 +69,7 @@ function PendingSecretForm({ id, body, on }: { readonly id: string; readonly bod
     inFlight.current = true;
     setSubmitting(true);
     setError(null);
-    // A password field that leaves the page with text in it can prompt to save a login, so the card empties first; a failure puts the value back.
+    // The card empties as the value goes; a failure puts it back.
     setValue('');
     try {
       await go();
@@ -85,15 +86,6 @@ function PendingSecretForm({ id, body, on }: { readonly id: string; readonly bod
     if (!value.trim()) return;
     void settle(() => on.save(id, value), value);
   };
-  const toggleRevealed = (): void => {
-    const input = field.current;
-    const start = input?.selectionStart ?? null;
-    const end = input?.selectionEnd ?? null;
-    flushSync(() => setRevealed((r) => !r));
-    // After a click changes a focused input's type, Chromium moves the caret to the start unless the new type is laid out first.
-    input?.getBoundingClientRect();
-    input?.setSelectionRange(start, end);
-  };
 
   return (
     <form data-row="ask" data-ask-kind="secret" className="flex min-w-0 flex-col gap-3 rounded-xl border border-line2 bg-raise p-4" onSubmit={onSubmit} autoComplete="off">
@@ -105,19 +97,10 @@ function PendingSecretForm({ id, body, on }: { readonly id: string; readonly bod
       </div>
       <div className="flex min-w-0 items-center gap-2">
         <Input
-          ref={field}
           id={formId}
           nativeInput
-          // A masked text field still tells a screen reader its value.
-          type={revealed ? 'text' : 'password'}
+          {...secretBox(revealed)}
           font="mono"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          data-1p-ignore
-          data-lpignore="true"
-          data-bwignore
           value={value}
           disabled={submitting}
           aria-invalid={error !== null || undefined}
@@ -128,7 +111,7 @@ function PendingSecretForm({ id, body, on }: { readonly id: string; readonly bod
           }}
           className="min-w-0 flex-1"
         />
-        <Button type="button" size="icon-xs" variant="ghost" aria-label={`Show ${body.label}`} aria-pressed={revealed} disabled={submitting} onMouseDown={(event) => event.preventDefault()} onClick={toggleRevealed}>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label={`Show ${body.label}`} aria-pressed={revealed} disabled={submitting} onMouseDown={(event) => event.preventDefault()} onClick={() => setRevealed((r) => !r)}>
           <EyeIcon aria-hidden />
         </Button>
         <Button type="submit" size="sm" disabled={submitting || !value.trim()}>
