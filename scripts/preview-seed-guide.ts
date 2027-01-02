@@ -41,12 +41,14 @@ export function guideEndpoint(next: typeof fetch): typeof fetch {
       const asked = String(init?.body ?? '');
       const kind = [DOMAIN_KIND, FEATURE_KIND].find((k) => asked.includes(`"blueprint":"${k}"`));
       if (!kind) return next(input, init);
-      const beacon = asked.includes('"target":"beacon"');
+      // A page that names a few asks for them by key; the Guide tab asks for the whole program.
+      const named = asked.includes('"field":"$key"');
+      const beacon = asked.includes('"field":"r:program","op":"eq","value":"beacon"');
       const rows =
         kind === DOMAIN_KIND
           ? Object.keys(DOMAINS).map((d) => [`beacon/${slug(d)}`, d, 'Platform'])
           : FEATURES.map((f) => [`beacon/${slug(f.title)}`, f.title, 'released', f.since, [`pages: /${slug(f.title)}`], `beacon/${slug(f.domain)}`, f.domain, 'Platform', 'beacon']);
-      return Response.json({ rows: beacon ? rows.map((values) => ({ key: values[0], values })) : [] });
+      return Response.json({ rows: beacon || named ? rows.filter((values) => beacon || asked.includes(`\\"${String(values[0])}\\"`)).map((values) => ({ key: values[0], values })) : [] });
     },
     { preconnect: () => undefined },
   );

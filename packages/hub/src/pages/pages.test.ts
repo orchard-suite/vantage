@@ -200,6 +200,8 @@ describe('pages', () => {
     await push(code('github.com/acme/shop', 'ada@example.com', 25), code('github.com/acme/till', 'bob@example.com', 3));
     // Documents from before the count are read to the last one, or a page not read yet would be called missing.
     await t.ctx.db.query('delete from document_things');
+    // The pushes' own look may have counted the space already, where it came due before they ended.
+    await t.ctx.db.query('delete from space_coverage');
     expect(await read()).toContain('shop is not counted yet');
     expect(await readFirst(t.ctx, ada.principal.orgId, 1)).toBeGreaterThan(1);
     expect(await readFirst(t.ctx, ada.principal.orgId, 1)).toBe(0);

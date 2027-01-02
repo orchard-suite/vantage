@@ -1,15 +1,13 @@
 /**
  * The parts of a record's page that the hub keeps beside the record
- * (VAN-3022): who accepted it, its history, the roadmap items it leaves
- * owed, and its notes (comment-notes.ts). record-view.ts shapes the
+ * (VAN-3022): its history, the roadmap items it leaves owed, and its notes (comment-notes.ts). record-view.ts shapes the
  * record itself and places these.
  */
 import type { RecordItem } from '../decisions/items.ts';
 import type { RevisionRow } from '../decisions/repo.ts';
 import type { Shaken } from '../tracking/shaken.ts';
 import type { RulingWork } from '../tracking/ruling-work.ts';
-import type { Acceptance } from '../decisions/types.ts';
-import { clockOf } from '../day.ts';
+import { calendarDay, clockOf, dayOf } from '../day.ts';
 import type { NotesModel } from './notes-model.ts';
 import { userWho, type Who } from '../auth/address.ts';
 
@@ -27,15 +25,12 @@ export interface RecordAround {
   readonly work?: RulingWork | undefined;
 }
 
-/** Accepted by whom and when, for the record's meta row. */
-export function acceptedText(a: Acceptance): string {
-  return `${a.by ?? 'A person no longer on the hub'}${a.via ? ` through ${a.via}` : ''}, ${clockOf(a.at)}`;
-}
-
 /** One revision: when, who, what it said, and where it was made. */
 export interface HistoryLine {
+  readonly id: string;
   readonly at: string;
   readonly when: string;
+  readonly day: string;
   readonly who: Who;
   readonly what: string;
   readonly surface: string;
@@ -43,4 +38,4 @@ export interface HistoryLine {
 
 /** The revisions, newest first. */
 export const historyLines = (revisions: readonly RevisionRow[]): HistoryLine[] =>
-  revisions.map((v) => ({ at: v.created_at.toISOString(), when: clockOf(v.created_at), who: userWho(v.author_user_id, v.author_label ?? 'Someone'), what: v.message || 'saved', surface: v.surface }));
+  revisions.map((v) => ({ id: v.id, at: v.created_at.toISOString(), when: clockOf(v.created_at), day: calendarDay(dayOf(v.created_at)), who: userWho(v.author_user_id, v.author_label ?? 'Someone'), what: v.message || 'saved', surface: v.surface }));

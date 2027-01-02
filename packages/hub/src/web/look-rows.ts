@@ -32,7 +32,6 @@ export const ROWS_CSS = `
 .ib-why>span+span::before{content:"·";margin-right:8px;color:var(--faint)}
 .ib-why>.ib-key+span::before{content:none}
 .ib-side{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-s);white-space:nowrap;line-height:20px}
-.dec-row-rule{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}
 .dec-decline{display:contents}
 .dec-decline>summary{list-style:none}
 .dec-decline>summary::-webkit-details-marker{display:none}

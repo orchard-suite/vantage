@@ -11,7 +11,7 @@ import { stillHub } from '../../../scripts/preview-still.ts';
 import type { Idle } from '../../hub/src/web/orchestrate-page-model.ts';
 
 const root = join(import.meta.dir, '../../..');
-const PAGETOPS = 'github.com/orchard-suite/platformkit/v3/cmd/pagetops@v3.19.6';
+const PAGETOPS = 'github.com/orchard-suite/platformkit/v3/cmd/pagetops@v3.22.2';
 /** The views the app has, one to a line of its table. */
 const VIEWS = String.raw`packages/app/src/views/index.tsx=(?m)^  '?([\w-]+)'?: [A-Z]\w+,$`;
 
@@ -79,4 +79,5 @@ test('nothing is added above what a page is for', async () => {
     child.kill();
     await Promise.all([eve.stop(true), bob.stop(true), free.stop(true)]);
   }
-}, 300_000);
+  // The bound is for a hang: a machine with other work on it seeds the preview many times slower.
+}, 1_200_000);

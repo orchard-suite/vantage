@@ -98,10 +98,6 @@ form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .item-quiet[open]>summary{margin-bottom:8px}
 .work-note textarea{resize:vertical}
 .rq-acts{display:flex;flex-wrap:wrap;gap:8px}
-.rec-props .role{display:inline-flex;align-items:center;height:20px;padding:0 7px;border:1px solid var(--line2);border-radius:var(--r-pill);font-size:var(--fs-s);color:var(--ink2)}
-.rec-props .since{color:var(--muted)}
-.rec-props .none{color:var(--muted)}
-.rec-props code{font:510 var(--fs-xs) var(--mono);overflow-wrap:anywhere}
 .item-sec h2,.work-body>h2{margin:0 0 10px;font:var(--w-strong) var(--fs-l) var(--font);letter-spacing:var(--tight);color:var(--ink)}
 .work-body{padding:0;border:0;background:none;margin-bottom:8px;max-width:68ch}
 .work-body>.rec-body{margin:0}

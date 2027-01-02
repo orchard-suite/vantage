@@ -25,7 +25,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { readerIdentity, thumbnailArtifacts } from './home-data.ts';
-import { present, recordUrl, requireDecision } from '../decisions/read.ts';
+import { present, recordUrl, requireDecision, listRegistries } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, onRecord } from '../comments.ts';
@@ -38,7 +38,6 @@ import { isAgent } from '../auth/principal.ts';
 import { keysOf, recordMarkdown } from './decisions-page.ts';
 import { recordView } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
-import { decisionCitations } from '../decisions/backlinks.ts';
 import type { Viewing } from './view-as-banner.ts';
 import { viewablePeople } from '../auth/view-as.ts';
 import { isMine, spaceName } from './library.ts';
@@ -67,9 +66,11 @@ import { fileRoutes } from './files-routes.ts';
 import { governanceRoutes } from './governance-routes.ts';
 import { homesRoutes } from './homes-routes.ts';
 import { openWork } from '../desk/held.ts';
-import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
+import { spacePages, recordsHref } from './space-routes.ts';
+import { recordListOrder } from './records-data.ts';
+import { readTies, tiesCard, tiesView } from './record-ties.ts';
 import { guideTab, spacePage } from './room-page.ts';
-import { recordSteps } from './records-page.ts';
+import { filterOf, filterQuery, isWhole, recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskCard, deskModel, inboxAsk, leftInbox } from './desk-routes.ts';
 import { CARD_HEADER } from './app-paths.ts';
@@ -316,13 +317,21 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       shaken,
       work: d!.status === 'accepted' && d!.revision && !d!.revision.clash ? await workOfRevision(ctx, p, { id: row.id, ref: refOf(row) }, d!.revision.touches) : undefined,
     };
-    // J and K step through the records in the order the space's list draws them.
-    const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
-    const [cited, naming] = await Promise.all([decisionCitations(ctx, p, refOf(row)), namedIn(ctx, p, p.orgId, row.id)]);
+    const [ties, naming] = await Promise.all([readTies(ctx, p, d!, row.registry_id), namedIn(ctx, p, p.orgId, row.id)]);
     const named = await namedList(ctx, p, naming.sources, workspace.id);
-    const view = recordView(d!, workspace, links, cited, ruling, around, steps);
+    // J and K step through the list the reader came from, as its filter draws it; a record that filter leaves out steps through the whole list.
+    const filter = filterOf(c.req.query());
+    const registry = (await listRegistries(ctx, p, workspace.slug)).length > 1 ? row.prefix : undefined;
+    const from = isWhole(filter) ? undefined : recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix, filter), d!.ref, { filter, href: `${recordsHref(workspace.slug)}${filterQuery(filter, registry)}` });
+    const steps = from ?? recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix, {}), d!.ref);
+    const query = from ? filterQuery(filter) : '';
+    const at = { place: { kind: 'workspace' as const, slug: workspace.slug }, node: `records:${row.prefix}` as const };
+    const crumbs = [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: from?.from?.href ?? recordsHref(workspace.slug, { registry: row.prefix }) }];
+    // What its card counts, each by name, is a look of the same page.
+    if (c.req.query('view') === 'ties') return sendPage(ctx, c, { title: `How ${d!.ref} connects`, ...at, crumbs: [...crumbs, { label: d!.ref, href: `${recordUrl(workspace.slug, d!.ref)}${query}` }, { label: 'How it connects' }], view: { kind: 'record-ties', ...(await tiesView(ctx, p, d!, ties, { space: workspace.slug, named, query })) } });
+    const view = recordView(d!, workspace.slug, links, ruling, around, { leans: ties.leans, card: await tiesCard(ctx, p, d!, ties, query) }, steps);
     const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
-    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view, ...(named.in.length ? { named } : {}), ...(rests ? { rests } : {}) } });
+    return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, ...at, recent: { kind: 'record', id: row.id, label: d!.ref, title: d!.title, href: recordUrl(workspace.slug, d!.ref), space: workspace.slug, at: new Date().toISOString() }, crumbs: [...crumbs, { label: d!.ref }], view: { kind: 'record', ...view, ...(rests ? { rests } : {}) } });
   });
 
   app.route('/', hubRoutes(ctx));
