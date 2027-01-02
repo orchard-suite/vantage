@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.213.3](https://github.com/orchard-suite/vantage/compare/v11.213.2...v11.213.3) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** say the hub has what triage reads ([2d2c4f5](https://github.com/orchard-suite/vantage/commit/2d2c4f5ad2c495f69d4c1018b1e86f470452c273))
+
 ## [11.213.2](https://github.com/orchard-suite/vantage/compare/v11.213.1...v11.213.2) (2027-01-02)
 
 ### Bug Fixes
