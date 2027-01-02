@@ -19,7 +19,7 @@ import { inCut } from './rows.ts';
 export async function takeNext(ctx: AppContext, p: Principal, named?: string): Promise<{ readonly href: string | null }> {
   const desks = await worked(ctx, p);
   if (!desks.length) throw forbidden('only the people who work a service desk take its tickets; its owner says who they are');
-  const all = (await ticketsOf(ctx, p, desks)).rows;
+  const { rows: all, freed } = await ticketsOf(ctx, p, desks);
   const given = all.find((r) => r.id === named && r.held);
   if (given) throw forbidden(`the manager of this desk gives its tickets out, so ask them for ${given.key}`);
   const rows = all.filter((r) => inCut(r, 'mine'));
@@ -34,7 +34,7 @@ export async function takeNext(ctx: AppContext, p: Principal, named?: string): P
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
     await commit({ ctx, p, key: undefined }, r.id, async (_tx, before) => {
       const s = before!;
-      got = !s.owner || isOwner(s.owner, p);
+      got = !s.owner || isOwner(s.owner, p) || s.owner.id === freed.get(r.id);
       const me = { kind: 'user' as const, id: p.userId };
       return { events: got ? ownership(s, me, undefined, undefined).events : [], line: got ? `${s.key} is yours` : `unchanged: someone has ${s.key}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
     });

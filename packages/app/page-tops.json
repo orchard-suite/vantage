@@ -93,15 +93,14 @@
       "on": "gus",
       "view": "service-desk",
       "for": "the next ticket, and the ones after it",
-      "at": ".qd-list, .qd-first",
-      "wide": {
-        "above": 3,
-        "starts": "missed call from"
-      },
-      "phone": {
-        "above": 0,
-        "starts": "late missed call"
-      }
+      "at": ".qd-list, .qd-first"
+    },
+    {
+      "path": "/desk/team",
+      "on": "hal",
+      "view": "desk-team",
+      "for": "who is there, and what each has",
+      "at": ".dt-list, .dt-card"
     },
     {
       "path": "/playbook/shop-support",

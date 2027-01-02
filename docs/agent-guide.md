@@ -11122,6 +11122,13 @@ desk's. The space's owner and Platform admins change it.
   subject. `POST /api/v1/service-desk/mail/bring` makes it a ticket with
   its words and its files, and only the person it came to may. A customer's
   later mail on that thread joins the ticket.
+- **Their team is at `/desk/team/<space>`**: who is there, what each has,
+  and when calls are missed. `GET /api/v1/service-desk/team/<space>` is
+  the part read from the catalog. The manager gives work out with `POST
+  /api/v1/service-desk/give` (each ticket or call to a person, or to
+  `null` for the desk). Anyone says they are away with `PUT
+  /api/v1/service-desk/away`, with the day they are `back` and who
+  `cover`s; the manager says it for others.
 
 ### How a desk works
 

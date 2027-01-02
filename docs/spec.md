@@ -5681,6 +5681,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   thread already has. Mail that reached the desk's shared address alone,
   and that no ticket took, is everybody's on the desk. A person may have
   theirs brought by itself from then on (`PUT /service-desk/mail/own`).
+- **A desk's team** (`/desk/team/:space`, `service-desk/team.ts`,
+  `web/desk-team-page.ts`). Each person who works the desk, whether they
+  are free, on a call, away, or off, what they have to do, what of it
+  waits on others, and the calls they took, the messages they sent, and
+  the tickets solved today: open to everyone on the desk. The calls and
+  who is free are read from the catalog after the page
+  (`service-desk/team-calls.ts`, `GET /service-desk/team/:space`), with
+  the calls of the last five working days by hour. One that came while the
+  desk was closed is counted apart and never against anyone. Its manager
+  also reads what needs them today, each with its reason, and gives
+  tickets and missed calls out or back to the desk (`POST
+  /service-desk/give`). Someone who is away keeps their tickets: whoever
+  covers has them among their own until they are back, and with nobody
+  covering they stay with the manager to give out or go back to the desk,
+  as its Playbook says (`PUT /service-desk/away`).
   The customer is a person known by their address (`users.outside`), on
   no list of the organization's people, and every notice on their
   requests goes out with the desk's own address to answer to, so their

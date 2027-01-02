@@ -541,7 +541,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   await seedPulse(t, DEFAULT_ORG, sam.id);
   await seedRecords((h, m, path, b) => call(t, h, m, path, b), { ada, sam }, beacon.slug, 'BCB');
-  await seedSupport(t, (h, m, path, b) => call(t, h, m, path, b), ada, { gus, fay, hal }, { bob, cy, dee, eve });
+  await seedSupport(t, (h, m, path, b) => call(t, h, m, path, b), ada, { gus, fay, sam, hal }, { bob, cy, dee, eve });
   // Last of all: their items take numbers after every one a picture names.
   await seedCrossing(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedEpicPlan(t, (h, m, path, b) => call(t, h, m, path, b), ada, epics);

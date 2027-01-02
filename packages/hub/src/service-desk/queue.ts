@@ -8,11 +8,13 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { blankSays, LOOK_TEXT } from '../tracking/look-shape.ts';
 import { looksOf } from '../tracking/needs-look.ts';
+import { dayOf } from '../day.ts';
 import { isOwner, ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { itemHref } from '../web/item-href.ts';
 import { nameOf } from '../web/people.ts';
+import { awayOn } from './away.ts';
 import { desksOf, works, type MyDesk } from './roster.ts';
-import { byOwed, whenSaid, type DeskRow } from './rows.ts';
+import { byOwed, dayWord, whenSaid, type DeskRow } from './rows.ts';
 import type { Step, Talk } from './step.ts';
 import { openTickets, type Ticket } from './tickets.ts';
 
@@ -51,6 +53,8 @@ export interface DeskQueue {
   readonly dayHours: number;
   /** The tickets the rows were made from, by id. */
   readonly tickets: ReadonlyMap<string, Ticket>;
+  /** Those whose owner is away and whose desk lets anyone take them, each with that owner. */
+  readonly freed: ReadonlyMap<string, string>;
 }
 
 /** A working day on a page with no ticket to say its own. */
@@ -61,15 +65,23 @@ export const worked = async (ctx: AppContext, p: Principal): Promise<readonly My
 
 /** Every open ticket of these desks, the one owed most first; or the ones named alone. */
 export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly MyDesk[], now = Date.now(), only?: readonly string[]): Promise<DeskQueue> {
-  const tickets = await openTickets(ctx.dbRead, p.orgId, desks.map((d) => d.id), now, { only });
+  const ids = desks.map((d) => d.id);
+  const [tickets, away] = await Promise.all([openTickets(ctx.dbRead, p.orgId, ids, now, { only }), awayOn(ctx.dbRead, ids, dayOf(now))]);
   const [looks, labels] = await Promise.all([looksOf(ctx.dbRead, tickets.map((t) => t.id)), ownerLabels(ctx.dbRead, tickets.flatMap((t) => [t.owner, t.askerId ? { kind: 'user' as const, id: t.askerId } : null]))]);
   const byId = new Map(desks.map((d) => [d.id, d]));
   const dayHours = tickets[0]?.way.calendar.dayHours ?? USUAL_DAY;
+  const freed = new Map<string, string>();
   const rows = tickets.map((t): DeskRow => {
-    const { owner, step, way } = t;
+    const { step, way } = t;
+    const out = t.owner?.kind === 'user' ? away.find((a) => a.workspaceId === t.workspaceId && a.userId === t.owner!.id) : undefined;
+    const covered = out?.cover === p.userId;
+    const free = out !== undefined && !out.cover && way.rules.cover === 'desk';
+    if (free) freed.set(t.id, out.userId);
+    const owner = free ? null : t.owner;
     const desk = byId.get(t.workspaceId)!;
     const who = t.askerId ? labels.get(`user:${t.askerId}`) : undefined;
-    const label = owner ? labels.get(ownerKey(owner)) : undefined;
+    const label = t.owner ? labels.get(ownerKey(t.owner)) : undefined;
+    const gone = out && (covered || free) ? `${firstName(label ?? 'someone')} is off until ${dayWord(out.back, now)}${covered ? ', and you cover' : ''}.` : undefined;
     const mine = isOwner(owner, p);
     const look = looks.get(t.id)?.map((b) => b.title);
     return {
@@ -82,10 +94,12 @@ export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly M
       ...(who ? { who } : {}),
       ...(t.high ? { priority: capital(t.priority!) } : {}),
       ...(look ? { look } : {}),
-      says: [saysOf(step, t.talk, { who: who ? firstName(who) : 'The one who asked', mine, us: (by) => (by === p.userId ? 'You' : by && owner?.kind === 'user' && owner.id === by && label ? firstName(label) : 'We') }, now), ...(look ? [`${LOOK_TEXT}: ${blankSays(look)}.`] : [])].join(' '),
+      says: [saysOf(step, t.talk, { who: who ? firstName(who) : 'The one who asked', mine, us: (by) => (by === p.userId ? 'You' : by && owner?.kind === 'user' && owner.id === by && label ? firstName(label) : 'We') }, now), ...(gone ? [gone] : []), ...(look ? [`${LOOK_TEXT}: ${blankSays(look)}.`] : [])].join(' '),
       ...(desks.length > 1 ? { desk: desk.name } : {}),
       ...(owner ? { owner: label ?? 'someone' } : way.rules.given && desk.standing !== 'manager' ? { held: true as const } : {}),
-      ...(mine ? { mine: true as const } : {}),
+      ...(mine || covered ? { mine: true as const } : {}),
+      ...(covered ? { covered: true as const } : {}),
+      ...(owner?.kind === 'user' ? { of: owner.id } : {}),
       // A ticket that is about to close by itself asks nothing of anyone.
       ...(step.what === 'wait' || (step.what === 'chase' && step.then === 'close') ? { waits: true as const } : {}),
       ...(way.rules.highFirst && t.high ? { ahead: true as const } : {}),
@@ -93,5 +107,5 @@ export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly M
       owed: t.owed,
     };
   });
-  return { rows: rows.sort(byOwed(now)), dayHours, tickets: new Map(tickets.map((t) => [t.id, t])) };
+  return { rows: rows.sort(byOwed(now)), dayHours, tickets: new Map(tickets.map((t) => [t.id, t])), freed };
 }

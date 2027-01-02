@@ -78,6 +78,7 @@ malformed value stops the process with the variable named.
 | `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Desk shows only the hub's own |
 | `DAY_CALLS` | The kinds the catalog keeps the calls to a queue under, as JSON (see Calls in a person's day); needs `CATALOG_ASK`. Unset, no day shows a call to a queue |
 | `DESK_MAIL` | The kind the catalog keeps the mail of its people with customers under, as JSON (see Customer mail on a desk); needs `CATALOG_ASK`. Unset, no desk shows customer mail |
+| `DESK_PRESENCE` | The kind the catalog keeps whether each person is free under, as JSON (see Who is free on a desk); needs `CATALOG_ASK`. Unset, a desk shows who has the hub open |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key (or `AI_KEY_FILE`), and the model a revision, a generation, or Sprout uses unless the person picks another |
 | `AI_KEY_FILE` | A file holding the key in place of `AI_API_KEY`: the key alone, or JSON whose `token` field holds it. The hub reads it on each use, so a key that rotates is followed without a restart. The chart mounts it from `ai.keySecret` |
@@ -1329,6 +1330,27 @@ tool of theirs can open that mailbox; the ticket says where the words are.
 A mail nobody answers leaves the list after ten days. Someone who chose it
 has their own customer mail brought by itself, which the worker does every
 five minutes. Set `DESK_MAIL` on the web and worker pods.
+
+## Who is free on a desk
+
+The Team page of a desk says whether each person is free, on a call,
+away, or off. From `DAY_CALLS` it knows the calls each took today, and
+the one they are on when the catalog holds a call that was answered and
+has no `ended_at` yet. With `DESK_PRESENCE` set it also reads what the
+phone system says of each person:
+
+```json
+{ "presence": "presence" }
+```
+
+The fields of that kind are the same in every catalog: `address` (the
+person's email), `status` (`free`, `call`, `busy`, `away`, or `off`),
+`since` (when it last changed), `back` (the first day they work again,
+when they are off), and `read_at` (when the phone system was last read).
+A status read more than 15 minutes ago is ignored. The hub reads the
+catalog with `for` set to the reader, and keeps none of it. Without this
+setting, someone is free while they had the hub open in the last 15
+minutes. Set `DESK_PRESENCE` on the web pods.
 
 ## Behind a front door
 
