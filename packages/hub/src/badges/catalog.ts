@@ -146,7 +146,7 @@ export const BADGES: readonly Badge[] = [
   { id: 'good-idea', name: 'Good Idea', part: 'Service desk', shape: 'round', icon: 'bell', levels: [1, 25, 150, 750, 3750, 18750], measure: { count: 'idea' }, does: 'Ask for something, and see it resolved.', climb: 'count' },
   { id: 'me-too', name: 'Me Too', part: 'Service desk', shape: 'round', icon: 'plus', levels: [1, 10, 50, 250, 1250, 6250], measure: { count: 'joined-request' }, does: 'Join a request that another person made, in place of asking again.', climb: 'count', features: ['requests'] },
   { id: 'straight-answer', name: 'Straight Answer', part: 'Service desk', shape: 'round', icon: 'enter', levels: [1, 25, 150, 750, 3750, 18750], measure: { count: 'answered-team' }, does: 'Answer a question that a team asked you about your own request.', climb: 'count', features: ['requests'] },
-  { id: 'open-ear', name: 'Open Ear', part: 'Service desk', shape: 'round', icon: 'phone', levels: [1, 25, 150, 750, 3750, 18750], measure: { count: 'answered-request' }, does: 'Take in a request and give the person who asked an answer.', climb: 'count', features: ['requests'] },
+  { id: 'open-ear', name: 'Open Ear', part: 'Service desk', shape: 'round', icon: 'phone', levels: [1, 25, 150, 750, 3750, 18750], measure: { count: 'answered-request' }, does: 'Take in a request and give the person who asked an answer.', climb: 'count', features: ['requests', 'desk-queue'] },
   { id: 'plain-words', name: 'Plain Words', part: 'Service desk', shape: 'round', icon: 'chat', levels: [1, 25, 150, 750, 3750, 18750], measure: { count: 'wrote-to-asker' }, does: 'Write a public note to someone who asked, on this many different requests.', won: ['You wrote a public note to someone who asked.', 'You wrote public notes to the people who asked, on {n} different requests.'], climb: 'count', features: ['requests'] },
   { id: 'case-closed', name: 'Case Closed', part: 'Service desk', shape: 'round', icon: 'check', levels: [1, 25, 150, 750, 3750, 18750], measure: { count: 'case-closed' }, does: 'Own a request for another person until it is resolved.', won: ['A request that you owned for another person was resolved.', '{n} requests that you owned for other people were resolved.'], climb: 'count', features: ['requests'] },
   { id: 'familiar-face', name: 'Familiar Face', part: 'Service desk', shape: 'round', icon: 'users', levels: [5, 25, 100], measure: { count: 'person-answered' }, does: 'Answer requests from this many different people.', features: ['requests'] },
@@ -223,5 +223,6 @@ export const NO_BADGE: Readonly<Record<string, string>> = {
   rules: 'Runs by itself. The hub does the act, so nobody earns it.',
   claims: 'Agents write the reasons, and a count of them would pay for weak ones.',
   'sprout-beside': 'Another door to the same chats. Hello, Sprout covers it.',
+  'desk-roster': 'A list of who works a desk. Naming someone is not an act to reward.',
   filing: 'A rule a space sets. The agent keeps it, so nobody earns it.',
 };
