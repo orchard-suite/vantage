@@ -52,6 +52,12 @@ test('a wait on an epic is over when the part it named ships, and what the reade
   expect(before!.nodes.map((n) => n.key).sort()).toEqual([list[0], signs[0], tags[0]].sort());
   expect(await route(ada, errand)).toBeUndefined();
 
+  // A part someone holds is under way on the route, as its page says, before its state moves.
+  const parts = async (): Promise<readonly string[]> => (await route(ada, tags[0]))!.nodes.find((n) => n.key === tags[0])!.parts;
+  expect(await parts()).toEqual(['later', 'later']);
+  await t.ctx.db.query("update item_rows set claim_until = now() + interval '1 hour' where key = $1", [tags[2]]);
+  expect(await parts()).toEqual(['working', 'later']);
+
   await done(list[1]);
   const after = await route(ada, tags[0]);
   expect(after!.nodes.find((n) => n.key === list[0])!.state).not.toBe('shipped');

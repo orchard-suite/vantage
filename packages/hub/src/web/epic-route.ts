@@ -98,13 +98,17 @@ async function topsOf(ctx: AppContext, org: string, reach: Reach, ids: readonly 
   );
 }
 
-/** The parts of each epic, shipped first, then the ones under way, each in the order they were filed. */
+/** The parts of each epic, shipped first, then the ones under way, each in the order they were filed. A part someone holds, or holds work under, is under way before its state says so. */
 async function partsOf(ctx: AppContext, reach: Reach, ids: readonly string[]): Promise<Map<string, PartRow[]>> {
   const vis = visibleWhere(reach, 2);
   const rows = await ctx.dbRead.query<PartRow>(
-    `select i.parent_id, i.title, i.class, i.labels ->> 'feature' as feature, i.labels ->> 'domain' as domain from items i
-      where i.parent_id = any($1::text[]) and i.class <> 'parked' and ${vis.sql}
-      order by case i.class when 'done' then 0 when 'in-progress' then 1 else 2 end, i.number`,
+    `with parts as materialized (
+       select i.id, i.parent_id, i.title, i.number, i.class, i.claim_until > now() as held, i.labels ->> 'feature' as feature, i.labels ->> 'domain' as domain from items i
+        where i.parent_id = any($1::text[]) and i.class <> 'parked' and ${vis.sql}),
+     under as (select distinct a.above_id as id from parts x join item_above a on a.above_id = x.id join items u on u.id = a.item_id where x.class = 'not-started' and u.claim_until > now())
+     select x.parent_id, x.title, x.feature, x.domain, s.class from parts x left join under on under.id = x.id
+       cross join lateral (select case when x.class = 'not-started' and (x.held or under.id is not null) then 'in-progress' else x.class end as class) s
+      order by case s.class when 'done' then 0 when 'in-progress' then 1 else 2 end, x.number`,
     [[...ids], ...vis.params],
   );
   const by = new Map<string, PartRow[]>();

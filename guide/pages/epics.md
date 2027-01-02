@@ -32,7 +32,7 @@ Under the card, choose how far out you want to look:
 
 1. **This epic** lists its parts, in the order they will be done.
 2. **Neighbors** shows the epics right before it and right after it, with their parts grouped by the part of the product they change.
-3. The name of your program shows all of its epics at once.
+3. **Program** shows every epic of this program at once.
 4. **All programs** shows every epic in every program you can open.
 
 This epic stays marked at every step. Point at a square to read its name, or press it to go there.

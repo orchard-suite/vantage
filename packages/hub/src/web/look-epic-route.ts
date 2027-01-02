@@ -34,10 +34,10 @@ export const EPIC_ROUTE_CSS = `
 .er-g.many{padding:0 8px 7px;box-shadow:inset 0 0 0 1px var(--line2)}
 .er-l{flex:1 1 16px;display:flex;align-items:center;min-width:12px;max-width:64px;height:var(--h);overflow:hidden}
 .er-l .e{stroke-width:2;stroke-linecap:butt}
-.er-l .e.wait{stroke-width:2.5;stroke-linecap:round}
 .er-arm{flex:1 1 0;min-width:0;height:2px;margin:0 7px 0 -3px;border-radius:0 2px 2px 0;background:var(--path-emerald)}
 .er u+.er-arm{margin:0 -3px 0 7px}
-.er-arm.wait{height:3px;border-radius:0;background:radial-gradient(circle,var(--accent) 1.3px,transparent 1.6px) 0 50%/7px 3px}
+.er-arm.wait{height:3px;border-radius:0}
+.er-l.wait,.er-arm.wait{background:radial-gradient(circle,var(--accent) 1.3px,transparent 1.6px) 0 50%/7px 3px repeat-x}
 .er-arm.no{visibility:hidden}
 .er-n{all:unset;flex:none;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;width:58px;text-align:center;cursor:pointer}
 .er-n>em{display:grid;place-items:center;box-sizing:border-box;min-width:26px;height:26px;margin:calc((var(--h) - 26px)/2) 0;padding:0 6px;border:1px solid var(--line2);border-radius:var(--r-pill);color:var(--ink2);font:600 12.5px/1 var(--font)}

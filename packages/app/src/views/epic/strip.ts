@@ -30,6 +30,8 @@ interface Side {
 
 /** How many squares wide an epic's brick is. */
 const across = (n: number): number => Math.ceil(Math.max(n, 1) / (n <= 5 ? 1 : n <= 10 ? 2 : n <= 24 ? 3 : 5));
+/** How far apart the dots of a line that waits are (`.er-l.wait`), in pixels. */
+const DOT = 7;
 /** A phone has room for about this much of a name; its hover card and its own page say the rest. */
 const PHONE_NAME = 38;
 
@@ -116,7 +118,7 @@ export function drawStrip(road: HTMLElement, p: Plan, programStep: () => void): 
     a.style.width = `${k === here ? own : width(k)}px`;
     return a;
   };
-  const line = (waits: boolean): HTMLElement => el('span', waits ? 'er-l wait' : 'er-l', svg('', '100%', 4, `<path d="M1 2H400" class="e${waits ? ' wait' : ''}"/>`));
+  const line = (waits: boolean): HTMLElement => (waits ? el('span', 'er-l wait') : el('span', 'er-l', svg('', '100%', 4, '<path d="M1 2H400" class="e"/>')));
   const more = (n: number, words: string): HTMLElement => {
     const b = el('button', 'er-n', el('em', '', String(n)), el('small', '', words)) as HTMLButtonElement;
     b.type = 'button';
@@ -135,13 +137,13 @@ export function drawStrip(road: HTMLElement, p: Plan, programStep: () => void): 
     road.style.setProperty('--r', `${s / 4}px`);
     const step = (x: Stop): HTMLElement => el('span', x.ks.length > 1 ? 'er-g many' : 'er-g', ...x.ks.map((k) => stop(k, s, between)));
     const rest = (set: ReadonlySet<string>, stops: readonly Stop[]): string[] => [...set].filter((k) => !stops.some((x) => x.ks.includes(k)));
-    const seen = new Set(shown);
+    // A count stands for every epic it holds, so its line is dotted while any of them still waits across it, on this epic too.
     const out: HTMLElement[] = [];
-    if (laid!.moreBefore) out.push(more(laid!.moreBefore, before.length ? 'more before' : 'before'), line(p.waits(rest(g.up, before), before.at(-1)?.ks ?? [here])));
+    if (laid!.moreBefore) out.push(more(laid!.moreBefore, before.length ? 'more before' : 'before'), line(p.waits(rest(g.up, before), [here, ...before.flatMap((x) => x.ks)])));
     for (let i = before.length - 1; i >= 0; i--) out.push(step(before[i]!), line(p.waits(before[i]!.ks, i ? before[i - 1]!.ks : [here])));
     out.push(stop(here, s, between));
     for (const [i, x] of after.entries()) out.push(line(p.waits(i ? after[i - 1]!.ks : [here], x.ks)), step(x));
-    if (laid!.moreAfter) out.push(line(p.waits(after.at(-1)?.ks ?? [here], [...g.down].filter((k) => !seen.has(k)))), more(laid!.moreAfter, after.length ? 'more after' : 'after'));
+    if (laid!.moreAfter) out.push(line(p.waits([here, ...after.flatMap((x) => x.ks)], rest(g.down, after))), more(laid!.moreAfter, after.length ? 'more after' : 'after'));
     if (g.path.size === 1) out.push(el('p', '', 'No other epic comes before or after it.'));
     road.replaceChildren(...out);
     reachSquares(road);
@@ -175,4 +177,7 @@ function reachSquares(road: HTMLElement): void {
     if (!q.lastElementChild!.matches('.er-arm')) q.append(el('em', 'er-arm no'));
     if (!q.firstElementChild!.matches('.er-arm')) q.prepend(el('em', 'er-arm no'));
   }
+  // The dots of a line and of what carries it on keep one beat, so they meet as one line.
+  const from = road.getBoundingClientRect().left;
+  for (const l of road.querySelectorAll<HTMLElement>('.wait')) l.style.backgroundPositionX = `${(from - l.getBoundingClientRect().left) % DOT}px`;
 }

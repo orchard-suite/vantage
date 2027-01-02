@@ -701,9 +701,9 @@
     ]
   },
   "pictures/epic-add.webp": {
-    "look": "0080008282c08000",
+    "look": "80aaaa008282c000",
     "width": 646,
-    "height": 260
+    "height": 334
   },
   "pictures/epic-feature.webp": {
     "look": "80b830b034343434",
@@ -711,14 +711,19 @@
     "height": 420
   },
   "pictures/epic-page.webp": {
-    "look": "8084818000c682a2",
+    "look": "b054d0908080aac2",
     "width": 642,
     "height": 700
   },
-  "pictures/epic-teams.webp": {
-    "look": "0003e6c054c4c2c0",
+  "pictures/epic-program.webp": {
+    "look": "2aaae262e4e06292",
     "width": 642,
-    "height": 267
+    "height": 532
+  },
+  "pictures/epic-teams.webp": {
+    "look": "0003e6d054e6c6c0",
+    "width": 642,
+    "height": 266
   },
   "pictures/every-limit.webp": {
     "look": "c086848686828000",
@@ -2946,7 +2951,7 @@
     "height": 520
   },
   "pictures/start-epic.webp": {
-    "look": "020686868e8c8008",
+    "look": "0286e6a68c8c8040",
     "width": 976,
     "height": 600
   },
