@@ -34,7 +34,7 @@ import type { StepDot } from './item-start.ts';
 import { blockedBtns, inLineLine, knowLines, LANDED, readyLine, startingLine, waitsLine, type CardLine } from './item-card-line.ts';
 import { waitOnIt } from './go-words.ts'; import { backCard, stoppedCard, wakingCard } from './item-back.ts';
 import { ended, num, nth, on, plural, shapes, since, WORDS } from './item-card-words.ts';
-import { goesOn, shippedSays, splitSays, type SplitLast } from './item-epic.ts';
+import { goesOn, shippedEpic, splitSays, type SplitLast } from './item-epic.ts';
 import { todoOf } from './item-todo.ts'; import { askedCard, deskCard, deskFirst } from './item-desk.ts';
 
 /** How a button is drawn: the one main button, a plain act, or a quiet one. */
@@ -395,10 +395,7 @@ export function oneCard(m: ItemFacts): OneCard {
     if (m.got) return { at: 'got', pill: ['Shipped', 'ready'], say: 'What you asked for is live.', bar: [mv(backMv, 'plain', 'This is not what I meant')], ends: 'none' };
     // 14. It ended: shipped, done on a word, or dropped.
     const h = m.hero;
-    // An epic that shipped says what shipped: its day, its proof, and its commits stand in its facts.
-    const drawn = m.route?.nodes.find((n) => n.key === m.key)?.parts;
-    if (h?.look === 'certified' && drawn?.length) return { at: 'shipped', pill: ['Epic shipped', 'done'], say: shippedSays(drawn), bar: [], ends: 'none' };
-    if (h?.look === 'certified') return { at: 'shipped', row: worked, pill: ['Done', 'done'], say: h.head, say2: h.line, nums: h.facts, bar: [mv(backMv, 'ghost')], ends: 'none' };
+    if (h?.look === 'certified') return shippedEpic(m) ?? { at: 'shipped', row: worked, pill: ['Done', 'done'], say: h.head, say2: h.line, nums: h.facts, bar: [mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'word') return { at: 'word', row: worked, pill: ['Done', 'ready'], say: m.findProof ? 'Done, on your word.' : "Done, on someone's word.", say2: h.line, bar: [m.findProof ? { kind: 'proof', tone: 'primary' } : undefined, mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'unproven') {
       const by = m.sinceBy ? `${cap(you(m.sinceBy))} reported it done ${m.since === 'today' || m.since === 'yesterday' ? m.since : `on ${m.since}`}. ` : '';

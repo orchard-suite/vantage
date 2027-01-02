@@ -15,7 +15,7 @@ import { calendarDay, shortDay } from '../day.ts';
 import { runHref } from '../floor/words.ts';
 import type { Card } from '../tracking/read.ts';
 import { titleOf } from '../tracking/card-box.ts';
-import type { Stand } from './epic-graph.ts';
+import type { EpicRoute } from './epic-graph.ts';
 import type { PartRow } from '../tracking/related.ts';
 import type { OpenPart } from '../tracking/schedule.ts';
 import { escapeHtml } from './html.ts';
@@ -330,10 +330,13 @@ export interface SplitSays {
   readonly starts: number;
 }
 
-/** What a shipped epic's card says of its parts. */
-export function shippedSays(parts: readonly Stand[]): string {
+/** A shipped epic's card says what shipped: its day, its proof, and its commits stand in its facts. An epic with no parts has no card of its own. */
+export function shippedEpic(m: { readonly key: string; readonly route?: EpicRoute | undefined }) {
+  const parts = m.route?.nodes.find((n) => n.key === m.key)?.parts;
+  if (!parts?.length) return undefined;
   const [total, shipped] = [parts.length, parts.filter((p) => p === 'shipped').length];
-  return shipped < total ? `${shipped} of ${plural(total, 'part')} shipped.` : total === 1 ? 'Its one part shipped.' : `All ${total} parts shipped.`;
+  const say = shipped < total ? `${shipped} of ${plural(total, 'part')} shipped.` : total === 1 ? 'Its one part shipped.' : `All ${total} parts shipped.`;
+  return { at: 'shipped', pill: ['Epic shipped', 'done'], say, bar: [], ends: 'none' } as const;
 }
 
 /** An epic's card in words: what moves, what can start, and what a start brings with it. */
