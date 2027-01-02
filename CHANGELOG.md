@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.196.1](https://github.com/orchard-suite/vantage/compare/v11.196.0...v11.196.1) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** say when waiting work restarts alone ([642387f](https://github.com/orchard-suite/vantage/commit/642387fe4f5e855bc6f0ca49bb118721be2d9e23))
+
 ## [11.196.0](https://github.com/orchard-suite/vantage/compare/v11.195.0...v11.196.0) (2027-01-02)
 
 ### Features
