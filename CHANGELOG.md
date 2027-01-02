@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.191.0](https://github.com/orchard-suite/vantage/compare/v11.190.1...v11.191.0) (2027-01-02)
+
+### Features
+
+* **vantage:** read and search records by point A record reads as an official paper: each point of its decision has a number, the records it cites stand beside it, and one card counts what it leans on, what cites it, what is built on it, and what breaks it. The card opens into every tie. The list searches every word of every record and quotes the line it found. ([43f284d](https://github.com/orchard-suite/vantage/commit/43f284d356792c60b351f75cf1b7da532ca11fe6))
+
+### Bug Fixes
+
+* **vantage:** draw the record title with the kit ([6656330](https://github.com/orchard-suite/vantage/commit/6656330a53195d73e3105bdeb06f523a60add35b))
+* **vantage:** let a record's ties link only to pages ([b858b22](https://github.com/orchard-suite/vantage/commit/b858b22808cbb137183be0e103e061931693004c))
+
 ## [11.190.1](https://github.com/orchard-suite/vantage/compare/v11.190.0...v11.190.1) (2027-01-02)
 
 ### Bug Fixes
