@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.213.2](https://github.com/orchard-suite/vantage/compare/v11.213.1...v11.213.2) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** pin the proving tool's held-mail pass ([eaf4ff0](https://github.com/orchard-suite/vantage/commit/eaf4ff0223bf1907ddec13a03d103214acc49009))
+
 ## [11.213.1](https://github.com/orchard-suite/vantage/compare/v11.213.0...v11.213.1) (2027-01-02)
 
 ### Bug Fixes
