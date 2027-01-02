@@ -123,7 +123,8 @@ Each step is a proposal the person can change, never a silent choice.
    (VAN-3174): `XS` under 5 minutes, `S` 5 to 15, `M` 15 to 45, `L` 45
    minutes to 2 hours, `XL` 2 to 6 hours, without waits. Read
    `<WORKKIND>#sizes` first: what each size took here, and how many of
-   its items landed in their band. Estimate each leaf in agent minutes
+   its items landed in their band. Estimate each leaf from those times,
+   never from a guess, in agent minutes,
    and send the number as its size (`size: 40`); the hub sets the band.
    Quote agent clock time, never human days or weeks (VAN-3124). Work
    people do by hand is sized by its owner, never on these bands. A

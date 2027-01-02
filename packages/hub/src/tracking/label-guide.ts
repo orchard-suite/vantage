@@ -47,14 +47,14 @@ export function labelLines(l: KindLabel): string[] {
   return [`${l.name} (${labelShape(l)})${l.hint ? `: ${l.hint}` : ''}`, ...values];
 }
 
-/** A kind's `#labels` part: the tags its space keeps, then every label, what it takes, and when it and each value apply; past its limit it names the type's own text. */
-export function labelsPart(at: string, kindAddress: string, labels: readonly KindLabel[], tags: readonly SpaceTag[]): string {
+/** A kind's `#labels` part: the tags its space keeps, then every label, what it takes, and when it and each value apply; past its limit it names the type's own text. `sizes` is what each size took here. */
+export function labelsPart(at: string, kindAddress: string, labels: readonly KindLabel[], tags: readonly SpaceTag[], sizes = ''): string {
   const head = `${at}#labels: the tags its space keeps and when each applies, then what each label takes. A concern that cuts across work (speed, security, cost) is a tag, never a label or a parent item (${TAGS_TOPIC}).`;
   const tagLines = tags.length ? ['  tags, any that fit (tags: [a, b]):', ...tags.map((t) => `    ${t.name}: ${t.hint}`)] : [`  tags: none kept yet; a lead of the space lists them (${TAGS_TOPIC})`];
   const lines: string[] = [head, ...tagLines];
   let size = lines.join('\n').length;
   for (const [n, l] of labels.entries()) {
-    const block = labelLines(l).map((x) => `  ${x}`);
+    const block = [...labelLines(l), ...(l.name === 'size' && sizes ? [`  ${sizes}`] : [])].map((x) => `  ${x}`);
     const more = block.join('\n').length + 1;
     if (size + more > PART_MAX) {
       lines.push(`  ${labels.length - n} more labels. more: vantage_read ${kindAddress}#kind.labels`);

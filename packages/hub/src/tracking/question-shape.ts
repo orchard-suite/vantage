@@ -57,7 +57,7 @@ export const START = 'Start';
 export const NOT_NOW = 'Not now';
 
 /** A choice's words that only say nothing happens. */
-const IDLE_LABEL = /^(no,? (thanks|thank you|leave it)|no change|not (right )?(now|yet|today)|(maybe |decide )?later|wait|hold off|skip( (it|this))?|do nothing|nothing|leave (it|this|that|them|things|everything)( (alone|be|off|open|as (it|they|things) (is|are)|as is))?|keep (it|this|them|things|everything) as (is|(it|they) (is|are)))( for now)?[.!]?$/i;
+const IDLE_LABEL = /^(no,? (thanks|thank you|leave it)|no change|not (right )?(now|yet|today)|(maybe |decide )?later|wait|hold( (it|this|that|them|things|everything|off|on))?|skip( (it|this))?|do nothing|nothing|leave (it|this|that|them|things|everything)( (alone|be|off|open|as (it|they|things) (is|are)|as is))?|keep (it|this|them|things|everything) (as (is|(it|they) (is|are))|for now)|(keep|leave) (it|this|that|them|things|everything) (paused|planned|parked|waiting|on hold|(for )?later))( for now)?[.!]?$/i;
 
 /**
  * Whether a choice only says that nothing happens: doing nothing is what no

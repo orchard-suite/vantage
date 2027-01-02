@@ -15,6 +15,7 @@ import type { KindDef } from './kinds.ts';
 import { checkScope } from './owner.ts';
 import type { Shares } from './shares.ts';
 import type { ItemState } from './state.ts';
+import { SITTINGS } from './work-time.ts';
 
 const FORM = 'shares is a map of a team\'s scope to its percent of the work: shares: {payments: 40, platform: 60}';
 const FULL = 100;
@@ -54,11 +55,11 @@ export interface TeamRow {
 async function secondsBy(ctx: AppContext, item: Pick<ItemState, 'id' | 'orgId'>, owners: Owners): Promise<Map<string, number>> {
   const rows = await ctx.dbRead.query<{ workspace_id: string; scope: string | null; team: string | null; seconds: number }>(
     `with recursive t(id) as (select $1::text union select c.id from items c join t on c.parent_id = t.id)
-     select i.workspace_id, s.scope, o.team, sum((e.data -> 'run' ->> 'seconds')::float8) as seconds
+     select i.workspace_id, s.scope, o.team, sum(e.seconds) as seconds
        from t join items i on i.id = t.id
-       join item_events e on e.item_id = i.id and e.type = 'ran' and e.data -> 'run' ? 'seconds'
-       left join lateral (select x.data ->> 'scope' as scope from item_events x where x.item_id = i.id and x.type in ('created', 'scoped') and x.position < e.position order by x.position desc limit 1) s on true
-       left join lateral (select case when x.data -> 'owner' ->> 'kind' = 'team' then x.data -> 'owner' ->> 'id' end as team from item_events x where x.item_id = i.id and x.type in ('created', 'assigned') and x.position < e.position order by x.position desc limit 1) o on true
+       join ${SITTINGS((id) => `${id} in (select id from t)`)} e on e.item_id = i.id
+       left join lateral (select x.data ->> 'scope' as scope from item_events x where x.item_id = i.id and x.type in ('created', 'scoped') and x.at <= e.at order by x.position desc limit 1) s on true
+       left join lateral (select case when x.data -> 'owner' ->> 'kind' = 'team' then x.data -> 'owner' ->> 'id' end as team from item_events x where x.item_id = i.id and x.type in ('created', 'assigned') and x.at <= e.at order by x.position desc limit 1) o on true
       where i.org_id = $2
       group by 1, 2, 3`,
     [item.id, item.orgId],

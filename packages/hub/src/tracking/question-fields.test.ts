@@ -88,6 +88,7 @@ describe('a yes', () => {
     const yes = { header: 'Turn the flag on?', why: 'The release waits on it.', asks: 'yes' as const, stuck: 'The new checkout stays hidden.' };
     const on = { label: 'Turn it on', line: 'I turn it on now.', pick: true, because: 'The tests pass.' };
     expect((await refusal(ask(t.ctx, session, 'ADA-1', 'Turn the checkout flag on in production?', 'y1', { ...yes, choices: [on, { label: 'Leave it off', line: 'It stays off.' }] }))).message).toContain('"Leave it off" only says that nothing happens');
+    expect((await refusal(ask(t.ctx, session, 'ADA-1', 'Turn the checkout flag on in production?', 'y3', { ...yes, choices: [on, { label: 'Keep it paused', line: 'Nothing runs.' }] }))).message).toContain('"Keep it paused" only says that nothing happens');
     await ask(t.ctx, session, 'ADA-1', 'Turn the checkout flag on in production?', 'y2', { ...yes, choices: [on] });
     expect((await item()).questions.map((q) => [q.asks, q.choices?.map((c) => c.label), q.silent])).toEqual([['yes', ['Turn it on'], 'The new checkout stays hidden.']]);
   });

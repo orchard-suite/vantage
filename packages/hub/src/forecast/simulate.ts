@@ -9,7 +9,8 @@
  * such team owns queues in its owner's lane for its kind. No lane runs
  * faster than its measured pace allows. An item under
  * way draws from the cycle times longer than its age, less its age. A
- * parent finishes with its last part. A milestone finishes with the last
+ * parent finishes with its last part, and with the parts epics like it gained
+ * after this age (growth.ts). A milestone finishes with the last
  * open item toward it. The 50th and 85th percentiles over the trials are
  * the range. The critical path runs through `waits-on` links and parts,
  * with each item's slack, on the median durations. Pure: nothing here
@@ -17,16 +18,13 @@
  */
 import { dayOf } from '../day.ts';
 import { addDays } from '../tracking/due.ts';
+import { basisOf, hasHistory, laneFloor, measuredLane, statedBasis, stepBasis, likeWork, type Basis } from './basis.ts';
 import { percentile, type Flow, type Group } from './flow.ts';
+import { growerOf, type Growth } from './growth.ts';
 import type { Hold } from './holds.ts';
 
 /** How many trials a forecast runs. */
 export const TRIALS = 500;
-/** How many cycle times a group needs before a forecast draws from it alone. */
-export const MIN_SAMPLES = 5;
-/** How many finished runs of a step a forecast needs before it draws from them alone (VAN-0007). */
-export const STEP_MIN = 3;
-
 const DAY = 86_400_000;
 
 /** An open item as a forecast reads it. */
@@ -38,6 +36,8 @@ export interface PlanItem {
   readonly owner: string | null;
   /** The scope that owns it, by id (VAN-3050). */
   readonly scope?: string | undefined;
+  /** Whether it was copied from another tracker; with no history of its team, owner, or kind, it follows other copied work, and the hub's own work follows its own. */
+  readonly copied?: boolean | undefined;
   readonly class: 'not-started' | 'in-progress';
   /** For an item under way: when it first entered an in-progress state. */
   readonly started?: string;
@@ -81,22 +81,6 @@ export interface Plan {
   readonly today: string;
   readonly items: readonly PlanItem[];
   readonly milestones: readonly PlanMilestone[];
-}
-
-/** Where an item's cycle times come from: the earlier runs of its step, its team's finished items, the hours its team states, its owner's finished items, its kind's, or all of them. */
-export interface Basis {
-  readonly group: 'step' | 'scope' | 'stated' | 'owner' | 'kind' | 'all' | 'parts';
-  /** A team by its scope's id, an owner by `user:<id>` or `team:<id>`, or the words themselves. */
-  readonly name: string;
-  readonly n: number;
-  /** The size its samples share, when the item drew only from items of its size. */
-  readonly size?: string | undefined;
-  /** The size its samples were scaled to, when too few items of its size finished. */
-  readonly scaled?: string | undefined;
-  /** The hours a week the team states, when the item counts on them. */
-  readonly hours?: number | undefined;
-  /** Its team, when that team has finished too few items to measure: how many it has. */
-  readonly fresh?: { readonly scope: string; readonly n: number } | undefined;
 }
 
 /** One team's open work under a parent, and what its forecast rests on. */
@@ -187,59 +171,6 @@ export function seeded(seed: number): () => number {
 
 const hash = (s: string): number => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
 
-/** Whether a team has finished enough to draw a forecast from its own history. */
-const hasHistory = (scope: string | undefined, flow: Flow): boolean => !!scope && (flow.scope.get(scope)?.samples.length ?? 0) >= MIN_SAMPLES;
-
-/**
- * The cycle times an item draws from, and where they come from: its team's
- * (VAN-3050), its owner's, its kind's, or all finished work. Within that group, an item with a size
- * draws from the items of its size when enough finished, and otherwise from
- * every cycle time scaled by its size's weight over the weight of the item
- * that took it (VAN-3058).
- */
-export function basisOf(item: Pick<PlanItem, 'owner' | 'scope' | 'kind' | 'size' | 'weight'>, flow: Flow): { basis: Basis; samples: readonly number[] } | undefined {
-  const owner = item.owner ? flow.owner.get(item.owner) : undefined;
-  const kind = flow.kind.get(item.kind);
-  const fresh = item.scope && !hasHistory(item.scope, flow) ? { fresh: { scope: item.scope, n: flow.scope.get(item.scope)?.samples.length ?? 0 } } : {};
-  const team = hasHistory(item.scope, flow) ? flow.scope.get(item.scope!)! : undefined;
-  const picked: [Basis, Group] | undefined = team
-    ? [{ group: 'scope', name: item.scope!, n: team.samples.length }, team]
-    : owner && owner.samples.length >= MIN_SAMPLES
-      ? [{ group: 'owner', name: item.owner!, n: owner.samples.length, ...fresh }, owner]
-      : kind && kind.samples.length >= MIN_SAMPLES
-        ? [{ group: 'kind', name: item.kind, n: kind.samples.length, ...fresh }, kind]
-        : flow.all.samples.length
-          ? [{ group: 'all', name: 'all work', n: flow.all.samples.length, ...fresh }, flow.all]
-          : undefined;
-  if (!picked) return undefined;
-  const [basis, g] = picked;
-  if (!item.size) return { basis, samples: g.samples };
-  const same = g.sized.filter((s) => s.size === item.size).map((s) => s.cycle);
-  if (same.length >= MIN_SAMPLES) return { basis: { ...basis, n: same.length, size: item.size }, samples: same };
-  if (!item.weight) return { basis, samples: g.samples };
-  const scaled = g.sized.map((s) => (s.weight ? Math.round(((s.cycle * item.weight!) / s.weight) * 10) / 10 : s.cycle)).sort((a, b) => a - b);
-  return { basis: { ...basis, scaled: item.size }, samples: scaled };
-}
-
-/** How many items a lane works at once, measured by Little's law: finished per day times the mean cycle time, at least one. */
-export function measuredLane(g: Group | undefined, days: number): number {
-  if (!g || !g.samples.length) return 1;
-  const mean = g.samples.reduce((s, x) => s + x, 0) / g.samples.length;
-  return Math.max(1, Math.round((g.done / days) * mean));
-}
-
-/**
- * The fewest days one slot of a measured lane spends on an item: the
- * lane's width over the items it finished per day. A lane rounded up to
- * one slot over cycle times near zero would otherwise finish work faster
- * than it ever has, and a chain of waits would add nothing to its first
- * link. Zero when the lane finished nothing.
- */
-export function laneFloor(g: Group | undefined, days: number): number {
-  if (!g || !g.done) return 0;
-  return measuredLane(g, days) / (g.done / days);
-}
-
 /** The items in the order a trial works them: each after what it waits on and its parts, then under way first, then in their place. */
 function workOrder(items: readonly PlanItem[], deps: ReadonlyMap<string, readonly string[]>): PlanItem[] {
   const priority = new Map(items.map((x, i) => [x.id, (x.class === 'in-progress' ? 0 : 1) * items.length + i]));
@@ -320,25 +251,10 @@ export interface SimulateOptions {
   readonly needs?: ReadonlyMap<string, number>;
   /** Each step's finished runs, by the id its line of copies began from, with that item's key (VAN-0007). */
   readonly steps?: ReadonlyMap<string, { readonly key: string; readonly samples: readonly number[] }>;
-}
-
-/** A part of a stamped plan draws from its own step's runs when enough finished; else it forecasts as any item does. */
-function stepBasis(item: Pick<PlanItem, 'step'>, steps: SimulateOptions['steps']): { basis: Basis; samples: readonly number[] } | undefined {
-  const s = item.step ? steps?.get(item.step) : undefined;
-  return s && s.samples.length >= STEP_MIN ? { basis: { group: 'step', name: s.key, n: s.samples.length }, samples: s.samples } : undefined;
-}
-
-/** A kind and a size, as measured hours are keyed. */
-export const needKey = (kind: string, size: string): string => `${kind}|${size}`;
-
-/** An item of a team with too little history to draw from takes the hours of its size at the pace the team states: its hours a week, over seven days. */
-function statedBasis(item: PlanItem, flow: Flow, opts: SimulateOptions): { basis: Basis; samples: readonly number[] } | undefined {
-  if (!item.scope || !item.size || hasHistory(item.scope, flow)) return undefined;
-  const hours = opts.hours?.get(item.scope);
-  const need = opts.needs?.get(needKey(item.kind, item.size));
-  if (!hours || need === undefined) return undefined;
-  const n = flow.scope.get(item.scope)?.samples.length ?? 0;
-  return { basis: { group: 'stated', name: item.scope, n, hours, fresh: { scope: item.scope, n } }, samples: [(need / hours) * 7] };
+  /** What past epics teach about the parts an epic gains (growth.ts); without it an epic ends with the parts it has. */
+  readonly growth?: Growth;
+  /** The one item or milestone asked about: only the work that can move its day is worked through, and its day is the same as in the whole plan. */
+  readonly only?: string;
 }
 
 /** Each team's open work under every parent, and what it rests on. */
@@ -377,6 +293,30 @@ interface Lane {
   readonly by?: 'team' | 'hours';
 }
 
+/** The work that can move one item's or milestone's day: what it waits on and its parts, and all that queues in a lane with any of those, in turn. */
+function reaching(plan: Plan, id: string, deps: ReadonlyMap<string, readonly string[]>, laneOf: (x: PlanItem) => string | undefined): Set<string> {
+  const byId = new Map(plan.items.map((x) => [x.id, x]));
+  const lanes = new Map<string, string[]>();
+  for (const x of plan.items) {
+    const lane = laneOf(x);
+    if (lane) (lanes.get(lane) ?? lanes.set(lane, []).get(lane)!).push(x.id);
+  }
+  const out = new Set<string>();
+  const left = [id, ...(plan.milestones.find((m) => m.id === id)?.toward ?? [])];
+  while (left.length) {
+    const at = left.pop()!;
+    const x = byId.get(at);
+    if (!x || out.has(at)) continue;
+    out.add(at);
+    left.push(...(deps.get(at) ?? []));
+    const lane = laneOf(x);
+    if (!lane) continue;
+    left.push(...(lanes.get(lane) ?? []));
+    lanes.delete(lane);
+  }
+  return out;
+}
+
 /** Forecasts every open item and milestone of the plan from the measured flow. */
 export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Forecast {
   const trials = opts.trials ?? TRIALS;
@@ -396,7 +336,7 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
       else unforecast.add(x.id);
     }
   }
-  const laneGroup = (owner: string | null): Group | undefined => (owner ? flow.owner.get(owner) : flow.all);
+  const laneGroup = (x: PlanItem): Group | undefined => (x.owner ? flow.owner.get(x.owner) : likeWork(x, flow));
   const stated = (owner: string | null): number | undefined => opts.capacity?.get(owner ?? '');
   // Each lane's width and floor are measured once, not once an item a trial.
   const lanesBy = new Map<string, Lane>();
@@ -407,20 +347,22 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
     if (bases.get(x.id)?.basis.group === 'stated') return laneBy(`hours|${x.scope}`, () => ({ width: 1, floor: 0, by: 'hours' }));
     if (hasHistory(x.scope, flow)) {
       const g = flow.scope.get(x.scope!)!;
-      return laneBy(`team|${x.scope}|${x.kind}`, () => ({ width: measuredLane(g, flow.days), floor: laneFloor(g, flow.days), by: 'team' }));
+      return laneBy(`team|${x.scope}|${x.kind}`, () => ({ width: measuredLane(g), floor: laneFloor(g), by: 'team' }));
     }
     // A stated lane is taken as stated; a measured one finishes no faster than it was measured to.
     const said = stated(x.owner);
-    return laneBy(`owner|${x.owner ?? ''}|${x.kind}`, () => ({ width: said ?? measuredLane(laneGroup(x.owner), flow.days), floor: said === undefined ? laneFloor(laneGroup(x.owner), flow.days) : 0 }));
+    return laneBy(`owner|${x.owner ?? ''}|${x.kind}`, () => ({ width: said ?? measuredLane(laneGroup(x)), floor: said === undefined ? laneFloor(laneGroup(x)) : 0 }));
   };
   // Each item draws from its own stream, so a change to one item leaves every other item's draws as they were.
   const pickOf = (id: string): ((xs: readonly number[]) => number) => {
     const rand = seeded(hash(`${plan.today}:${id}`));
     return (xs) => xs[Math.floor(rand() * xs.length)]!;
   };
+  const under = new Set(plan.items.flatMap((x) => x.parts));
   // What a trial reads of each item, worked out once: its waits, its lane, its floor, and the cycle times it draws from.
+  const asked = opts.only === undefined ? undefined : reaching(plan, opts.only, deps, (x) => (bases.get(x.id)?.basis.group === 'parts' || unforecast.has(x.id) ? undefined : laneOf(x).key));
   const steps = order
-    .filter((x) => !unforecast.has(x.id))
+    .filter((x) => !unforecast.has(x.id) && (!asked || asked.has(x.id)))
     .map((x) => {
       const b = bases.get(x.id)!;
       const lane = laneOf(x);
@@ -429,10 +371,16 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
       const longer = x.class === 'in-progress' ? b.samples.filter((v) => v >= age) : [];
       // An item waits on the day it starts as on anything else it waits on (VAN-3140).
       const opens = x.starts && x.class === 'not-started' ? Math.max(0, (Date.parse(x.starts) - today) / DAY) : 0;
-      return { x, opens, deps: deps.get(x.id) ?? [], parts: b.basis.group === 'parts', lane: lane.key, width: lane.width, floor: lane.floor, samples: b.samples, age, longer, pick: pickOf(x.id), finishes: new Float64Array(trials), durations: new Float64Array(trials) };
+      const parts = b.basis.group === 'parts' ? x.parts.filter((p) => inPlan.has(p)) : undefined;
+      // A part of an epic is one of the parts the epic's own growth counts, so it gains none of its own before it has any.
+      const grow = opts.growth && (parts || !under.has(x.id)) ? growerOf(opts.growth, x, age, parts?.length ?? 0) : undefined;
+      // A part not there yet takes as long as its team's work takes.
+      const like = grow ? (basisOf({ owner: x.owner, scope: x.scope, copied: x.copied, kind: parts ? inPlan.get(parts[0]!)!.kind : x.kind }, flow)?.samples ?? [0]) : [];
+      return { x, opens, deps: deps.get(x.id) ?? [], parts, grow, like, rand: grow ? seeded(hash(`${plan.today}:${x.id}:more`)) : undefined, more: new Float64Array(grow ? trials : 0), lane: lane.key, width: lane.width, floor: lane.floor, samples: b.samples, age, longer, pick: pickOf(x.id), finishes: new Float64Array(trials), durations: new Float64Array(trials) };
     });
   // A trial runs over plain arrays: each item, its waits, and its lane by number.
   const at = new Map(steps.map((st, i) => [st.x.id, i]));
+  const partsAt = steps.map((st) => (st.parts ?? []).flatMap((d) => (at.has(d) ? [at.get(d)!] : [])));
   const depsAt = steps.map((st) => st.deps.flatMap((d) => (at.has(d) ? [at.get(d)!] : [])));
   const laneKeys = [...new Set(steps.map((st) => st.lane))];
   const laneAt = steps.map((st) => laneKeys.indexOf(st.lane));
@@ -440,6 +388,7 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
   const towardAt = plan.milestones.map((m) => m.toward.filter((id) => at.has(id)).map((id) => at.get(id)!));
   const milestoneFinish = new Map<string, number[]>();
   const finish = new Float64Array(steps.length);
+  const begin = new Float64Array(steps.length);
   for (let t = 0; t < trials; t++) {
     finish.fill(0);
     const lanes = laneWidths.map((w) => new Float64Array(w));
@@ -452,6 +401,8 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
       if (st.parts) {
         end = earliest;
         took = 0;
+        // It begins with its first part.
+        begin[n] = partsAt[n]!.reduce((first, d) => Math.min(first, begin[d]!), end);
       } else {
         const slots = lanes[laneAt[n]!]!;
         let slot = 0;
@@ -465,6 +416,13 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
           end = Math.max(earliest, slots[slot]!) + took;
           slots[slot] = end;
         }
+      }
+      if (!st.parts) begin[n] = end - took;
+      // It gains parts from its age on, and one not begun from the day it begins.
+      const grown = st.grow?.(st.rand!);
+      if (grown?.more) {
+        st.more[t] = grown.more;
+        end = Math.max(end, (st.x.class === 'in-progress' ? 0 : begin[n]!) + grown.days + st.like[Math.floor(st.rand!() * st.like.length)]!);
       }
       finish[n] = end;
       st.finishes[t] = end;
@@ -488,11 +446,19 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
   };
   const items: Record<string, ItemForecast> = {};
   const teams = teamsUnder(plan, flow, bases);
+  const moreOf = new Map(
+    steps.flatMap((st) => {
+      const sorted = sortedOf(st.more);
+      const more = { p50: percentile(sorted, 50), p85: percentile(sorted, 85) };
+      return more.p85 ? [[st.x.id, more] as const] : [];
+    }),
+  );
   const keyOf = (id: string): string => inPlan.get(id)?.key ?? id;
   for (const x of plan.items) {
     const f = finishes.get(x.id);
     if (!f) continue;
-    const basis = bases.get(x.id)!.basis;
+    const more = moreOf.get(x.id);
+    const basis = { ...bases.get(x.id)!.basis, ...(more ? { more } : {}) };
     const lane = laneOf(x);
     const under = teams.get(x.id);
     // An item not under way starts where its finish less its own time falls, at the median.

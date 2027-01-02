@@ -20,6 +20,7 @@ import { plannedOf } from '../time/planned.ts';
 import { kindById } from './kinds.ts';
 import { SIZE_SAMPLE } from './size-scale.ts';
 import { sizeTimesIn } from './sizes.ts';
+import { SITTINGS } from './work-time.ts';
 import { NOT_BUILDERS } from './go.ts';
 import { buildersLimit } from './fuse.ts';
 import { addDays } from './plan-run.ts';
@@ -79,8 +80,7 @@ export async function fitOf(ctx: AppContext, p: Principal, plan: { readonly scop
   const setting = await timeSetting(ctx.dbRead, p.orgId);
   const paceFrom = addDays(today, -PACE_DAYS);
   const [ran] = await ctx.dbRead.query<{ seconds: number | null }>(
-    `select sum((e.data -> 'run' ->> 'seconds')::float8) as seconds from item_events e join items i on i.id = e.item_id
-      where i.org_id = $1 and e.type = 'ran' and e.data -> 'run' ? 'seconds' and e.at >= $2::date and e.at < $3::date`,
+    `select sum(w.seconds) as seconds from ${SITTINGS((id) => `${id} in (select id from items where org_id = $1)`)} w where w.at >= $2::date and w.at < $3::date`,
     [p.orgId, paceFrom, addDays(today, 1)],
   );
   const paceDays = workdays(setting, paceFrom, today).length;
