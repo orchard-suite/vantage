@@ -42,10 +42,14 @@ const ViewSchema = z
     inputs: z.record(z.string(), CatalogInputSchema).default({}),
     approval: z.boolean().nullish(),
     confirm: z.boolean().nullish(),
+    canRun: z.boolean().nullish(),
+    form: z.boolean().nullish(),
   })
   .loose();
 const TargetsSchema = z.object({ entities: z.array(z.object({ blueprint: z.string(), key: z.string(), title: z.string().nullish() }).loose()), total: z.number().optional() }).loose();
 
+/** One action as Orrery shows it to a person: its questions, what it runs on, and whether they may run it. */
+export type ActionView = z.output<typeof ViewSchema>;
 type Summary = z.output<typeof SummarySchema>;
 
 const web = (setting: CatalogAsk, path: string): { href: string } | Record<string, never> => (setting.web ? { href: `${setting.web}${path}` } : {});
@@ -109,6 +113,18 @@ export async function pinnedAction(ctx: AppContext, p: Principal, id: string): P
   } catch (err) {
     if (err instanceof HttpError && err.status < 500) return { missing: failed(err) };
     ctx.log.warn('widget.action.failed', { action: id, error: failed(err) });
+    throw err;
+  }
+}
+
+/** One action as the reader may run it, and where its pages open; undefined where Orrery knows no such action for them. */
+export async function actionAsked(ctx: AppContext, p: Principal, id: string): Promise<ActionView | undefined> {
+  const a = await asked(ctx, p);
+  if (!a) throw new HttpError(404, 'this hub reads no Orrery catalog');
+  try {
+    return ViewSchema.parse(await catalogCall(ctx, p.orgId, a.setting, 'GET', `/v1/actions/${encodeURIComponent(id)}?for=${encodeURIComponent(a.as)}`));
+  } catch (err) {
+    if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return undefined;
     throw err;
   }
 }

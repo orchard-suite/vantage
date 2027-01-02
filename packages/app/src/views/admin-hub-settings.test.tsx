@@ -26,6 +26,7 @@ const view = (tab: ViewOf<'admin-hub'>['tab']): ViewOf<'admin-hub'> => ({
     { slug: 'dock', name: 'Dock' },
   ],
   notices: { only: null },
+  reports: { places: [] },
   defaults: [{ name: 'start.page', label: 'What opening the hub shows', choices: [{ value: 'today', label: 'Today' }, { value: 'inbox', label: 'Inbox' }], set: null, fallback: 'Today' }],
   writing: { warn: true, limits: { title: 65, opening: 160, line: 25 }, sections: { why: 'Why', out: 'Not in this', agent: 'For the agent' }, plain: {}, rules: [], examples: [] },
   custom: false,

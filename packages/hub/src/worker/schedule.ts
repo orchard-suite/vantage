@@ -72,8 +72,8 @@ export interface ScheduleOutcome {
   readonly invalid: number;
 }
 
-/** The organizations that keep a service desk, those with a routine an item event starts, and those with a plan whose day is here: one statement, since a hub at rest asks it all day. */
-const NET_ORGS = `select distinct org_id, 'desk' as net from desk_people union all select distinct org_id, 'routines' from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule' union all ${MORNING_ORGS}`;
+/** The organizations whose service desk holds a ticket the look may move, or a person whose mail comes to a desk by itself (an empty desk rests), those with a routine an item event starts, and those with a plan whose day is here: one statement, since a hub at rest asks it all day. */
+const NET_ORGS = `select org_id, 'desk' as net from (select d.org_id from desk_people d where exists (select 1 from items i where i.workspace_id = d.workspace_id and (i.class <> 'done' or i.updated_at > now() - interval '2 days')) union select org_id from desk_mail_own) desks union all select distinct org_id, 'routines' from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule' union all ${MORNING_ORGS}`;
 
 /** Enqueues everything due in the minute containing `at`. Safe to call more than once per minute. */
 export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOutcome> {

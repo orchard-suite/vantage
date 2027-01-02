@@ -318,16 +318,19 @@ export async function nightsDue(db: Db, i: Pick<Install, 'trigger' | 'people'>, 
 
 /** The installs on a schedule, on times someone picked, or on a night, due in the minute containing `at`, across organizations. */
 export async function dueInstalls(db: Db, at: Date): Promise<{ id: string; orgId: string }[]> {
-  const rows = await db.query<{ id: string; org_id: string; cron: string }>("select id, org_id, trigger ->> 'cron' as cron from job_installs where removed_at is null and trigger ->> 'on' = 'schedule'");
-  const times = await db.query<{ id: string; org_id: string; mode: Install['mode']; options: Install['options']; values: Install['values']; people: Install['people']; on_by: string | null }>("select id, org_id, mode, options, \"values\", people, on_by from job_installs where removed_at is null and trigger ->> 'on' = 'times'");
-  const nights = await db.query<{ id: string; org_id: string; trigger: Install['trigger']; people: Install['people'] }>("select id, org_id, trigger, people from job_installs where removed_at is null and trigger ->> 'on' = 'nightly'");
+  // One statement for the three, since a hub at rest asks it every minute.
+  const timed = await db.query<{ id: string; org_id: string; trigger: Install['trigger']; mode: Install['mode']; options: Install['options']; values: Install['values']; people: Install['people']; on_by: string | null }>(
+    "select id, org_id, trigger, mode, options, \"values\", people, on_by from job_installs where removed_at is null and trigger ->> 'on' in ('schedule', 'times', 'nightly')",
+  );
+  const times = timed.filter((r) => r.trigger.on === 'times');
+  const nights = timed.filter((r) => r.trigger.on === 'nightly');
   const due: { id: string; orgId: string }[] = [];
   for (const r of nights) if ((await nightsDue(db, r, at)).length) due.push({ id: r.id, orgId: r.org_id });
   const workdays = new Map<string, boolean>();
   for (const org of new Set(times.map((r) => r.org_id))) workdays.set(org, await workdayAt(db, org, at));
   return [
     ...due,
-    ...rows.filter((r) => cronMatches(r.cron, at)).map((r) => ({ id: r.id, orgId: r.org_id })),
+    ...timed.filter((r) => r.trigger.on === 'schedule' && cronMatches(r.trigger.cron, at)).map((r) => ({ id: r.id, orgId: r.org_id })),
     ...times.filter((r) => dueFor({ mode: r.mode, options: r.options, values: r.values, people: r.people, onBy: r.on_by }, at, workdays.get(r.org_id)!).length).map((r) => ({ id: r.id, orgId: r.org_id })),
   ];
 }

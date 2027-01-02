@@ -1217,9 +1217,9 @@
     "height": 700
   },
   "pictures/hub-notices.webp": {
-    "look": "009081e303000000",
+    "look": "80c0e10380808c84",
     "width": 758,
-    "height": 260
+    "height": 330
   },
   "pictures/hub-pins.webp": {
     "look": "808a908010f00000",
@@ -2036,7 +2036,7 @@
     "height": 1010
   },
   "pictures/one-tool.webp": {
-    "look": "818083870d828282",
+    "look": "81208883870f8282",
     "width": 520,
     "height": 760
   },
@@ -4145,7 +4145,7 @@
     "height": 660
   },
   "pictures/tune-engine.webp": {
-    "look": "808c848818981988",
+    "look": "008c848818981988",
     "width": 802,
     "height": 900
   },
@@ -4160,7 +4160,7 @@
     "height": 640
   },
   "pictures/tune-home.webp": {
-    "look": "2104240c2c062000",
+    "look": "2104240c28282600",
     "width": 1032,
     "height": 852
   },
@@ -4175,7 +4175,7 @@
     "height": 90
   },
   "pictures/tune-reads.webp": {
-    "look": "80801a8082828282",
+    "look": "8690068082828282",
     "width": 802,
     "height": 520
   },
@@ -4183,6 +4183,11 @@
     "look": "8480989818860206",
     "width": 802,
     "height": 420
+  },
+  "pictures/tune-tools.webp": {
+    "look": "8686828080848082",
+    "width": 802,
+    "height": 910
   },
   "pictures/tune-voice.webp": {
     "look": "82a0808080808080",

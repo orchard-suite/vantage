@@ -14,7 +14,9 @@ import { CallText, giving, HeadActs, SheetLine } from './acts.tsx';
 import { Days, Mk } from './bits.tsx';
 import type { SourcePage } from '../../../../hub/src/web/admin-pane/person-shape.ts';
 import { calls, deptPath, fails, inTeam, kin, lastWords, markOf, money, nameOf, pl, showsOwn, sum, told, untold, used } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { callsIn, failedIn, together } from '../../../../hub/src/web/admin-pane/trend.ts';
 import type { Go } from './grid.tsx';
+import { Bars, Stand } from './trend.tsx';
 import { SourceSheet } from './source-sheet.tsx';
 
 const ROLE = { owner: 'Owns', edit: 'Can edit', read: 'Can read' } as const;
@@ -117,10 +119,11 @@ function Tool({ m, t, sheet, go }: { readonly m: PaneModel; readonly t: PaneTool
   const holds = all.filter((p) => p.hold[t.id]);
   const uses = holds.filter((p) => p.hold[t.id]![0]);
   const blind = holds.length > 0 && holds.every((p) => p.hold[t.id]![0] === null);
-  const every = m.everybody?.tools[t.id];
-  const [n, failed] = every ?? [sum(holds.map((p) => p.hold[t.id]![0] ?? 0)), sum(holds.map((p) => p.hold[t.id]![1]))];
+  const every = m.everybody?.trend[t.id];
+  const trend = every ?? together(holds.map((p) => p.trend?.[t.id] ?? []));
+  const failedFor = (p: PanePerson): number => failedIn(p.trend?.[t.id] ?? []);
   const gap = all.filter((p) => p.gaps.includes(t.id));
-  const hit = [...holds].filter((p) => p.hold[t.id]![1]).sort((a, b) => b.hold[t.id]![1] - a.hold[t.id]![1]).slice(0, FAILING);
+  const hit = [...holds].filter(failedFor).sort((a, b) => failedFor(b) - failedFor(a)).slice(0, FAILING);
   const person = (p: PanePerson): ReactNode => (
     <button type="button" className="who" onClick={() => go({ sheet: `person:${p.id}` })}>
       {p.name}
@@ -131,7 +134,13 @@ function Tool({ m, t, sheet, go }: { readonly m: PaneModel; readonly t: PaneTool
       <p className="mut">
         Runs {RUNS[t.on]}.{sheet?.says ? ` ${sheet.says}` : ''}
       </p>
-      <Big of={[[holds.length, 'hold it'], ...(blind ? [] : [[uses.length, 'used it in 30 days'] as const]), ...(blind && !every ? [] : [[failed.toLocaleString('en-US'), `of ${pl(n, 'call')} failed`] as const])]} />
+      <Big of={[[holds.length, 'hold it'], ...(blind ? [] : [[uses.length, 'used it in 30 days'] as const]), ...(blind && !every ? [] : [[failedIn(trend).toLocaleString('en-US'), `of ${pl(callsIn(trend), 'call')} failed in two weeks`] as const])]} />
+      {trend.length ? (
+        <div className="trendline">
+          <Bars t={trend} days={m.lately} size="row" />
+          <Stand t={trend} days={m.lately} />
+        </div>
+      ) : null}
       {sheet ? <HeadActs acts={sheet.acts} roster={sheet.roster ?? {}} /> : null}
       <H3 note="by team">Who holds it</H3>
       {m.teams.map((team) => {
@@ -160,7 +169,7 @@ function Tool({ m, t, sheet, go }: { readonly m: PaneModel; readonly t: PaneTool
               mark={<Mk is="fail" />}
               name={p.name}
               tone="bad"
-              line={`${p.hold[t.id]![1]} of ${p.hold[t.id]![0] ?? '?'}`}
+              line={`${failedFor(p)} of ${callsIn(p.trend?.[t.id] ?? [])}`}
               act={
                 <button type="button" onClick={() => go({ sheet: `person:${p.id}` })}>
                   Open
@@ -170,6 +179,7 @@ function Tool({ m, t, sheet, go }: { readonly m: PaneModel; readonly t: PaneTool
           ))}
         </>
       ) : null}
+      {sheet?.groups.map((g) => <Group key={g.title} g={g} sheet={sheet} />)}
     </>
   );
 }

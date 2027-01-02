@@ -37,6 +37,15 @@ describe('the rows of a conversation', () => {
     expect(rows[3]).toMatchObject({ role: 'assistant', text: 'Here is the ', streaming: true, showMeta: false });
   });
 
+  test('a form sits under the words of the turn that opened it from the start, which still read as being written', () => {
+    const form: EventBody = { kind: 'form', form: 'frm_1', turn: 't1', card: { action: 'hire', title: 'New employee', web: 'https://orrery.example.com', added: { inputs: {} } } };
+    const live = [...sent('m1', 'Add Jane'), form, text('t1', 1, 'I filled in ')];
+    expect(rowsOf(live).slice(-2)).toMatchObject([{ kind: 'message', streaming: true }, { kind: 'form', id: 'frm_1' }]);
+    const after = rowsOf([...live, ...ended('t1', 900), ...sent('m2', 'Thanks')]).map((r) => r.kind);
+    expect(after.indexOf('form')).toBeGreaterThan(after.indexOf('message', 1));
+    expect(after.lastIndexOf('message')).toBeGreaterThan(after.indexOf('form'));
+  });
+
   test("a settled turn folds its steps but keeps what they made under its answer", () => {
     const save: EventBody[] = [
       { kind: 'tool.started', turn: 't1', call: 'c1', name: 'mcp__vantage__vantage_write', input: {} },

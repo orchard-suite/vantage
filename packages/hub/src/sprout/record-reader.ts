@@ -94,7 +94,7 @@ export async function readRecord(db: Db, p: Principal, id: string, said: string 
   const [row] = await db.query<HitRow>(`select ${HIT} from sprout_conversation_rows c join users u on u.id = c.user_id where c.id = $1 and c.org_id = $2 and c.kept`, [id, p.orgId]);
   if (!row) throw notFound('kept conversation');
   await log(db, p, { conversation: id, why: reason });
-  const events = await db.query<{ at: Date; body: EventBody }>("select at, body from sprout_events where conversation_id = $1 and body->>'kind' in ('sent', 'text', 'tool.started', 'tool.ended', 'act.held', 'act.settled', 'offer', 'offer.settled') order by seq", [id]);
+  const events = await db.query<{ at: Date; body: EventBody }>("select at, body from sprout_events where conversation_id = $1 and body->>'kind' in ('sent', 'text', 'tool.started', 'tool.ended', 'act.held', 'act.settled', 'offer', 'offer.settled', 'form', 'form.moved') order by seq", [id]);
   const lines: { at: string; who: 'person' | 'sprout' | 'tool' | 'act'; text: string }[] = [];
   for (const { at, body: e } of events) {
     const when = at.toISOString();
@@ -109,6 +109,8 @@ export async function readRecord(db: Db, p: Principal, id: string, said: string 
     else if (e.kind === 'act.held') lines.push({ at: when, who: 'act', text: `held for Send: ${e.tool}` });
     else if (e.kind === 'offer') lines.push({ at: when, who: 'act', text: `offered work: ${e.card.work.title}` });
     else if (e.kind === 'offer.settled') lines.push({ at: when, who: 'act', text: `${e.end.outcome}: ${e.end.title}. ${clip(e.end.text, 400)}` });
+    else if (e.kind === 'form') lines.push({ at: when, who: 'act', text: `opened a form: ${e.card.title}` });
+    else if (e.kind === 'form.moved') lines.push({ at: when, who: 'act', text: e.stand.kind === 'run' ? `the form's run ${e.stand.run}: ${e.stand.word}` : `the form was ${e.stand.kind}` });
     else if (e.kind === 'act.settled') lines.push({ at: when, who: 'act', text: `${e.outcome}${e.text ? `: ${clip(e.text, 400)}` : ''}` });
   }
   return { ...hitOf(row), lines };

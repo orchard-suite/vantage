@@ -98,6 +98,31 @@ Sprout never sends anything to another person by itself. It shows you the messag
 
 ---
 
+## Fill in a form from Orrery {#orrery-form}
+
+Some requests have a form in Orrery, such as a new account for somebody, or access to an app. Ask Sprout for it in your own words: "Create an account for Jane Doe, a designer who starts Monday."
+
+The form opens in the conversation, with what you said filled in. The line over it says how many answers are left.
+
+1. Fill in the rest. You can type it in the form, or tell Sprout, and Sprout puts it in.
+2. Read it through. Press **Submit**.
+
+Nothing is asked for before you press **Submit**. What you typed stays there, also when you close the page and come back. If you do not want it, press **Discard**. To have it happen on another day, press **Run later**.
+
+After **Submit**, the same card shows what comes of it:
+
+| The card says | What it means |
+|---|---|
+| **Waiting for approval** | Somebody has to say yes first. The card says who. If you are one of them, **Approve** is there too |
+| **Running** | It is being done now |
+| **Done** | It is finished. What it made for you is on the card |
+
+A new password shows on the card to you alone. Sprout cannot see it. Copy it before you leave the page, because it does not show again.
+
+If the card asks you to sign in, press **Sign in to Orrery**. Come back, and the form opens.
+
+---
+
 ## Have something bigger made {#bigger-work}
 
 Some things are more than Sprout can make in a conversation, such as an app. An agent of its own makes those, while you do something else. Ask for it the same way: "Could you make us a small app to count the till?"

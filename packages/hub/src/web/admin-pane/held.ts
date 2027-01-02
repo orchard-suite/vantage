@@ -16,6 +16,7 @@ import { HUB_APP, WEB_APP } from '../../sprout/watch/act-name.ts';
 import { agentTemplates, bySwitch } from '../../templates/store.ts';
 import { everybodyHolds, type HoldingsRead } from '../../toolshed/holdings.ts';
 import { dayFrom, peopleUse, type PersonUse } from '../sprout-console/facts.ts';
+import { together, TREND_DAYS, type Trend, type TrendDay } from './trend.ts';
 
 export type Uses = readonly [number | null, number];
 
@@ -27,6 +28,10 @@ export interface Held {
   readonly computers?: string;
   /** Each person's tools, by the person's id. */
   readonly people: ReadonlyMap<string, ReadonlyMap<string, Uses>>;
+  /** How each tool did in each person's chats, a day at a time, by the person's id; empty where the reader may not see each person's use. */
+  readonly trends: ReadonlyMap<string, Readonly<Record<string, Trend>>>;
+  /** The same for everybody together. */
+  readonly all: Readonly<Record<string, Trend>>;
   /** Where each tool runs. */
   readonly on: ReadonlyMap<string, { readonly sprout: boolean; readonly computer: boolean }>;
   /** The day each person's computers last sent a use, by the person's id. */
@@ -48,25 +53,31 @@ export function gapsOf(team: readonly { readonly id: string; readonly tools: Rea
   return new Map(team.map((p) => [p.id, most.filter((t) => !p.tools.has(t))]));
 }
 
-export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, seesUse: boolean): Promise<Held> {
+/** What everybody holds and how they use it, or, with `only`, the one person of that id. */
+export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, seesUse: boolean, only?: string): Promise<Held> {
   const db = ctx.dbRead;
   const today = dayOf();
   const folk = await people(db, orgId);
-  const all = folk.everyone;
+  const all = only === undefined ? folk.everyone : folk.everyone.filter((u) => u.id === only);
   const mail = mailOf(folk);
-  const [{ shed, as }, told, sprout, groups, templates, sw, counts] = await Promise.all([
+  const [{ shed, as }, told, sprout, groups, templates, sw, counts, daily] = await Promise.all([
     everybodyHolds(ctx, orgId, folk),
     seesUse ? usesRead(ctx) : undefined,
     peopleUse(db, orgId, s, today),
     teams(db, orgId),
     agentTemplates(db, orgId),
     switches(db, orgId),
-    db.query<{ person: string; app: string; n: number; fails: number }>("select user_id as person, key as app, sum(n)::int as n, sum(total)::int as fails from sprout_person_counts where org_id = $1 and what = 'app' and day > $2::date group by 1, 2", [orgId, dayFrom(today, -USE_DAYS)]),
+    db.query<{ person: string; app: string; n: number; fails: number }>("select user_id as person, key as app, sum(n)::int as n, sum(total)::int as fails from sprout_person_counts where org_id = $1 and what = 'app' and day > $2::date and ($3::text is null or user_id = $3) group by 1, 2", [orgId, dayFrom(today, -USE_DAYS), only ?? null]),
+    db.query<{ person: string; app: string; i: number; n: number; fails: number }>("select user_id as person, lower(key) as app, day - $2::date as i, sum(n)::int as n, sum(total)::int as fails from sprout_person_counts where org_id = $1 and what = 'app' and day between $2::date and $3::date and ($4::text is null or user_id = $4) group by 1, 2, 3 order by 3", [orgId, dayFrom(today, 1 - TREND_DAYS), today, only ?? null]),
   ]);
   const own = [HUB_APP, ...(s.web.on ? [WEB_APP] : []), ...templates.filter((t) => t.offered && bySwitch(t) && sw.some((x) => x.template === t.name && x.on)).map((t) => t.name)].map((x) => x.toLowerCase());
   const has = new Map(sprout.filter((u) => u.has).map((u) => [u.id, u]));
   const used = new Map<string, Map<string, { n: number; fails: number }>>();
   for (const c of counts) used.set(c.person, (used.get(c.person) ?? new Map<string, { n: number; fails: number }>()).set(c.app.toLowerCase(), { n: c.n, fails: c.fails }));
+  const trends = new Map<string, Record<string, TrendDay[]>>();
+  for (const c of daily) ((trends.get(c.person) ?? trends.set(c.person, {}).get(c.person)!)[c.app] ??= []).push([c.i, c.n, c.fails]);
+  const byTool = new Map<string, Trend[]>();
+  for (const t of trends.values()) for (const [app, days] of Object.entries(t)) byTool.set(app, [...(byTool.get(app) ?? []), days]);
   const rules = new Map(Object.entries(s.apps).map(([id, r]) => [id.toLowerCase(), r]));
   /** An admin lets this person's Sprout reach the app. */
   const allowed = (id: string, u: HeldPerson): boolean => {
@@ -102,5 +113,5 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
     }
     if (kept.size) out.set(u.id, kept);
   }
-  return { shed, as, ...(told?.state === 'failed' ? { computers: told.error } : {}), people: out, on, seen: last, sprout, own };
+  return { shed, as, ...(told?.state === 'failed' ? { computers: told.error } : {}), people: out, trends: seesUse ? trends : new Map(), all: Object.fromEntries([...byTool].map(([app, list]) => [app, together(list)])), on, seen: last, sprout, own };
 }

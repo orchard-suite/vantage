@@ -26,9 +26,10 @@ import { hubBoxes, hubNeeds } from '../hub-parts.ts';
 import { readsPeople } from '../friction-room-data.ts';
 import { dayName, fullMonth, monthDays, whole } from '../money-days.ts';
 import { setupNeed } from '../sprout-console/setup.ts';
-import { appTitles, countsIn, lastDays, quietOnes } from '../sprout-console/facts.ts';
+import { appTitles, countsIn, daysIn, lastDays, quietOnes } from '../sprout-console/facts.ts';
 import { timeOf } from '../sprout-console/trouble.ts';
 import { USE_DAYS } from '../../money/uses.ts';
+import { faces } from '../../toolshed/faces.ts';
 import { givable, nameOf, type ShedTool } from '../../toolshed/holdings.ts';
 import { whoCounts } from './counted.ts';
 import { departmentsOf } from './departments.ts';
@@ -41,6 +42,7 @@ import { computersPart, partsOf } from './parts.ts';
 import { seatsOf } from './seats.ts';
 import { tipAct, wholeOf } from './whole.ts';
 import type { About, Everybody, PaneChange, PaneModel, PanePerson, PaneTool, SpaceRole } from './shape.ts';
+import { TREND_DAYS } from './trend.ts';
 import { teamPane, type Team } from './team.ts';
 import { spentIn, sum, type PersonMoney, type Spent } from './spent.ts';
 
@@ -108,20 +110,10 @@ function whenSaid(at: Date, today: string): string {
 /** The hub's counts for everybody together. */
 async function everybody(ctx: AppContext, orgId: string, days: readonly string[], held: Held): Promise<Everybody> {
   const db = ctx.dbRead;
-  const [used, month] = await Promise.all([
-    countsIn(db, orgId, lastDays(USE_DAYS)),
-    db.query<{ day: string; turns: number }>("select to_char(day, 'YYYY-MM-DD') as day, sum(turns)::int as turns from sprout_person_days where org_id = $1 and day between $2::date and $3::date group by 1", [orgId, days[0]!, days.at(-1)!]),
-  ]);
-  const tools: Record<string, [number, number]> = {};
-  for (const t of used.acts()) {
-    const id = t.key.split('/')[0]!.toLowerCase();
-    const at = (tools[id] ??= [0, 0]);
-    at[0] += t.n;
-    at[1] += t.total;
-  }
+  const month = await db.query<{ day: string; turns: number }>("select to_char(day, 'YYYY-MM-DD') as day, sum(turns)::int as turns from sprout_person_days where org_id = $1 and day between $2::date and $3::date group by 1", [orgId, days[0]!, days.at(-1)!]);
   const by = new Map(month.map((r) => [r.day, r.turns]));
   const mine = held.sprout.filter((u) => u.has);
-  return { asked: days.map((d) => by.get(d) ?? 0), active: mine.filter((u) => u.last && u.last >= days[0]!).length, week: mine.filter((u) => u.days > 0).length, tools };
+  return { asked: days.map((d) => by.get(d) ?? 0), active: mine.filter((u) => u.last && u.last >= days[0]!).length, week: mine.filter((u) => u.days > 0).length, trend: held.all };
 }
 
 /** How good the answers of the last 30 days were, as shares. */
@@ -151,7 +143,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const s = await sproutSettings(db, orgId);
   const { folk, names } = await whoCounts(ctx, orgId, now);
   const everyone = folk.everyone;
-  const [spent, held, access, groups, depts, titles, seen, limits, own, facts, title, problems, asks, room, computers, answers, roles, setup] = await Promise.all([
+  const [spent, held, access, groups, depts, titles, seen, limits, own, facts, called, problems, asks, room, computers, answers, roles, setup] = await Promise.all([
     spentIn(ctx, orgId, month, now),
     heldBy(ctx, orgId, s, seesUse),
     reach(ctx, orgId, everyone.filter((u) => !u.disabled)),
@@ -171,6 +163,9 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     db.query<{ id: string; system: SystemRole | null; reader: boolean }>('select id, system_role as system, is_reader as reader from users where org_id = $1 and (system_role is not null or is_reader)', [orgId]).then((r) => new Map(r.map((x) => [x.id, x]))),
     setupNeed(ctx, p, s),
   ]);
+  const face = faces(held.shed.state === 'read' ? held.shed.holds : undefined, called);
+  const title = (id: string): string => face(id).name;
+  const toolOf = (id: string): Pick<PaneTool, 'id' | 'name' | 'app' | 'about'> => ({ id, ...face(id) });
   const all = await spaces(db, orgId);
   const stranded = new Set(all.rows.filter((w) => w.kind === 'personal' && !w.disabled_at && w.owner_user_id && folk.byId.get(w.owner_user_id)?.disabled).map((w) => w.owner_user_id!));
   // Someone who left and left nothing behind is found by a search alone.
@@ -203,6 +198,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
       ...(u.disabled ? { left: true as const, ...(away.has(u.id) ? { away: true as const } : {}) } : u.pending ? { invited: true as const } : {}),
       last: used && seesUse ? daysBetween(used, today) : null,
       hold: Object.fromEntries(held.people.get(u.id) ?? []),
+      ...(held.trends.get(u.id) ? { trend: held.trends.get(u.id)! } : {}),
       gaps: gaps.get(u.id) ?? [],
       ...(Object.keys(waiting).length ? { waits: waiting } : {}),
       spend: m.spend,
@@ -222,8 +218,8 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
   const n = new Map<string, number>();
   for (const r of rows) for (const id of Object.keys(r.hold)) n.set(id, (n.get(id) ?? 0) + 1);
   const gives = overrides(p) && held.shed.state === 'read' && held.shed.holds.changes;
-  const none = gives && held.shed.state === 'read' ? [...held.shed.holds.tools.values()].filter((t) => !n.has(t.id) && givable(t)).map((t): PaneTool => ({ id: t.id, name: title(t.id), on: wouldRun(t), gives: true, nobody: true })).sort((a, b) => a.name.localeCompare(b.name)) : [];
-  const worn: PaneTool[] = [...n].map(([id]) => ({ id, name: title(id), on: runs(held.on.get(id)), ...(gives && canGive(held, id) ? { gives: true as const } : {}) })).sort((a, b) => n.get(b.id)! - n.get(a.id)! || a.name.localeCompare(b.name));
+  const none = gives && held.shed.state === 'read' ? [...held.shed.holds.tools.values()].filter((t) => !n.has(t.id) && givable(t)).map((t): PaneTool => ({ ...toolOf(t.id), on: wouldRun(t), gives: true, nobody: true })).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const worn: PaneTool[] = [...n].map(([id]) => ({ ...toolOf(id), on: runs(held.on.get(id)), ...(gives && canGive(held, id) ? { gives: true as const } : {}) })).sort((a, b) => n.get(b.id)! - n.get(a.id)! || a.name.localeCompare(b.name));
   const tools = [...worn, ...none];
   const present = rows.filter((r) => !r.away);
   const used = new Set(present.flatMap((r) => (r.teams.length ? r.teams : [NO_TEAM])));
@@ -249,6 +245,7 @@ export async function paneModel(ctx: AppContext, p: Principal, asked?: string, n
     monthName: fullMonth(key),
     months: Array.from({ length: MONTHS }, (_, i) => monthKey(addMonths(monthStart(now), -i))).map((k) => ({ key: k, label: fullMonth(k, k.slice(0, 4) !== today.slice(0, 4)) })),
     days: spent.days.map(dayName),
+    lately: daysIn(lastDays(TREND_DAYS, 0, today)).map(dayName),
     ...base,
     people: cost.rows,
     ...(reads ? { reads } : {}),

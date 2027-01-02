@@ -43,6 +43,7 @@ import { tally } from '../load/checks.ts';
 import { flameBy } from '../load/flame.ts';
 import { oneForm } from '../documents/one-form.ts';
 import { creditWork } from '../documents/credit.ts';
+import { followAdmins, setReportsTo } from '../admin-desk/desk.ts';
 import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
 import { inSession, setArea } from '../areas/area.ts';
 import { rekeyCheck, rekeyDryRun, rekeyPending } from '../tracking/rekey.ts';
@@ -110,6 +111,8 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
         const learned = await learnAddresses(tx, ctx.log, p.orgId, id, input.addresses, 'admin');
         for (const email of learned) await renameFor(tx, p.orgId, { email });
       }
+      // The admins of the hub run its own desk, so a change of who they are reaches it in the same act (VAN-3225).
+      if (input.system !== undefined || input.disabled !== undefined) await followAdmins(tx, p.orgId);
       await audit(tx, ctx.log, { orgId: p.orgId, who: who(p), what: 'user.update', surface: p.surface, target: `user:${id}`, details: { ...input } });
     });
     const row = await maybe<Record<string, unknown>>(ctx.db, 'select u.id, u.subject, u.email, u.display_name, u.system_role, u.is_reader, u.can_create_workspaces, u.listener_off, u.disabled_at, u.pending_since, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null limit 1) as area from users u where u.id = $1', [id]);
@@ -128,6 +131,15 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'notices.reach', surface: p.surface, target: `org:${p.orgId}`, details: { only: input.only } });
     ctx.log.info('admin.notices.reach', { orgId: p.orgId, limited: input.only !== null, people: input.only?.length ?? 0 });
     return c.json(await noticesSetting(ctx.db, p.orgId));
+  });
+
+  reg.add({ method: 'put', path: '/admin/reports', summary: 'Name the space that takes what people report with Tell an admin (VAN-3225): a shared space with a request list that the whole organization may ask in', tag: 'admin', body: { space: 'slug' }, auth: 'admin' });
+  app.put('/admin/reports', async (c) => {
+    const p = principal(c);
+    const { space } = await body(c, z.object({ space: z.string().min(1).max(200) }).strict());
+    const now = await setReportsTo(ctx.db, p.orgId, space);
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'reports.to', surface: p.surface, target: `org:${p.orgId}`, details: { space } });
+    return c.json(now);
   });
 
   reg.add({ method: 'get', path: '/admin/teams', summary: 'Teams with their members', tag: 'admin', auth: 'admin' });

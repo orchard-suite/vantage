@@ -66,6 +66,8 @@ import { NOTE_MAX_LENGTH } from '../page-comments/contract.ts';
 import { undoTuned } from '../cards/text.ts';
 import { changeOn } from '../voice/uses.ts';
 import { sendComments } from '../page-comments/send.ts';
+import { moveForm } from './form.ts';
+import { isFormHolds, isFormStand, type FormMove } from './form-shape.ts';
 import { dropOffer, pressOffer } from './offer.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { overrides } from '../roles.ts';
@@ -109,6 +111,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
   z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
   z.object({ type: z.literal('offer'), offer: z.string().min(1).max(100), start: z.object({ title: z.string().max(400), done: z.array(z.string().max(400)).max(20), brief: z.string().max(8000).optional(), template: z.string().max(200), place: z.string().max(400) }).nullable() }),
+  z.object({ type: z.literal('form'), form: z.string().min(1).max(100), move: z.custom<FormMove>((m) => isFormStand(m) || (typeof m === 'object' && m !== null && 'kind' in m && m.kind === 'holds' && 'holds' in m && isFormHolds(m.holds)), 'not a move of a form') }),
   z.object({ type: z.literal('voice'), act: z.string().min(1).max(100), to: z.string().max(100) }),
   z.object({ type: z.literal('tuned.undo'), version: z.number().int().positive() }),
   z.object({ type: z.literal('queue.edit'), id: z.string().min(1).max(100), text: Text }),
@@ -455,6 +458,12 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         const via = c.get('principal')?.via;
         if (via === 'token' || via === 'issuer' || row.user_id !== p.userId) throw new HttpError(403, 'only the person, signed in, starts the work a card offers them');
         return c.json(await (s.start ? pressOffer(ctx, p, row.id, s.offer, s.start) : dropOffer(ctx, p, row.id, s.offer)));
+      }
+      case 'form': {
+        // What the form holds and what came of it are the person's own, told by the page they fill it in on.
+        const via = c.get('principal')?.via;
+        if (via === 'token' || via === 'issuer' || row.user_id !== p.userId) throw new HttpError(403, 'only the person, signed in, fills in a form of their chat');
+        return c.json(await moveForm(ctx, p, row.id, s.form, s.move));
       }
       case 'voice': {
         const { say } = await changeOn(ctx, p, { conversationId: row.id, ...o }, s.act, s.to);

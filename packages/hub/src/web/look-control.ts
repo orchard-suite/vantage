@@ -58,11 +58,9 @@ export const CONTROL_CSS = `
 .ad .sr.off .sw{opacity:.35}
 /* a tool, as it stands for one person */
 .tl{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border:1px solid var(--line2);border-radius:var(--r-pill);font:510 12.5px/1 var(--font);color:var(--ink);white-space:nowrap}
-.tl svg{color:var(--ok-fill)}
 .tl small,.ad .sr .tl small{display:inline;font-size:12px;color:var(--muted);font-weight:400;line-height:1}
-.tl.o svg{color:var(--faint)}
+.tl.o .tlogo{opacity:.55}
 .tl.f{background:var(--bad-bg);border-color:transparent;color:var(--bad-ink)}
-.tl.f svg{color:var(--bad-fill)}
 .tl.f small,.ad .sr .tl.f small{color:inherit}
 .tl.g{border:1.5px dashed var(--warn-fill);color:var(--warn-ink)}
 .tl.g i{font-style:normal;font-weight:640}
@@ -70,9 +68,6 @@ export const CONTROL_CSS = `
 .ad p.tkey{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:9px;font-size:12px;color:var(--muted)}
 .ad .tkey span{display:inline-flex;gap:5px;align-items:center}
 .ad .tkey small{font-size:12px}
-.ad .tkey svg{color:var(--ok-fill)}
-.ad .tkey .o svg{color:var(--faint)}
-.ad .tkey .f svg{color:var(--bad-fill)}
 /* a person */
 .ad>.one{display:grid;grid-template-columns:156px minmax(0,1fr);gap:0 28px;align-items:start}
 .ad .det{container:det/inline-size;min-width:0}
@@ -120,9 +115,9 @@ export const CONTROL_CSS = `
 .ad .nums{display:flex;flex-wrap:wrap;gap:12px 30px;margin:12px 0 10px}
 .ad .nums b{display:block;font:400 28px/1 var(--display)}
 .ad .nums small{font-size:12px;color:var(--muted)}
-.ad .tt .tr{display:grid;grid-template-columns:minmax(142px,1fr) minmax(0,1.6fr) 88px 44px 100px 78px;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.ad .tt .tr{display:grid;grid-template-columns:minmax(142px,1fr) minmax(0,1fr) 182px minmax(0,168px) 100px 104px;gap:4px 16px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
 .ad .tt .hdx{border-top:0;font:510 12px/1.2 var(--font);color:var(--muted)}
-.ad .tt .e{text-align:right;font-variant-numeric:tabular-nums}
+.ad .tt .e{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ad .tt small{display:block;font-size:12px;color:var(--muted)}
 .ad .tt .tl small{display:inline}
 .ad .tt .tr .tl{max-width:100%;overflow:hidden}
@@ -151,7 +146,8 @@ export const CONTROL_CSS = `
 @container slot (min-width:1000px){.ad .srl .sr{grid-template-columns:10px minmax(180px,1fr) 70px minmax(0,2fr) 12px}}
 @container slot (max-width:840px){.ad .two{grid-template-columns:minmax(0,1fr)}}
 @container slot (max-width:670px){.ad>.one{display:block}.ad .ppl{display:none}.ad .back{display:inline-flex;gap:4px;align-items:center;color:var(--accent-ink);text-decoration:none;font-weight:510;min-height:32px}}
-@container det (max-width:640px){.ad .tt .tr:not(.no){grid-template-columns:minmax(0,142px) minmax(0,1fr) 88px 44px 84px}.ad .tt .tr:not(.no)>:nth-child(5){display:none}}
+@container det (max-width:780px){.ad .tt .tr:not(.no){grid-template-columns:minmax(0,1fr) 182px minmax(0,150px) 104px}.ad .tt .tr:not(.no)>:is(:nth-child(2),:nth-child(5)){display:none}}
+@container det (max-width:560px){.ad .tt .hdx{display:none}.ad .tt .tr:not(.no):not(.hdx){grid-template-columns:182px minmax(0,1fr) auto}.ad .tt .tr:not(.no)>:first-child{grid-column:1/3;grid-row:1}.ad .tt .tr:not(.no)>:nth-child(6){grid-column:3;grid-row:1}.ad .tt .tr:not(.no)>:nth-child(4){grid-column:2/-1;grid-row:3}.ad .tt .tr:not(.no)>:nth-child(3){grid-row:3}.ad .tt .tr:not(.no)>:nth-child(3):empty+*{grid-column:1/-1}}
 @media (min-width:1700px){.ad>.one{grid-template-columns:196px minmax(0,1fr)}.ad .ppl{padding-right:16px}}
 @media (max-width:760px){
 .ad .scope{flex-wrap:wrap;overflow:visible}
@@ -188,10 +184,9 @@ export const CONTROL_CSS = `
 .ad .two{grid-template-columns:minmax(0,1fr);gap:28px}
 .ad .kv{align-items:center}
 .ad .kv .e{justify-self:end}
-.ad .tt .hdx{display:none}
-.ad .tt .tr,.ad .tt .tr:not(.no){grid-template-columns:minmax(0,1fr) auto auto}
+.ad .tt .no{grid-template-columns:minmax(0,1fr) auto}
 .ad .tt .tr:not(.no)>:nth-child(2){grid-column:1/-1;grid-row:2;color:var(--muted);font-size:12.5px}
-.ad .tt .tr:not(.no)>:is(:nth-child(4),:nth-child(5)){display:none}
+.ad .tt .tr:not(.no)>:nth-child(2){display:block}
 .ad .tt .no>.w2{grid-column:1/-1;grid-row:2}
 .ad .tt .lnk{min-height:36px}
 .ad .wds article>.lkd{flex-direction:column;align-items:flex-start}

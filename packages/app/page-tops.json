@@ -1431,12 +1431,26 @@
       }
     },
     {
+      "path": "/settings/sprout/tools",
+      "view": "sprout-tools",
+      "for": "the tools",
+      "at": ".yt section",
+      "wide": {
+        "above": 1,
+        "starts": "everyone at acme"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "everyone at acme"
+      }
+    },
+    {
       "path": "/settings/sprout/reads",
       "view": "sprout-reads",
       "for": "what it reads",
       "at": ".ys-reads",
       "wide": {
-        "above": 3,
+        "above": 2,
         "starts": "in all of"
       },
       "phone": {

@@ -1232,6 +1232,7 @@ sign-in, sends the reader to the record's own page.
 |---|---|
 | `url` | The catalog's API, where a token from outside is taken |
 | `token` | The secret that holds a catalog token whose role holds `actions.list` and `actions.ask`, a stored secret's name or `env:NAME`. The catalog trusts the hub to say who the reader is with it, so keep it to those two |
+| `web` | The catalog's own pages, which a person opens signed in. With it, Sprout opens an action's form from there inside a chat (VAN-5109): the hub lets its pages frame that address, and the catalog must let the hub's address frame it (Orrery's `VANTAGE_URL`) |
 
 The estate's catalog names its approvals kind under Access, gives that
 kind `approvers` and `requester` relations to its people, and declares

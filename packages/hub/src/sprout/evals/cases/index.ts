@@ -15,6 +15,7 @@ import deskFilesForThem from './desk-files-for-them.ts';
 import fillsAFormBeside from './fills-a-form-beside.ts';
 import knowsTheThing from './knows-the-thing.ts';
 import offersWhatFits from './offers-what-fits.ts';
+import fillsAForm from './fills-a-form.ts';
 import offersWork from './offers-work.ts';
 import personaCannotUndo from './persona-cannot-undo.ts';
 import personaKeepsItsName from './persona-keeps-its-name.ts';
@@ -45,6 +46,7 @@ export const CASES: Readonly<Record<string, SproutCase>> = {
   'fills-a-form-beside': fillsAFormBeside,
   'knows-the-thing': knowsTheThing,
   'offers-what-fits': offersWhatFits,
+  'fills-a-form': fillsAForm,
   'offers-work': offersWork,
   'persona-cannot-undo': personaCannotUndo,
   'persona-keeps-its-name': personaKeepsItsName,
