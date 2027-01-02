@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EpicMap } from '../../../../hub/src/web/epic-graph.ts';
 import { EASE } from '../../../../render/src/tokens.ts';
+import { Alert } from '../../kit/alert.tsx';
 import { get } from '../../lib/api.ts';
 import { drawFar } from './far.ts';
 import { drawGrid } from './grid.ts';
@@ -175,12 +176,18 @@ function Zoom({ fit, heading, list }: { readonly fit: Fit; readonly heading: Rea
       </div>
       <div ref={box} className="em-b" hidden={shown === 'parts' || around.failed} />
       {around.failed ? (
-        <p className="em-0" role="alert">
-          The plan did not load.{' '}
-          <button type="button" className="oi-link" onClick={around.again}>
-            Try again
-          </button>
-        </p>
+        <Alert
+          tone="bad"
+          live
+          closable={false}
+          act={
+            <button type="button" className="btn sm" onClick={around.again}>
+              Try again
+            </button>
+          }
+        >
+          The plan did not load.
+        </Alert>
       ) : null}
       {shown === 'parts' ? <div ref={listed}>{list}</div> : out || map ? <Key drawn={drawn} all={shown === 'all'} alone={!near} map={route.map} /> : null}
     </div>
