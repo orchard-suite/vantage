@@ -51,19 +51,21 @@ async function workForecasts(db: Db, orgId: string, ids: readonly string[]): Pro
   return out;
 }
 
+/** Which of these requests wait on their asker: a question stands to them, other than the hub's own of whether it is solved. */
+export async function onTheirAsker(db: Db, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = await db.query<{ id: string }>(
+    `select i.id from item_rows i where i.id = any($1::text[]) and exists (select 1 from jsonb_array_elements(i.questions) q cross join jsonb_array_elements(q -> 'to') o
+        where o ->> 'kind' = 'user' and o ->> 'id' = i.asker_id and not (q ->> 'by' is null and coalesce(q ->> 'header', '') = $2))`,
+    [[...ids], SOLVED_HEAD],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
 /** What the queue says of each of these open requests, by id. */
 export async function queueFacts(db: Db, orgId: string, ids: readonly string[], now = Date.now()): Promise<Map<string, QueueFact>> {
   if (!ids.length) return new Map();
-  const [lanes, targets, asking] = await Promise.all([
-    itemLanes(db, ids),
-    requestTargets(db, orgId, ids, now),
-    db.query<{ id: string }>(
-      `select i.id from item_rows i where i.id = any($1::text[]) and exists (select 1 from jsonb_array_elements(i.questions) q cross join jsonb_array_elements(q -> 'to') o
-          where o ->> 'kind' = 'user' and o ->> 'id' = i.asker_id and not (q ->> 'by' is null and coalesce(q ->> 'header', '') = $2))`,
-      [[...ids], SOLVED_HEAD],
-    ),
-  ]);
-  const onAsker = new Set(asking.map((r) => r.id));
+  const [lanes, targets, onAsker] = await Promise.all([itemLanes(db, ids), requestTargets(db, orgId, ids, now), onTheirAsker(db, ids)]);
   const owed = new Map(ids.flatMap((id) => { const t = nearest(targets.get(id)); return t ? [[id, t] as const] : []; }));
   const likely = await workForecasts(db, orgId, ids.filter((id) => !owed.has(id)));
   return new Map(

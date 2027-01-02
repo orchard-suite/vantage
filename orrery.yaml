@@ -43,6 +43,8 @@ domains:
   title: Plans and builders
 - id: programs
   title: Programs and roadmaps
+- id: desk
+  title: Service desk
 - id: sprout
   title: Sprout
 - id: journals
@@ -879,6 +881,23 @@ features:
     - POST /api/v1/steering/:scope/lineup
     - PUT /api/v1/workspaces/:workspace/scope
     jobs: [steering-lift]
+- id: desk-queue
+  title: The Desk and its queue
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/service-desk/calls
+    - POST /api/v1/service-desk/take
+    pages: [/desk]
+- id: desk-roster
+  title: Who works a desk
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/service-desk/phones
+    - PUT /api/v1/workspaces/:workspace/desk
 - id: program-pages
   title: Program status
   domain: programs

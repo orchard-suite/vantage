@@ -52,6 +52,7 @@ import { teams } from '../shared/facts.ts';
 import { shared } from '../shared/held.ts';
 import { stakeholderText } from '../filers.ts';
 import { stakedSpacesSql, stakeholderSql } from './sql-rules.ts';
+import { desksOf, works } from '../service-desk/roster.ts';
 
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
@@ -71,6 +72,8 @@ export interface Reach {
   readonly manages?: true;
   /** The scopes the caller stewards and every scope under them (VAN-5066): they read the goals in each one's workspaces, short of a restricted one. */
   readonly stewards?: readonly string[];
+  /** The spaces whose service desk the caller works or runs (VAN-5108): they read and work each one's requests whole, and nothing else there. */
+  readonly desks?: readonly string[];
   /** For a showcase job's run (VAN-3143): the direct pieces of the one item it is for that live outside its workspace, which it reads and never changes. */
   readonly pieces?: readonly string[];
   /**
@@ -96,6 +99,9 @@ const managedSql = (user: string): string =>
  */
 const stewardedSql = (scopes: string): string =>
   `(exists (select 1 from item_kinds sk where sk.id = i.kind_id and sk.root = 'goal') and exists (select 1 from workspaces sw where sw.id = i.workspace_id and coalesce(sw.level, 'internal') <> 'restricted' and coalesce(i.scope, sw.scope) = any(${scopes}::text[])) and ${inService('i.workspace_id')})`;
+
+/** The requests (aliased `i`) a desk's people read and work (VAN-5108): every one in a space whose desk they stand on. `spaces` is the parameter that holds those spaces, each in service. */
+const deskedSql = (spaces: string): string => `(i.workspace_id = any(${spaces}::text[]) and exists (select 1 from item_kinds dk where dk.id = i.kind_id and dk.root = 'request'))`;
 
 /** The scopes a person stewards, with every scope under each; an automation token or an app stewards none. */
 async function stewardedBy(ctx: AppContext, p: Principal): Promise<string[]> {
@@ -157,9 +163,10 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
   const roles = new Map(ws.map((w) => [w.id, w.role]));
   const within = p.token?.kind === 'automation' ? covered(p.token.scope, [...roles.keys()]) : undefined;
   const manages = !within && (await managesAnyone(ctx, p));
-  const stewards = within ? [] : await stewardedBy(ctx, p);
+  const [stewards, stands] = within ? [[], []] : await Promise.all([stewardedBy(ctx, p), desksOf(ctx.db, p)]);
+  const desks = stands.filter(works).map((d) => d.id);
   const pieces = within ? await showcasePieces(ctx, p, within) : [];
-  const base = { userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}), ...(stewards.length ? { stewards } : {}), ...(pieces.length ? { pieces } : {}) };
+  const base = { userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}), ...(stewards.length ? { stewards } : {}), ...(desks.length ? { desks } : {}), ...(pieces.length ? { pieces } : {}) };
   // A token's scope already bounds what it reads; a person reading the estate keeps their own reach beside it.
   const own = readsEstate(p) && !within ? { ...base, roles: new Map((await ownWorkspaces(ctx.db, p)).map((w) => [w.id, w.role])) } : undefined;
   return { ...base, roles, ...(own ? { own } : {}) };
@@ -176,8 +183,11 @@ export function visibleWhere(r: Reach, next: number): { sql: string; params: unk
   const named = `(exists (select 1 from item_named n where n.item_id = i.id and n.reads = 'whole' and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[])))) and ${openToNamed('i.workspace_id')})`;
   const params: unknown[] = [[...r.roles.keys()], r.userId, [...r.teamIds]];
   if (!r.within) {
-    const led = r.stewards ? ` or ${stewardedSql(`$${next + 3}`)}` : '';
-    return { sql: `(i.workspace_id = any($${next}::text[]) or ${named}${r.manages ? ` or ${managedSql(`$${next + 1}`)}` : ''}${led})`, params: r.stewards ? [...params, [...r.stewards]] : params };
+    const more: unknown[] = [];
+    const at = (list: readonly string[]): string => `$${next + 2 + more.push([...list])}`;
+    const led = r.stewards ? ` or ${stewardedSql(at(r.stewards))}` : '';
+    const desked = r.desks ? ` or ${deskedSql(at(r.desks))}` : '';
+    return { sql: `(i.workspace_id = any($${next}::text[]) or ${named}${r.manages ? ` or ${managedSql(`$${next + 1}`)}` : ''}${led}${desked})`, params: [...params, ...more] };
   }
   const scoped = `i.workspace_id = any($${next}::text[]) or (i.workspace_id = any($${next + 3}::text[]) and ${named})`;
   if (!r.pieces?.length) return { sql: `(${scoped})`, params: [...params, [...r.within]] };
@@ -273,7 +283,9 @@ export const findItemById = async (ctx: AppContext, p: Principal, id: string): P
 
 async function foundItem(ctx: AppContext, p: Principal, ref: string, item: ItemState | undefined, reach: Reach, discarded?: 'discarded'): Promise<Found> {
   if (!item || item.orgId !== p.orgId) throw missing(ref);
-  const role = reach.roles.get(item.workspaceId);
+  // A desk's people work its requests as the space's authors do, and open nothing else of it (VAN-5108).
+  const desk = reach.desks?.includes(item.workspaceId) === true && rootOf((await kindById(ctx.db, item.kindId))?.definition ?? {}) === 'request';
+  const role = desk ? 'author' : reach.roles.get(item.workspaceId);
   const app = reach.appKinds?.includes(item.kindId) === true;
   if (reach.appKinds && !app) throw missing(ref);
   const named = !app && !role && (await isNamed(ctx, item, reach));

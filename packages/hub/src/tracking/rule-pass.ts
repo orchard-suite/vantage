@@ -23,7 +23,7 @@ import { find } from './read.ts';
 import { compileQuery } from './query-compile.ts';
 import { RULE_SURFACE, ruleActor, rulesKey } from './rules.ts';
 import { runRule, tally, type RuleRan } from './rule-run.ts';
-import { writerSql } from './sql-rules.ts';
+import { deskSql, writerSql } from './sql-rules.ts';
 import type { EventData } from './state.ts';
 
 /** How many item events one pass reads. */
@@ -97,7 +97,7 @@ async function byWhom(db: Db, rule: KindRule, e: EventRow, space: string): Promi
   // A person's own hand, or their own key. An agent that writes first takes nothing for its person.
   if (e.actor_kind !== 'person' && e.actor_kind !== 'token') return false;
   const asked = isAsker({ askerId: e.asker_id, askers: e.askers }, e.actor_id);
-  return want === 'asker' ? asked : !asked && !!(await maybe(db, `select 1 as x where ${writerSql('$1::text', '$2::text')}`, [space, e.actor_id]));
+  return want === 'asker' ? asked : !asked && !!(await maybe(db, `select 1 as x where ${writerSql('$1::text', '$2::text')} or ${deskSql('$1::text', '$2::text')}`, [space, e.actor_id]));
 }
 
 /** One pass over the item events since the bookmark. The first starts where the oldest rule was made: a rule runs on what happens after it, never on history. */

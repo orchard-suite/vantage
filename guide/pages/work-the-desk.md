@@ -1,32 +1,71 @@
-## Go through the desk each day
+## Open the Desk {#the-desk}
+
+If you work a service desk, a page called **Desk** is the first thing you see. It is one list of everything that waits for your desk. Do you work two desks? Both are in the same list.
+
+![The Desk, with its parts numbered](pictures/desk-queue.webp)
+
+1. **New ticket** writes one down for someone, such as a person who calls you.
+2. Three lists. **Mine and nobody's** is what you can work on. **Everyone** is the whole desk. **Waiting on others** is what waits for an answer from the person who asked.
+3. **Take the next one** opens the most urgent ticket nobody has, and puts your name on it.
+4. Who has it, and how much time is left. Red means late.
+
+A **ticket** is a request on your desk. [Today](view:today) is one press away, in the bar on the left.
+
+Don't see **Desk**? The owner of the space says [who works the desk](view:set-up-a-desk#who-works-it).
+
+Is the Desk not where you want to start? Open your own menu, then **Preferences**, and pick another **Start page**.
+
+## Work the list each day {#each-day}
+
+1. Press **Take the next one**. Answer it, even if you only ask a question.
+2. Go back to **Desk** and press it again.
+3. Before you go home, look at the list once more. Nothing at the top should be red.
+
+You never have to choose. The list is in the right order already, and two people who press at once get two different tickets.
+
+### What comes first {#queue}
+
+The ticket that is the longest past its time is at the top. Next is the one that runs out first. The times come from [what your team promised](view:set-up-a-desk#promises), and only working hours count.
+
+| It says | What it means |
+|---|---|
+| **First reply in 40 min** | Nobody has answered this person yet. Write to them in this time |
+| **Solve by Tuesday** | You answered. Now it has to be solved by then |
+| **Late 2 h** | The time is over by two working hours |
+| **Since Monday** | Nothing is promised, or it waits on the customer |
+
+### Call back someone you missed {#call-back}
+
+A missed call to your desk is in the list too. It says who called, and whether your phones rang.
+
+1. Press **Call back**. Your phone app opens with the number in it.
+2. When you have spoken, the call leaves the list by itself. That can take a few minutes.
+
+You see calls when your hub reads them, and when the owner of the space [named your phone queues](view:set-up-a-desk#phone-queues).
+
+### On your phone {#on-your-phone}
+
+The Desk works on a phone. The next ticket is a big card at the top, and the rest are under it.
+
+![The Desk on a phone](pictures/desk-phone.webp)
+
+### If you are also a member of the space {#in-the-space}
+
+Members of the space find the same requests in the space, under **Work**. **Incoming** has the new ones, and **Requests** has all of them, in two parts: **Waits on the team** and **Waits on the asker**.
+
+![The queue of requests, with the time left on each](pictures/request-queue.webp)
+
+## Answer a request
 
 Do it here first. Then do it in your own space.
 
 ![Answer a request](pictures/practices/answer-a-request.json)
 
-1. Open your space and press **Work**, then **Incoming**. These are the new ones. Give each a first answer, even if it is only a question.
-2. Press **Requests**. This is the queue. Start at the top, with the one that has the least time left.
-3. Open your [Inbox](view:inbox). People who wrote back to you are there.
-4. Before you go home, look at **Requests** once more. Nothing at the top should say **late**.
-
-### Answer the most urgent one first {#queue}
-
-Press **Requests** in the list of views. It has two parts:
-
-- **Waits on the team** is what you owe an answer. The one with the least time left is at the top.
-- **Waits on the asker** is what you asked a question about. Its clock stands still until they answer.
-
-![The queue of requests, with the time left on each](pictures/request-queue.webp)
-
-Each row shows the person's group, the type, and the **Time left**, such as "3h 20m left" or "1h late". Point at it to see what is due and when, in your own time zone. The times come from [what your team promised](view:set-up-a-desk#promises).
-
-## Answer a request
-
-1. Open your space and press **Work**, then **Incoming**.
+1. Press **Take the next one** on the Desk. In a space, press **Work**, then **Incoming**.
 
    ![New requests in a space](pictures/request-list.webp)
 
-2. Open the oldest one.
+2. The ticket opens. From a list, open the oldest one.
 
    ![One request, with the choices for answering it](pictures/request-page.webp)
 
@@ -268,7 +307,7 @@ Sorting requests like this is called **triage**. Ask yourself:
 
 | You want to know | Where to look |
 |---|---|
-| What is late, or nearly late | **Work**, then **Requests**. Sort by **Time left** |
+| What is late, or nearly late | **Desk**, then **Everyone** |
 | What most people want | **Work**, with the column **Asked by**. Sort by **Most asked for** |
 | How often you keep your promises | Ask Sprout for the **targets** of your request list |
 | Which questions come back again and again | Ask Sprout: "What do people ask us most this month? Which help page is missing?" |
@@ -297,11 +336,11 @@ You can [save any of these lists](view:lists) for your whole team, and put them 
     - 'Decline'
   why: 'They get the question by email, and your clock stands still until they answer.'
   part: 'ask-the-asker'
-- ask: 'Which request do you answer first?'
-  right: 'The one at the top of the queue, with the least time left'
+- ask: 'Which ticket do you answer first?'
+  right: 'The one **Take the next one** opens'
   wrong:
     - 'The newest one'
     - 'The easiest one'
-  why: 'The queue puts what is due first at the top, in working hours.'
+  why: 'The list puts the latest one first, then the one that runs out next.'
   part: 'queue'
 ```

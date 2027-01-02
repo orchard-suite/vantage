@@ -367,15 +367,16 @@ views:
   - id: work-the-desk
     kind: doc
     title: 'Answer requests'
-    line: 'This page is for the people on the desk. It explains what to do each day: read the queue, answer, write to the person or to your team, and turn a request into work.'
+    line: 'This page is for the people on the desk. It explains what to do each day: open the Desk, take the next ticket, answer, write to the person or to your team, and turn a request into work.'
     file: pages/work-the-desk.md
+    features: [desk-queue]
     was: [take-in-requests, requests#queue, requests#answer-a-request, requests#send-it-on, requests#answer-with-a-job, requests#file-for-someone, requests#write-a-note, requests#what-happens-after-you-accept, requests#how-it-came-in, requests#who-reads, requests#look-for-the-problem-under-the-request]
   - id: set-up-a-desk
     kind: doc
     title: 'Set up a service desk'
     line: 'This page is for the owner of the desk. It explains how to choose who can ask, what they can ask for, which pages answer them first, and what you promise.'
     file: pages/set-up-a-desk.md
-    features: [module-apps]
+    features: [module-apps, desk-roster]
     was: [module-apps, requests#choose-who-can-ask, requests#types, requests#by-action, requests#help-pages, requests#approvers, requests#who-asks, requests#promises, requests#from-other-apps, requests#app-secrets]
   - id: desk-with-sprout
     kind: doc

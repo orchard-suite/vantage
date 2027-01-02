@@ -33,6 +33,7 @@ const VERBS: Readonly<Record<string, string>> = {
   'workspace.members': 'changed the members of',
   'workspace.owner': 'changed the owner of',
   'workspace.starters': 'changed who may start builders in',
+  'workspace.desk': 'changed who works the service desk of',
   'agent.approve': 'approved a version of',
   'agent.access': 'changed who may use',
   'workspace.place': 'moved',

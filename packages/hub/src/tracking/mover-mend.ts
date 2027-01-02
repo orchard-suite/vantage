@@ -33,11 +33,13 @@ import { kindById, type KindDef } from './kinds.ts';
 import { liveMirrors } from './mirrored.ts';
 import type { Fault } from './mover.ts';
 import { moversOf } from './movers.ts';
-import { defaultsFor, RULE_WORDS } from './owner.ts';
+import { RULE_WORDS } from './owner.ts';
+import { keepsDesk } from '../service-desk/roster.ts';
+import { isRequest } from './risk.ts';
 import { hubAsksOf } from './questions.ts';
 import { CANDIDATES_MAX, ORPHAN_HEAD, orphanQuestion, type Candidate } from './hub-questions.ts';
 import type { ItemState, Owner, Question } from './state.ts';
-import { askerWhoOwns } from './took-on.ts';
+import { defaultsAt } from './took-on.ts';
 import { append, HUB, stateById } from './store.ts';
 
 /** What the check did about one fault, or about its own question once settled. */
@@ -124,12 +126,14 @@ async function candidates(db: Db, item: ItemState): Promise<{ readonly people: C
 
 /** Gives an item with no owner the one a rule names, else the hub's own pick from its space's people. */
 async function mendUnowned(tx: Db, orgId: string, s: ItemState, def: KindDef, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<Mend> {
-  const ruled = await defaultsFor(tx, orgId, s.workspaceId, s.scope, await askerWhoOwns(tx, def, s.workspaceId, s.askerId));
+  const ruled = await defaultsAt(tx, def, orgId, s.workspaceId, s.scope, s.askerId);
   const own = (owner: Owner, why: string) => append(tx, { orgId, itemId: s.id, before: s, data: { type: 'assigned', owner }, actor: HUB, key: undefined, answer: `${s.key}: ${why} owns it, since nobody did`, named });
   if (ruled.owner && ruled.rule) {
     await own(ruled.owner, RULE_WORDS[ruled.rule]);
     return 'owned';
   }
+  // Nobody has it yet, and a desk's people take it from their queue.
+  if (!ruled.owner && isRequest(def) && (await keepsDesk(tx, orgId, s.workspaceId))) return 'untold';
   const { people, because } = await candidates(tx, s);
   if (!people.length) return 'untold';
   // The hub picks and says why (VAN-3186 point 2): whoever it picks moves the item on if it is not theirs. It never asks who owns one.

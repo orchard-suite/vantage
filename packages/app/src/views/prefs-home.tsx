@@ -18,7 +18,15 @@ type Prefs = ViewOf<'prefs'>;
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** A small picture of what each home gives: Today's stack, the Inbox's list beside its card, Orchestrate's columns, a program's page. */
-const HOME_PICTURES: Readonly<Record<'today' | 'inbox' | 'orchestrate' | 'space', ReactNode>> = {
+const HOME_PICTURES: Readonly<Record<'today' | 'inbox' | 'orchestrate' | 'space' | 'desk', ReactNode>> = {
+  desk: (
+    <span className="st-hm">
+      <i style={{ width: '40%' }} />
+      <i className="a" />
+      <i />
+      <i />
+    </span>
+  ),
   today: (
     <span className="st-hm">
       <i className="a" />
@@ -85,13 +93,15 @@ function HomeCard({ pic, label, small, on, pick }: { readonly pic: ReactNode; re
 
 /** Where you start: the page Vantage opens on from a bookmark or a typed address, on every device. */
 export function Start({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
-  const start = m.prefs['start.page'];
+  // Someone who works a desk starts on it until they, or the organization, picked a page.
+  const start = m.worksDesk && m.sources['start.page'] === 'default' ? 'desk' : m.prefs['start.page'];
   const space = start.startsWith('space:') ? m.spaces.find((x) => `space:${x.slug}` === start) : undefined;
   const first = m.spaces[0];
   return (
     <Sec id="start" title="Where you start" lead="The page Vantage opens on when you come from a bookmark or a typed address, on every device.">
       <Row label="Home" small="Today answers what needs you and what is next. Pick another if you live somewhere else." mark={<Mark m={m} s={s} name="start.page" />} />
       <div className="st-homes" role="group" aria-label="Home">
+        {m.worksDesk ? <HomeCard pic={HOME_PICTURES.desk} label="Desk" small="Your desk's tickets and missed calls" on={start === 'desk'} pick={() => s.save('start.page', 'desk')} /> : null}
         <HomeCard pic={HOME_PICTURES.today} label="Today" small="Asks first, then the day" on={start === 'today'} pick={() => s.save('start.page', 'today')} />
         <HomeCard pic={HOME_PICTURES.inbox} label="Inbox" small="Every ask, one at a time" on={start === 'inbox'} pick={() => s.save('start.page', 'inbox')} />
         <HomeCard pic={HOME_PICTURES.orchestrate} label="Orchestrate" small="Your plans, all the work, and a map" on={start === 'orchestrate'} pick={() => s.save('start.page', 'orchestrate')} />

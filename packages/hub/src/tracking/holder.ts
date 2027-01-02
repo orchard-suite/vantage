@@ -4,7 +4,7 @@
  * when. The Desk's second list and the agent's own-work text read it.
  */
 import type { AppContext } from '../context.ts';
-import { HUB_QUEUE, type MoverKind, type Moving } from './mover.ts';
+import { DESK_QUEUE, HUB_QUEUE, type MoverKind, type Moving } from './mover.ts';
 import { people } from './item-turn.ts';
 
 export interface Holder {
@@ -46,6 +46,8 @@ export async function holdersOf(ctx: AppContext, readerId: string, held: readonl
             ? who
             : m.who === HUB_QUEUE
               ? 'the hub'
+              : m.who === DESK_QUEUE
+              ? 'its service desk'
               : m.who.startsWith('team:')
                 ? `team ${teams.get(m.who.slice('team:'.length)) ?? 'a team'}`
                 : self ? 'your agents' : `the agents of ${who}`;

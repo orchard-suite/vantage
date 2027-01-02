@@ -52,6 +52,9 @@ export function numberText(n: string): string {
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : n;
 }
 
+/** Opens a call to a number in Teams, which asks before it dials. */
+export const dialHref = (number: string): string => `https://teams.microsoft.com/l/call/0/0?users=${encodeURIComponent(`4:${number}`)}`;
+
 /** How a missed caller was reached, in a few words beside its mark. */
 export function reachedText(r: NonNullable<PhoneCall['reached']>): string {
   if (r.how === 'mail') return r.by ? `${r.by} emailed` : 'emailed';

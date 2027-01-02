@@ -66,6 +66,7 @@ export const DECLARATIONS: Declarations = {
   work: (v) => ({ things: [{ kind: 'work list', title: v.work.head.title, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: workFilters(v) }),
   'space-work': (v) => ({ things: [{ kind: 'work list', title: `${v.head.name}: Work`, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: listViews(v.page) }),
   bundle: (v) => ({ things: [{ kind: 'bundle', title: v.name, address: v.slug }, ...v.documents.slice(0, 8).map((d): PageThing => ({ kind: 'document', title: d.name, address: d.address }))], acts: READS }),
+  'service-desk': (v) => ({ things: [{ kind: 'service desk', title: 'Desk' }, ...v.tickets.slice(0, 11).map((t): PageThing => ({ kind: 'item', title: t.title, address: t.key }))], acts: READS }),
   stakeholder: (v) => ({ things: [{ kind: 'workspace', title: v.name, address: v.slug }], acts: READS }),
   'your-requests': (v) => ({ things: [{ kind: 'requests', title: 'Your requests', address: '@me#requests' }, ...v.rows.slice(0, 8).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }))], acts: READS }),
   'catalog-thing': (v) => ({ things: [{ kind: v.thing.kindTitle.slice(0, 40), title: v.thing.title.slice(0, 200), ...(v.thing.href.length <= 200 ? { address: v.thing.href.slice(1) } : {}) }, ...v.items.rows.slice(0, 10).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }))], acts: READS }),

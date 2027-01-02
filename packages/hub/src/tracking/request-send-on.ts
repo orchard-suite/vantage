@@ -22,13 +22,12 @@ import { spaces } from '../shared/facts.ts';
 import { requireAuthor, type Found } from './access.ts';
 import { namesWork } from './gate.ts';
 import { jobKindOf, startState, type KindDef, type KindRow } from './kinds.ts';
-import { defaultsFor } from './owner.ts';
 import { madeDesk, ownDesk } from './projects.ts';
 import { typeOwner } from './request-filing.ts';
 import { isOpen, natureOf } from './request-types.ts';
 import { isRequest } from './risk.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
-import { askerWhoOwns } from './took-on.ts';
+import { defaultsAt } from './took-on.ts';
 
 /** Whether a change of kind sends an open request on: from one space's door to another's. */
 export const sendsOn = (item: Pick<ItemState, 'class'>, from: KindRow, to: KindRow): boolean =>
@@ -92,7 +91,7 @@ export function sentLine(from: WorkspaceRow, to: WorkspaceRow, key: string, why:
 export async function freshThere(tx: Db, orgId: string, s: ItemState, from: KindRow, to: KindRow): Promise<EventData[]> {
   const type = typeThere(from.definition, to.definition, s.labels['type']);
   const labels = { ...s.labels, ...(type ? { type } : {}) };
-  const { owner } = await defaultsFor(tx, orgId, to.workspace_id, null, await askerWhoOwns(tx, to.definition, to.workspace_id, s.askerId));
+  const { owner } = await defaultsAt(tx, to.definition, orgId, to.workspace_id, null, s.askerId);
   const named = (await typeOwner(tx, orgId, to.definition, labels)) ?? owner;
   return [
     ...(type && type !== s.labels['type'] ? [{ type: 'changed' as const, labels: { type } }] : []),

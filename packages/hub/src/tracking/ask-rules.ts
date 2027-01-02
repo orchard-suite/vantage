@@ -23,7 +23,7 @@ export type Guess = 'go' | 'plan' | 'rest' | 'review';
 
 /** A turn as a rule reads it, before the fold names its mover. */
 export interface RuledTurn {
-  readonly whose: 'holder' | 'person' | 'waits' | 'agents' | 'proof' | 'owner' | 'orphan';
+  readonly whose: 'holder' | 'person' | 'waits' | 'agents' | 'proof' | 'owner' | 'orphan' | 'desk';
   readonly text: string;
   readonly person?: { readonly as: 'owner' | 'answerer' | 'approver'; readonly who: ItemState['owner'] };
   readonly guess?: Guess;

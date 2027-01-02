@@ -36,8 +36,10 @@ export type Fault = (typeof FAULTS)[number];
 
 /** The queue of the hub itself: proof, a job, or a wait on another thing or a day moves the thing on. */
 export const HUB_QUEUE = 'hub';
+/** The queue of the service desk of the item's own space: its people take the next one (VAN-5108). */
+export const DESK_QUEUE = 'desk';
 
-/** Who moves next and since when: `who` is a run id, a person id, or a queue (`hub`, `agents:<person id>`, `team:<team id>`). */
+/** Who moves next and since when: `who` is a run id, a person id, or a queue (`hub`, `desk`, `agents:<person id>`, `team:<team id>`). */
 export interface Moving {
   readonly kind: MoverKind;
   readonly who: string;
@@ -106,6 +108,8 @@ export function moverOf(m: MoverInput): Mover {
     case 'waits':
     case 'proof':
       return { kind: 'queue', who: HUB_QUEUE, since };
+    case 'desk':
+      return { kind: 'queue', who: DESK_QUEUE, since };
     case 'orphan':
       return { kind: 'nobody', fault: 'orphan', since };
   }
@@ -120,6 +124,6 @@ export function movesReader(m: Mover, p: Pick<Principal, 'userId' | 'teamIds'>):
 /** A mover in a few words, for a card or a log. */
 export function moverText(m: Mover): string {
   if (m.kind === 'nobody') return m.fault === 'orphan' ? 'nobody: its work shipped and nothing says what is left' : 'nobody: it waits on its owner and has none';
-  if (m.kind === 'queue') return m.who === HUB_QUEUE ? 'the hub' : m.who.startsWith('agents:') ? 'the agents acting for its owner' : 'its team';
+  if (m.kind === 'queue') return m.who === HUB_QUEUE ? 'the hub' : m.who === DESK_QUEUE ? 'its service desk' : m.who.startsWith('agents:') ? 'the agents acting for its owner' : 'its team';
   return m.kind === 'run' ? 'a run' : m.kind === 'machine' ? "its person's machine" : 'a person';
 }

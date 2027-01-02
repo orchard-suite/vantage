@@ -1,0 +1,86 @@
+/**
+ * The Desk (VAN-5108): one page for the people who work a service desk. It
+ * opens on the queue, which holds every desk they stand on, and someone on
+ * no desk has no such page. The calls come after the tickets, in a read of
+ * their own, so a slow catalog never holds the tickets back.
+ */
+import { Hono } from 'hono';
+import type { AppContext } from '../context.ts';
+import { HttpError, unauthorized } from '../http.ts';
+import { dayCalls } from '../day/calls/setting.ts';
+import { catalogAsk } from '../catalog/setting.ts';
+import { ticketsOf, worked } from '../service-desk/queue.ts';
+import type { DeskRow } from '../service-desk/rows.ts';
+import { sendPage } from './app-page.ts';
+import type { HubEnv } from './env.ts';
+
+export const DESK_PAGE = '/desk';
+
+export interface ServiceDeskPage {
+  /** The desks the reader works, by name, each with its form for a new ticket. */
+  readonly desks: readonly { readonly name: string; readonly slug: string; readonly ask: string }[];
+  readonly tickets: readonly DeskRow[];
+  readonly dayHours: number;
+  /** When the hub read them, so the page counts from the hub's clock. */
+  readonly at: string;
+  /** The estate's catalog holds calls, so the page asks for the ones owed. */
+  readonly calls?: true;
+}
+
+export function serviceDeskRoutes(ctx: AppContext): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+  app.get(DESK_PAGE, async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const desks = await worked(ctx, p);
+    if (!desks.length) throw new HttpError(404, 'You do not work a service desk. The owner of a space says who works its desk.');
+    const now = Date.now();
+    const { rows, dayHours } = await ticketsOf(ctx, p, desks, now);
+    const view: ServiceDeskPage = {
+      desks: desks.map((d) => ({ name: d.name, slug: d.slug, ask: `/request/${encodeURIComponent(d.slug)}` })),
+      tickets: rows,
+      dayHours,
+      at: new Date(now).toISOString(),
+      ...(dayCalls(ctx.config) && catalogAsk(ctx.config) ? { calls: true as const } : {}),
+    };
+    return sendPage(ctx, c, { title: 'Desk', place: { kind: 'service-desk' }, crumbs: [{ label: 'Desk' }], view: { kind: 'service-desk', ...view } });
+  });
+  return app;
+}
+
+export const SERVICE_DESK_CSS = `
+.sdesk{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sdesk .pmode{margin:0}
+.qd-of{color:var(--ink2);font-size:var(--fs-l)}
+.qd-cuts{display:flex;flex-wrap:wrap;gap:8px}
+.qd-cuts button{padding:3px 10px;border:0;border-radius:var(--r-pill);background:var(--well);color:var(--ink2);font:var(--w-medium) var(--fs-s)/18px var(--font);cursor:pointer}
+.qd-cuts button:hover{color:var(--ink)}
+.qd-cuts button[aria-pressed=true],.qd-need{background:var(--accent-soft);color:var(--accent-ink)}
+.qd-list{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel);overflow:hidden}
+.qd-list li{position:relative;display:flex;align-items:center;gap:12px;padding:12px 16px}
+.qd-list li+li{border-top:1px solid var(--line)}
+.qd-list li:hover{background:var(--hover)}
+.qd-ic{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:var(--r-m);background:var(--well);color:var(--ink2)}
+.qd-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.qd-t>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qd-t>:first-child{font-size:var(--fs-l);font-weight:var(--w-strong);color:var(--ink);text-decoration:none}
+.qd-t>a::after{content:"";position:absolute;inset:0}
+.qd-t>span,.qd-who,.qd-miss{color:var(--ink2);font-size:var(--fs-m)}
+.qd-who{white-space:nowrap}
+.qd-miss{margin:0}
+.qd-list .btn{position:relative}
+.qd-due,.qd-need{flex:none;padding:2px 9px;border-radius:var(--r-pill);font:var(--w-medium) var(--fs-s)/18px var(--font);white-space:nowrap}
+.qd-due.plain{background:var(--well);color:var(--ink2)}
+.qd-due.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.qd-due.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.qd-none{margin:0;padding:28px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel);color:var(--ink2);text-align:center}
+.qd-first{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border:1px solid var(--accent);border-radius:var(--r-card);background:var(--panel)}
+.qd-first .top{display:flex;align-items:center;gap:10px;color:var(--ink2);font-size:var(--fs-m)}
+.qd-first h2{margin:0;font:400 var(--fs-2xl)/1.15 var(--display);color:var(--ink)}
+.qd-first p{margin:0;color:var(--ink2);font-size:var(--fs-m)}
+.qd-first .acts{display:flex;gap:10px;margin-top:2px}
+.qd-h{margin:4px 0 -4px;font:var(--w-strong) var(--fs-l)/1.3 var(--font);color:var(--ink)}
+.qd-more{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0}
+.qd-more>button{min-height:44px;padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;cursor:pointer}
+@media (max-width:640px){.sdesk .btn{min-height:44px}}
+`;

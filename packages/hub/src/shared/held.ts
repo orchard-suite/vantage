@@ -45,7 +45,7 @@ export const SHARED_TABLES: readonly string[] = Object.values(SETS).flat();
  */
 export const NUMBERED = {
   ...SETS,
-  reach: ['person_managers', 'analytics_grants', 'filers'],
+  reach: ['person_managers', 'analytics_grants', 'filers', 'desk_people'],
   crew: ['space_leads', 'space_builders', 'person_roles'],
   settings: ['orgs', 'org_prefs', 'agents', 'standing_delegations', 'job_installs', 'tool_switches', 'decision_registries'],
   rules: ['steering', 'budgets', 'routines'],

@@ -7,11 +7,13 @@
 import type { LifecycleState } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { takesOn } from '../filers.ts';
+import { keepsDesk } from '../service-desk/roster.ts';
 import { askedOutside } from './align-read.ts';
 import { itemTransaction } from './feed.ts';
 import { kindAct, membersOf, namedBy } from './gate.ts';
 import { isInbox } from './triage-states.ts';
 import { kindById, rootOf, startState, stateOf, type KindDef } from './kinds.ts';
+import { defaultsFor, type Defaults } from './owner.ts';
 import { append, HUB, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 
@@ -38,8 +40,14 @@ export async function filedByTeam(db: Db, workspaceId: string, askerId: string |
 }
 
 /** Who may own an item for having asked for it: anyone, and on a request only one of its team, since a person outside it reads the public view alone and cannot answer it (VAN-3155). */
-export async function askerWhoOwns(db: Db, def: KindDef, workspaceId: string, askerId: string | null): Promise<string | null> {
+async function askerWhoOwns(db: Db, def: KindDef, workspaceId: string, askerId: string | null): Promise<string | null> {
   return rootOf(def) !== 'request' || (await filedByTeam(db, workspaceId, askerId)) ? askerId : null;
+}
+
+/** A new item's scope and owner when its caller names neither. A request in a space that keeps a desk starts with nobody: it stands in the desk's queue until someone takes it (VAN-5108). */
+export async function defaultsAt(db: Db, def: KindDef, orgId: string, workspaceId: string, scope: string | null, askerId: string | null): Promise<Defaults> {
+  const at = await defaultsFor(db, orgId, workspaceId, scope, await askerWhoOwns(db, def, workspaceId, askerId));
+  return at.owner && rootOf(def) === 'request' && (await keepsDesk(db, orgId, workspaceId)) ? { ...at, owner: null, rule: null } : at;
 }
 
 /** Where one item moves on to from its inbox, when its team filed it and it never left; read under the item's lock when `lock` says so. */

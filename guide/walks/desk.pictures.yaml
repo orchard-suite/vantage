@@ -3,6 +3,23 @@ size: {width: 1300, height: 900}
 of: css main
 hide: ['.rail-recent', 'aside.bn']
 pictures:
+  # The Desk, for the people who work one
+  - name: desk-queue
+    at: /desk
+    size: {width: 1300, height: 1100}
+    crop: {height: 660}
+    marks: [{before: 'css a:has-text("New ticket")'}, {after: 'css .qd-cuts button >> nth=2'}, {after: 'css button:has-text("Take the next one")'}, {before: 'css .qd-who >> nth=0'}]
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: desk-phone
+    at: /desk
+    size: {width: 390, height: 780}
+    of: css body
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: space-desk
+    at: /settings/spaces/shop-support
+    size: {width: 1100, height: 2400}
+    of: 'css #sp-desk'
+    pad: 8
   # One request, from both sides
   - name: desk-asker
     at: /w/stores/work/STO-1

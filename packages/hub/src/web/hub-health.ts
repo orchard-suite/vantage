@@ -35,7 +35,7 @@ export async function health(db: Db): Promise<Health> {
 }
 
 /** The audit acts an admin answers for: access, people, policy, limits, and workspaces coming and going. */
-export const ADMIN_ACTS = ['grant.set', 'grant.remove', 'workspace.starters', 'agent.approve', 'agent.access', 'team.create', 'team.member.add', 'team.member.remove', 'tool.give', 'tool.take', 'tool.ask', 'tool.gain', 'tool.lose', 'user.update', 'person.join', 'policy.change', 'ai.limits.set', 'ai.limits.user.set', 'ai.limits.user.clear', 'favorites.organization', 'workspace.archive', 'workspace.disable', 'workspace.restore', 'workspace.purge', 'connection.approve', 'standard.settings', 'scopes.write', 'secret.put', 'secret.delete'] as const;
+export const ADMIN_ACTS = ['grant.set', 'grant.remove', 'workspace.starters', 'workspace.desk', 'agent.approve', 'agent.access', 'team.create', 'team.member.add', 'team.member.remove', 'tool.give', 'tool.take', 'tool.ask', 'tool.gain', 'tool.lose', 'user.update', 'person.join', 'policy.change', 'ai.limits.set', 'ai.limits.user.set', 'ai.limits.user.clear', 'favorites.organization', 'workspace.archive', 'workspace.disable', 'workspace.restore', 'workspace.purge', 'connection.approve', 'standard.settings', 'scopes.write', 'secret.put', 'secret.delete'] as const;
 
 /** What agents did to work items today, on the estate's own day. */
 export async function agentActs(db: Db, orgId: string, now = new Date()): Promise<number> {

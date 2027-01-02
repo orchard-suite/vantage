@@ -39,6 +39,7 @@ const MENUS: Readonly<Record<string, readonly string[]>> = { [PREFERENCES]: [PRE
 const MAIN: readonly Place[] = [
   { name: 'Today', href: '/?show=today' },
   { name: 'Inbox', href: '/inbox' },
+  { name: 'Desk', href: '/desk' },
   { name: 'Orchestrate', href: '/orchestrate' },
   { name: 'Goals', href: '/goals' },
   { name: 'Library', href: '/library' },

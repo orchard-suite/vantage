@@ -21,7 +21,8 @@ import { adminRoutes } from './admin-routes.ts';
 import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
 import { spaceActivityHref } from './space-words.ts';
 import { yourSproutPages } from './your-sprout-routes.ts';
-import { readPrefs } from '../prefs/repo.ts';
+import { readLayered, readPrefs } from '../prefs/repo.ts';
+import { worked } from '../service-desk/queue.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { readerIdentity, thumbnailArtifacts } from './home-data.ts';
@@ -50,6 +51,7 @@ import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
+import { DESK_PAGE, serviceDeskRoutes } from './service-desk-page.ts';
 import { stakeholderRoutes } from './stakeholder-page.ts';
 import { thingRoutes } from './thing-page.ts';
 import { kindAmong, kindNamed, kindsIn } from '../tracking/kinds.ts';
@@ -134,9 +136,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (ws && workspaces.some((w) => w.slug === ws)) return c.redirect(`/w/${encodeURIComponent(ws)}`);
     const show = c.req.query('show');
     // Opening the hub from outside it (a bookmark, a typed address) lands on the start page the reader picked; a link inside the hub reaches Today.
-    const prefs = await readPrefs(ctx.dbRead, p.userId);
+    const { prefs, sources } = await readLayered(ctx.dbRead, p.userId);
     const start = prefs['start.page'];
     if (!show && c.req.header('sec-fetch-site') === 'none') {
+      // Someone who works a service desk starts there until they, or the organization, picked another page (VAN-5108).
+      if ((start === 'desk' || sources['start.page'] === 'default') && (await worked(ctx, p)).length) return c.redirect(DESK_PAGE);
       const slug = start.startsWith('space:') ? start.slice(6) : undefined;
       if (slug && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
       if (start === 'inbox') return c.redirect(INBOX);
@@ -210,6 +214,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', profileRoutes(ctx));
   // A space opens for its stakeholder on its queue and its roadmap (VAN-3155).
   app.route('/', stakeholderRoutes(ctx));
+  app.route('/', serviceDeskRoutes(ctx));
   app.route('/', thingRoutes(ctx));
 
   app.get('/w/:workspace', async (c) => {

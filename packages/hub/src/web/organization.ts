@@ -201,7 +201,7 @@ function gridOf(f: OrgFacts, spaces: OrgFacts['spaces'], r: Reads): OrgNode['gri
   for (const g of f.access.grants) {
     const i = at.get(g.workspace);
     // The grid shows who opens a space; a stakeholder opens none.
-    if (i === undefined || g.role === 'stakeholder') continue;
+    if (i === undefined || (g.role !== 'viewer' && g.role !== 'author')) continue;
     const key = `${g.to}:${g.who}`;
     const row = rows.get(key) ?? rows.set(key, { who: g.who, to: g.to, roles: cols.map(() => '') }).get(key)!;
     if (row.roles[i] !== 'author') row.roles[i] = g.role;

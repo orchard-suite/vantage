@@ -7,6 +7,9 @@
 import { spaceCode } from '../tracking/codes.ts';
 import { codeFixed } from '../tracking/code-rename.ts';
 import { Hono, type Context } from 'hono';
+import { dayCalls } from '../day/calls/setting.ts';
+import { phonesOf } from '../service-desk/calls.ts';
+import { deskPeople } from '../service-desk/roster.ts';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -142,6 +145,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const fixed = code ? await codeFixed(ctx.dbRead, workspace) : undefined;
     const [declared, here, sets] = workspace.kind === 'personal' ? [[], undefined, owner] : await Promise.all([declaredBuilders(ctx, p.orgId), buildersHere(ctx, p.orgId, workspace.id), setsLayer(ctx, p, workspace)]);
     const named = namedBuilders(workspace.settings);
+    const desk = workspace.kind === 'team' ? { people: await deskPeople(ctx.dbRead, workspace.id), ...(dayCalls(ctx.config) ? { phones: phonesOf(workspace.settings) } : {}) } : undefined;
     const [lanes, help, paged] = await Promise.all([lanesView(ctx.dbRead, workspace), helpDocument(ctx.dbRead, workspace.id), owner ? pagedDocuments(ctx.dbRead, workspace.id) : Promise.resolve([])]);
     const view = spaceSettingsModel({
       workspace,
@@ -169,6 +173,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       ...(declared.length ? { spaceBuilders: { ...(named.builder ? { own: named.builder } : {}), ...(here?.default ? { takes: { name: here.default.name, from: here.from ?? here.default.entry } } : {}), others: named.builders, all: declared.map((b) => b.name) } } : {}),
       ...(ownerPerson ? { ownerPerson } : {}),
       ...(members ? { members } : {}),
+      ...(desk ? { desk } : {}),
       ...(invites ? { invites } : {}),
       ...(authority ? { authority } : {}),
       ...(scope ? { scope } : {}),
