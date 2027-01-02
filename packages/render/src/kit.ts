@@ -82,6 +82,7 @@ ${PRESSES}
 .field::placeholder{color:var(--faint)}
 .field.lg{height:44px;padding:0 14px;font-size:var(--fs-l);border-radius:var(--r-ml)}
 .field.code{font-family:var(--mono);letter-spacing:.14em;text-transform:uppercase}
+[data-secret=masked]{-webkit-text-security:disc}
 textarea.field{height:auto;padding:9px 11px;line-height:19px;resize:vertical}
 select.field{appearance:none;padding-right:30px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none' stroke='%235c5b54' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 .f-row{display:flex;flex-direction:column;gap:6px}

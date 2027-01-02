@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.189.0](https://github.com/orchard-suite/vantage/compare/v11.188.4...v11.189.0) (2027-01-02)
+
+### Features
+
+* **vantage:** email a request's note to a vendor ([56e1202](https://github.com/orchard-suite/vantage/commit/56e1202ea0957245451fa207fde6bd0130299c38))
+
+## [11.188.4](https://github.com/orchard-suite/vantage/compare/v11.188.3...v11.188.4) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** keep browsers from saving secrets ([1cf5bf6](https://github.com/orchard-suite/vantage/commit/1cf5bf64cbb33dd9668588fb566fc6010308107a))
+
 ## [11.188.3](https://github.com/orchard-suite/vantage/compare/v11.188.2...v11.188.3) (2027-01-01)
 
 ### Bug Fixes

@@ -9,6 +9,7 @@ import { AskWords } from './ask-words.tsx';
 import { formatDayAwareTimestamp } from '../chat/timeline/timestamp-format.ts';
 import { cardBox } from '../../../hub/src/tracking/card-box.ts';
 import { Icon } from '../kit/icon.tsx';
+import { secretBox } from '../kit/secret-box.ts';
 import { PlainWords } from './plain-words.tsx';
 import { send as post } from '../lib/api.ts';
 import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
@@ -122,7 +123,7 @@ function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onSto
   };
   return (
     <form className="iq-secret" onSubmit={(e) => void store(e)}>
-      <input ref={box} className="field" type="password" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" maxLength={20000} aria-label="The secret" placeholder="Type or paste it here" onChange={(e) => setTyped(!!e.currentTarget.value)} />
+      <input ref={box} className="field" {...secretBox()} maxLength={20000} aria-label="The secret" placeholder="Type or paste it here" onChange={(e) => setTyped(!!e.currentTarget.value)} />
       <button className="btn primary sm" disabled={busy || !typed}>
         <Icon name="lock" size={14} />
         Store it

@@ -6,7 +6,8 @@ import { CatalogSettingSchema, setScopeSetting } from '../scopes/setting.ts';
 import { ingestBatch } from '../sources/ingest.ts';
 import { connectorIn } from '../sources/repo.ts';
 import { findItem, findReadable } from '../tracking/access.ts';
-import { cardOf } from '../tracking/read.ts';
+import { cardOf, notes } from '../tracking/read.ts';
+import { logOf } from '../tracking/public-view.ts';
 import { createWorker } from '../worker/loop.ts';
 import { parseCloudEvent } from './envelope.ts';
 import { createHash } from 'node:crypto';
@@ -228,7 +229,7 @@ const forwarder = world(async (t) => {
 }, { connectors: [gitConnector as Connector] });
 
 /** The Shop's requests on a hub joined to a Dispatch that keeps what it is sent and holds one text file; the space takes mail at desk+shop@example.com. */
-async function answered(o: { readonly refuses?: string } = {}) {
+async function answered(o: { readonly refuses?: string; readonly refusesMail?: true } = {}) {
   type Notice = { readonly key: string; readonly title: string; readonly text: string; readonly to: readonly { readonly person: string }[]; readonly reply?: { readonly token: string } };
   const notices: Notice[] = [];
   const sets: string[][] = [];
@@ -244,6 +245,7 @@ async function answered(o: { readonly refuses?: string } = {}) {
         sets.push(body.addresses!);
         return Response.json({ addresses: body.addresses!.length });
       }
+      if (o.refusesMail && (body as { kind?: string }).kind === 'vantage.request_note') return Response.json({ error: 'no' }, { status: 400 });
       notices.push(body);
       return Response.json({ messages: 1 });
     }) as typeof fetch,
@@ -346,6 +348,63 @@ describe('what a person sends back', () => {
     expect((await send('reply', { token: theirs, from: 'cy@example.com' })).status).toBe(410);
     expect((await send('reply', { token: 'made-up' })).status).toBe(410);
     expect((await said(key)).filter((e) => e.by === bob.principal.userId)).toEqual([]);
+  });
+
+  test('a note sent to a vendor tells them more than its title, or its answer is lost, reaches the asker, or is taken from anyone else', async () => {
+    const { t, admin, bob, send, said, ask, file, notices } = await answered();
+    const key = await ask();
+    const lee = 'lee@vendor.example';
+    const say = (body: Record<string, unknown>, by = admin) => t.json(`/api/v1/items/${key}/notes`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...by.headers }, body: JSON.stringify(body) });
+    // Nobody is sent a note who asked for the request, or by one who only asked, or where the asker would read it.
+    expect((await say({ text: 'Can you ship on Friday?', sendTo: ['bob@example.com'] })).status).toBe(400);
+    expect((await say({ text: 'Can you ship on Friday?', sendTo: [lee], audience: 'public' })).status).toBe(400);
+    expect((await say({ text: 'Can you ship on Friday?', sendTo: [lee] }, bob)).status).toBe(403);
+    // An agent writes to whoever signs in here, and to nobody else.
+    await expect(note(t.ctx, { ...admin.principal, surface: 'mcp' }, key, 'Can you ship on Friday?', 'n0', { sendTo: [lee] })).rejects.toThrow('only a person sends a note');
+    expect(notices.filter((n) => n.to.some((p) => p.person === lee))).toEqual([]);
+
+    expect((await say({ text: 'Can you ship on Friday?', sendTo: [lee, 'Lee@vendor.example'] })).status).toBe(200);
+    await createWorker(t.ctx).drain();
+    const mails = notices.filter((n) => n.to.some((p) => p.person === lee));
+    expect(mails).toHaveLength(1);
+    const { reply, key: id, ...mail } = mails[0]!;
+    expect(mail as Record<string, unknown>).toEqual({ kind: 'vantage.request_note', title: 'A refund page', text: 'Can you ship on Friday?', facts: [{ name: 'From', value: expect.any(String) }], to: [{ person: lee }] });
+    expect(JSON.stringify(await t.ctx.db.query('select * from reply_tokens'))).not.toContain(reply!.token);
+
+    // Its token opens the thread to that address alone.
+    const token = reply!.token;
+    const before = await said(key);
+    expect((await send('reply', { token, from: lee, vouched: false })).body['reason']).toBe('unvouched');
+    for (const from of ['pat@vendor.example', 'bob@example.com', 'admin@example.com']) expect((await send('reply', { token, from })).body).toEqual({ event: 'dropped', reason: 'not-theirs' });
+    expect(await said(key)).toEqual(before);
+
+    expect((await send('reply', { token, from: lee, text: 'Yes, two boxes.', files: [file] }, 'lee-1')).body).toEqual({ event: 'taken', key });
+    expect((await send('reply', { token, from: lee, text: 'Yes, two boxes.', files: [file] }, 'lee-1')).status).toBe(202);
+    await createWorker(t.ctx).drain();
+    expect((await said(key)).slice(before.length).map((e) => [e.type, e.text, e.audience])).toEqual([['noted', 'Yes, two boxes.', null], ['attached', 'receipt.txt', null]]);
+    expect((await t.ctx.db.query('select 1 from users where email = $1', [lee])).length).toBe(0);
+
+    // The team reads the thread together, with its file and whom it went to; the asker reads none of it, and no edit shows it to them.
+    const talk = (p: typeof bob.principal) => findReadable(t.ctx, p, key).then((f) => notes(t.ctx, f)).then((n) => n.lines.join('\n'));
+    const team = await talk(admin.principal);
+    for (const words of [`Sent by email to ${lee}`, `${lee} by email`, 'Yes, two boxes.', 'Files: receipt.txt']) expect(team).toContain(words);
+    expect(await talk(bob.principal)).toBe('');
+    expect((await logOf(t.ctx, await findReadable(t.ctx, bob.principal, key))).files.size).toBe(0);
+    const rows = await t.ctx.db.query<{ position: string; re: string | null }>("select position, data ->> 're' as re from item_events where type = 'noted' order by position");
+    expect(rows.map((r) => r.re)).toEqual([null, rows[0]!.position]);
+    for (const r of rows) expect((await t.json(`/api/v1/items/${key}/notes/${r.position}`, { method: 'PATCH', headers: { 'idempotency-key': crypto.randomUUID(), ...admin.headers }, body: JSON.stringify({ audience: 'public' }) })).status).toBe(400);
+    // Whoever sent it hears that an answer came, from whom.
+    expect((await t.ctx.db.query<{ title: string }>("select title from notifications where user_id = $1 and kind = 'note'", [admin.principal.userId])).map((n) => n.title)).toEqual([`${lee} answered a note on ${key}: A refund page`]);
+    expect(id).toBeTruthy();
+  });
+
+  test('a mail of a note that Dispatch refuses looks sent', async () => {
+    const { t, admin, ask } = await answered({ refusesMail: true });
+    const key = await ask();
+    await note(t.ctx, admin.principal, key, 'Can you ship on Friday?', 'n1', { sendTo: ['lee@vendor.example'] });
+    await createWorker(t.ctx).drain();
+    expect((await notes(t.ctx, await findReadable(t.ctx, admin.principal, key))).lines.join('\n')).toContain('lee@vendor.example (it did not go out)');
+    expect((await t.ctx.db.query("select 1 from notifications where user_id = $1 and title like 'Your note on % did not reach lee@vendor.example'", [admin.principal.userId])).length).toBe(1);
   });
 
   test('mail to a space is filed for nobody, for a stranger, or for someone who may not file there and is told nothing', async () => {

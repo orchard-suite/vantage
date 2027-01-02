@@ -26,6 +26,12 @@ export interface SentFile {
   readonly bytes: Uint8Array;
 }
 
+/** The note a file came with. */
+export interface OnNote {
+  readonly id: number;
+  readonly team: boolean;
+}
+
 /** What a sweep works from: the held file, the item it is for, and the app that sent it. */
 export interface HeldFile extends Record<string, unknown> {
   readonly item: string;
@@ -34,6 +40,8 @@ export interface HeldFile extends Record<string, unknown> {
   readonly client: string;
   /** The person who sent it back by mail or in chat, so it goes on the item as theirs; none for one an app sent for them. */
   readonly user?: string;
+  /** The note it came with, by its event's position, and whether that is the team's alone: then so is the file. */
+  readonly note?: OnNote;
   /** Where Dispatch holds the bytes, and what they hash to: the sweep reads them from there. */
   readonly from?: { readonly path: string; readonly sha256: string };
 }
@@ -56,15 +64,15 @@ export function sentFiles(files: z.infer<typeof SentFilesSchema>): SentFile[] {
 }
 
 /** Holds each file apart and queues its sweep, once for an event however often it is sent. */
-export async function holdFiles(ctx: AppContext, orgId: string, client: string, item: string, event: string, files: readonly SentFile[], user?: string): Promise<void> {
+export async function holdFiles(ctx: AppContext, orgId: string, client: string, item: string, event: string, files: readonly SentFile[], user?: string, note?: OnNote): Promise<void> {
   for (const [i, f] of files.entries()) {
-    await hold(ctx, orgId, `${event}\n${i}`, { item, name: f.name, client, ...(user ? { user } : {}) }, (file) => ctx.blob.put(heldKey(orgId, item, file), f.bytes, 'application/octet-stream'));
+    await hold(ctx, orgId, `${event}\n${i}`, { item, name: f.name, client, ...(user ? { user } : {}), ...(note ? { note } : {}) }, (file) => ctx.blob.put(heldKey(orgId, item, file), f.bytes, 'application/octet-stream'));
   }
 }
 
 /** Queues the sweep of each file that came with a person's answer: Dispatch keeps the bytes until the sweep reads them. */
-export async function holdAnswered(ctx: AppContext, orgId: string, client: string, item: string, event: string, files: readonly { readonly name: string; readonly path: string; readonly sha256: string }[], user: string): Promise<void> {
-  for (const f of files) await hold(ctx, orgId, `${event}\n${f.path}`, { item, name: maskSecrets(f.name, { outside: true }).text || 'file', client, user, from: { path: f.path, sha256: f.sha256.toLowerCase() } });
+export async function holdAnswered(ctx: AppContext, orgId: string, client: string, item: string, event: string, files: readonly { readonly name: string; readonly path: string; readonly sha256: string }[], user?: string, note?: OnNote): Promise<void> {
+  for (const f of files) await hold(ctx, orgId, `${event}\n${f.path}`, { item, name: maskSecrets(f.name, { outside: true }).text || 'file', client, ...(user ? { user } : {}), ...(note ? { note } : {}), from: { path: f.path, sha256: f.sha256.toLowerCase() } });
 }
 
 /** One sweep for one file of one event, however often the event is sent. */

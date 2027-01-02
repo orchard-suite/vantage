@@ -12,6 +12,12 @@ import type { Audience, NoteFile } from './audience.ts';
 /** The most a line that says what came of a thread holds. */
 export const OUTCOME_MAX = 300;
 
+/** One mail of a note, by its id, and the address it goes to. */
+export interface SentTo {
+  readonly mail: string;
+  readonly to: string;
+}
+
 export type NoteEvent =
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
   | {
@@ -33,6 +39,10 @@ export type NoteEvent =
       readonly names?: readonly string[];
       /** Someone on the request's mail thread said it there, who neither asked for it nor reads it (VAN-3155 point 15). */
       readonly mailed?: true;
+      /** The people outside the request it was sent to by mail (VAN-3155 point 10): always a note for the team. */
+      readonly sent?: readonly SentTo[];
+      /** The address it came back from, on an answer to a note that was sent out: always a note for the team. */
+      readonly outside?: string;
     }
   /** A note's words changed by its author, the item's owner, or a workspace owner (VAN-3006): `note` is the position of the note's event, `was` what it said before. */
   | { readonly type: 'note-edited'; readonly note: number; readonly text: string; readonly was: string; readonly names?: readonly string[]; /** The files the note names now, when the edit changed them. */ readonly files?: readonly NoteFile[] }

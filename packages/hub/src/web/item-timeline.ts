@@ -270,7 +270,8 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       case 'noted':
         if (d.said) theirs(d.said, `commented in ${trackerName(tracker ?? 'its tracker')}`, [], { text: d.text });
-        else push(d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : d.re !== undefined ? 'replied to a note' : d.replaces !== undefined ? 'wrote a note in place of an earlier one' : 'added a note', [], { text: d.text });
+        else if (d.outside) out.push({ ...place, at: base.at, by: 'person', who: d.outside, what: 'answered by email', changes: [], text: d.text });
+        else push(d.sent ? `sent a note by email to ${d.sent.map((x) => x.to).join(', ')}` : d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : d.re !== undefined ? 'replied to a note' : d.replaces !== undefined ? 'wrote a note in place of an earlier one' : 'added a note', [], { text: d.text });
         break;
       case 'note-edited':
         // What a note said before stays readable, unless the note was taken back with its words.

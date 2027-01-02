@@ -12,6 +12,11 @@
  * from whoever may write on the request themselves, and it never moves one: an approver's yes and a start are
  * pressed, never said in a mail, so words on those are a note too.
  *
+ * An answer to a note the team sent by mail to someone outside the request
+ * (point 10) joins that note's thread, for the team alone. It is taken from
+ * the address the note went to and from nobody else, and its sender need
+ * hold no account here: it gives them none, and reads them nothing.
+ *
  * Mail to a space's address is a request of its sender's, filed as they
  * would file it. One who may not file there is told whom to ask. Mail that
  * answers a mail a request holds is a public note on that request instead,
@@ -32,7 +37,8 @@ import { filesInto, whomToAsk, type Space } from '../filers.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { notifyPerson } from '../notify/notify.ts';
-import { replyToken } from '../notify/reply-token.ts';
+import { mailedNote, replyToken, type MailedNote } from '../notify/reply-token.ts';
+import { holdersOf } from '../auth/people.ts';
 import { holderOrListed } from '../people/listed.ts';
 import { findReadableById, requireAuthorOrAsker, type Found } from '../tracking/access.ts';
 import { askersWords } from '../tracking/audience-rule.ts';
@@ -40,12 +46,13 @@ import { noteOn } from '../tracking/attach-write.ts';
 import { jobKindOf } from '../tracking/kinds.ts';
 import { UNRETRACTED } from '../tracking/note-sql.ts';
 import { itemOfMail, keepMail, noteFromThread } from '../tracking/mail-thread.ts';
+import { noteFromMail } from '../tracking/note-mail.ts';
 import { note } from '../tracking/note-write.ts';
 import { answerQuestion, mayAnswer } from '../tracking/questions.ts';
 import { spaceByMail } from '../tracking/space-mail.ts';
 import { NOTE_MAX, TITLE_MAX } from '../tracking/state.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
-import { holdAnswered, holdFiles, SENT_FILE_MAX } from './sent-files.ts';
+import { holdAnswered, holdFiles, SENT_FILE_MAX, type OnNote } from './sent-files.ts';
 import { sweeper } from './swept.ts';
 
 /** An answer to a notice the hub sent. */
@@ -106,10 +113,34 @@ export async function takeAnswer(ctx: AppContext, app: Principal, client: string
 async function fromPerson(ctx: AppContext, app: Principal, client: string, event: Event, d: SentData): Promise<AnswerTaken> {
   if (!d.vouched) return { event: 'dropped', reason: 'unvouched' };
   const from = normalAddress(d.from);
+  const sent = 'token' in d ? await mailedNote(ctx.db, app.orgId, d.token) : undefined;
+  if (sent && 'token' in d) return fromOutside(ctx, app, client, event, d, from, sent);
   const holder = from && (await holderOrListed(ctx, app.orgId, from));
   const sender = holder && !holder.disabled ? await personPrincipal(ctx.db, holder.userId) : undefined;
   if (!sender || sender.orgId !== app.orgId) return { event: 'dropped', reason: 'stranger' };
   return 'token' in d ? reply(ctx, app, client, event, d, sender) : mail(ctx, app, client, event, d, sender);
+}
+
+/** An answer to a note the team sent by mail: a note for the team in its thread, from the address it went to, or from the same person by another of theirs. */
+async function fromOutside(ctx: AppContext, app: Principal, client: string, event: Event, d: z.infer<typeof ReplyData>, from: string | undefined, m: MailedNote): Promise<AnswerTaken> {
+  if (!from) return { event: 'dropped', reason: 'stranger' };
+  const held = await holdersOf(ctx.db, app.orgId, [from, m.address]);
+  const holder = held.get(from);
+  if (from !== m.address && (!holder || holder.userId !== held.get(m.address)?.userId)) return { event: 'dropped', reason: 'not-theirs' };
+  if (holder?.disabled) return { event: 'dropped', reason: 'stranger' };
+  if (!m.open) throw new HttpError(410, 'this note takes no answer any more: the request it was about is gone');
+  const words = await wordsOf(d, NOTE_MAX);
+  if (!words.text) return { event: 'dropped', reason: 'empty' };
+  const person = holder && (await personPrincipal(ctx.db, holder.userId));
+  const answer = await noteFromMail(ctx, person ?? app, m, from, words.text, keyOf(event));
+  await rest(ctx, app, client, event, m.item, person, d, words, await noteBy(ctx, app.orgId, event, true));
+  return { event: 'taken', key: answer.key };
+}
+
+/** The note an event wrote, which its files go with; none where it answered a question. */
+async function noteBy(ctx: AppContext, orgId: string, event: Event, team: boolean): Promise<OnNote | undefined> {
+  const row = await maybe<{ position: string }>(ctx.db, "select e.position from item_event_keys k join item_events e on e.item_id = k.item_id and e.position = k.position where k.org_id = $1 and k.key = $2 and e.type = 'noted'", [orgId, keyOf(event)]);
+  return row && { id: Number(row.position), team };
 }
 
 /** The words to keep of what was sent, swept, no longer than `max`; the whole of longer ones goes along as a file. */
@@ -124,13 +155,13 @@ async function wordsOf(d: SentData, max: number): Promise<{ readonly text: strin
 }
 
 /** The steps after the words are in, each done once for an event: what was cut out of them is said on the item, and its files wait for their sweep. */
-async function rest(ctx: AppContext, app: Principal, client: string, event: Event, item: string, sender: Principal, d: SentData, words: Awaited<ReturnType<typeof wordsOf>>): Promise<void> {
+async function rest(ctx: AppContext, app: Principal, client: string, event: Event, item: string, sender: Principal | undefined, d: SentData, words: Awaited<ReturnType<typeof wordsOf>>, on?: OnNote): Promise<void> {
   const sent = `${event.source}\n${event.id}`;
   const cut = words.sweep.cut();
   if (cut.count) await noteOn(ctx, app, item, { type: 'masked', count: cut.count, kinds: cut.kinds }, `swept:${await sha256(sent)}`);
-  if (words.whole) await holdFiles(ctx, app.orgId, client, item, `${sent}\nwhole`, [{ name: 'message.txt', bytes: words.whole }], sender.userId);
+  if (words.whole) await holdFiles(ctx, app.orgId, client, item, `${sent}\nwhole`, [{ name: 'message.txt', bytes: words.whole }], sender?.userId, on);
   for (const f of d.files.filter((x) => x.size > SENT_FILE_MAX)) await noteOn(ctx, app, item, { type: 'withheld', file: sweeper().take(f.name), why: 'size' }, `swept:${await sha256(`${sent}\n${f.path}`)}`);
-  await holdAnswered(ctx, app.orgId, client, item, sent, d.files.filter((x) => x.size <= SENT_FILE_MAX), sender.userId);
+  await holdAnswered(ctx, app.orgId, client, item, sent, d.files.filter((x) => x.size <= SENT_FILE_MAX), sender?.userId, on);
 }
 
 const keyOf = (event: Event): string => `event:${event.source}:${event.id}`.slice(0, 200);
@@ -170,7 +201,7 @@ async function reply(ctx: AppContext, app: Principal, client: string, event: Eve
   const words = await wordsOf(d, NOTE_MAX);
   if (!words.text) return { event: 'dropped', reason: 'empty' };
   const answer = (await asAnswer(ctx, sender, f, at.question, words.text, keyOf(event))) ?? (await asNote(ctx, sender, f, at.note, theirs, words.text, keyOf(event)));
-  await rest(ctx, app, client, event, f.item.id, sender, d, words);
+  await rest(ctx, app, client, event, f.item.id, sender, d, words, await noteBy(ctx, app.orgId, event, staysWithTeam(f, sender, at.note)));
   return { event: 'taken', key: answer.key };
 }
 
@@ -187,9 +218,12 @@ async function asAnswer(ctx: AppContext, sender: Principal, f: Found, question: 
   }
 }
 
+/** Whether an answer stays with the team: the note was the team's, and no asker says it, whose words are always public. */
+const staysWithTeam = (f: Found, sender: Principal, on: { readonly team: boolean } | undefined): boolean => on?.team === true && !askersWords(f, sender, false);
+
 /** The words as a note: in the talk the notice was about, or on its own once the note that began it was taken back. Words on a note only the team reads stay with the team, unless the asker says them: an asker's words are always public. */
 async function asNote(ctx: AppContext, sender: Principal, f: Found, on: { readonly id: number; readonly team: boolean } | undefined, theirs: boolean, text: string, key: string): Promise<WriteAnswer> {
-  const input = { audience: on?.team && !askersWords(f, sender, false) ? 'team' : 'public', ...(theirs ? { replied: true as const } : {}) } as const;
+  const input = { audience: staysWithTeam(f, sender, on) ? 'team' : 'public', ...(theirs ? { replied: true as const } : {}) } as const;
   if (on && (await maybe(ctx.db, `select 1 from item_events e where e.item_id = $1 and e.position = $2 and ${UNRETRACTED('e')}`, [f.item.id, on.id]))) return note(ctx, sender, f.item.key, text, key, { ...input, replyTo: on.id });
   return note(ctx, sender, f.item.key, text, key, input);
 }

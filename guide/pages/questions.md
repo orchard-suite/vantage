@@ -50,7 +50,7 @@ Vantage can check many steps by itself. The card then has no **I did it**. Do th
 
 ## When it asks for a password or a key
 
-Some steps have a box for a secret. What you type goes straight to a safe store. Vantage cannot read it back, and it is not written in any note.
+Some steps have a box for a secret. What you type goes straight to a safe store. Vantage cannot read it back, and it is not written in any note. Your browser does not offer to save it.
 
 Never type a secret into an ordinary answer or a note.
 

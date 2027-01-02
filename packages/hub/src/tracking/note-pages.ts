@@ -11,6 +11,7 @@ import type { Found } from './access.ts';
 import { PART_PAGE, type Page, type Part } from './item-pages.ts';
 import { actingText, people } from './item-turn.ts';
 import { groupOf, inOrder, talkOf, threadsOf, type Saying, type TalkEvent, type Thread } from './note-threads.ts';
+import { mailStates, type MailState } from './note-mail.ts';
 import { ownerKey, ownerLabels } from './owner.ts';
 import type { PublicEvent } from './public-log.ts';
 import { logOf, publicActors, readerOfPublic } from './public-view.ts';
@@ -28,6 +29,8 @@ export const isEnded = (f: Pick<Found, 'item'>): boolean => f.item.class === 'do
 interface Names {
   readonly who: (e: TalkEvent) => string;
   readonly waits: (t: Thread) => string;
+  /** Who a note went to by mail, and whether it went. */
+  readonly mailed: (s: Saying) => string;
 }
 
 /** The names of a public reader: an asker is named to themselves alone, and an agent is an agent. */
@@ -40,18 +43,21 @@ async function publicNames(ctx: AppContext, f: Found, events: readonly PublicEve
       return actingText(actor(x) ?? 'the hub', x.agent ? 'an agent' : undefined);
     },
     waits: (t) => (t.waits?.on === 'people' || t.waits?.on === 'answer' ? 'you' : t.waits?.on === 'agent' ? 'an agent' : 'an answer'),
+    mailed: () => '',
   };
 }
 
 async function teamNames(ctx: AppContext, threads: readonly Thread[]): Promise<Names> {
   const events = threads.flatMap((t) => [...t.said.map((s) => s.event), ...(t.settled ? [t.settled.by] : [])]);
-  const [names, agents, owners] = await Promise.all([
+  const [names, agents, owners, mails] = await Promise.all([
     people(ctx, [...events.flatMap((e) => [e.actorId, e.data.type === 'noted' ? (e.data.said?.by ?? null) : null]), ...threads.flatMap((t) => (t.waits?.on === 'people' ? t.waits.ids : []))]),
     agentLabels(ctx.db, events.map((e) => e.agentId)),
     ownerLabels(ctx.db, threads.flatMap((t) => (t.waits?.on === 'answer' ? t.waits.to : []))),
+    mailStates(ctx.db, events.flatMap((e) => (e.data.type === 'noted' ? (e.data.sent ?? []).map((m) => m.mail) : []))),
   ]);
   return {
     who: (e) => {
+      if (e.data.type === 'noted' && e.data.outside) return `${e.data.outside} by email`;
       // A note an import brought across is its writer's there; the importer is only who carried it.
       const said = e.data.type === 'noted' ? e.data.said : undefined;
       if (said) return said.by ? (names.get(said.by) ?? said.name) : said.name;
@@ -63,15 +69,18 @@ async function teamNames(ctx: AppContext, threads: readonly Thread[]): Promise<N
       if (w?.on === 'people') return w.ids.map((id) => names.get(id) ?? 'a person').join(', ');
       return w?.on === 'agent' ? 'its next run' : 'an answer';
     },
+    mailed: ({ event: { data: d } }) => (d.type === 'noted' && d.sent ? `\n\nSent by email to ${d.sent.map((m) => `${m.to}${MAIL_SAYS[mails.get(m.mail) ?? 'sent']}`).join(', ')}` : ''),
   };
 }
+
+const MAIL_SAYS: Readonly<Record<MailState, string>> = { sent: '', waiting: ' (on its way)', failed: ' (it did not go out)' };
 
 const timeOf = (e: TalkEvent): Date => new Date(e.data.type === 'noted' && e.data.said ? e.data.said.at : e.at);
 
 /** What an event of a thread said, with what it did when it did more than speak. */
 function wordsOf(s: Saying, publicly: boolean): string {
   const d = s.event.data;
-  const files = publicly && s.files.length ? `\n\nFiles: ${s.files.map((x) => x.name).join(', ')}` : '';
+  const files = (publicly || (d.type === 'noted' && d.outside)) && s.files.length ? `\n\nFiles: ${s.files.map((x) => x.name).join(', ')}` : '';
   switch (d.type) {
     case 'noted':
       return `${d.to ? `To ${d.to === NEXT_ROUND ? 'its next run' : `run ${d.to}`}: ` : ''}${s.text}${d.from ? `\n\nFrom ${d.from}` : ''}${files}`;
@@ -100,8 +109,8 @@ function threadText(t: Thread, n: Names, request: boolean, publicly: boolean): s
   const stands = group === 'open' ? `, open: waits on ${n.waits(t)}` : group === 'settled' ? ', settled' : group === 'work' ? ', for whoever works it next' : '';
   const outcome = t.settled?.outcome;
   return [
-    `### ${clockOf(timeOf(first!.event))} ${n.who(first!.event)} ${id(first!)}${request && !publicly ? `, ${first!.audience}` : ''}${stands})\n\n${wordsOf(first!, publicly)}`,
-    ...(rest.length ? [rest.map((s) => `- ${clockOf(timeOf(s.event))} ${n.who(s.event)} ${id(s)}): ${wordsOf(s, publicly)}`).join('\n')] : []),
+    `### ${clockOf(timeOf(first!.event))} ${n.who(first!.event)} ${id(first!)}${request && !publicly ? `, ${first!.audience}` : ''}${stands})\n\n${wordsOf(first!, publicly)}${n.mailed(first!)}`,
+    ...(rest.length ? [rest.map((s) => `- ${clockOf(timeOf(s.event))} ${n.who(s.event)} ${id(s)}): ${wordsOf(s, publicly)}${n.mailed(s)}`).join('\n')] : []),
     ...(t.settled && outcome !== undefined ? [`Settled ${clockOf(new Date(t.settled.by.at))} by ${n.who(t.settled.by)}: ${outcome}`] : []),
   ].join('\n\n');
 }

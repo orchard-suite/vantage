@@ -141,6 +141,7 @@ export interface Action {
   readonly note_retract?: { id: number; reason?: string | undefined } | undefined;
   readonly note_settle?: { id: number; outcome: string } | undefined;
   readonly note_reopen?: { id: number } | undefined;
+  readonly send_to?: readonly string[] | undefined;
   readonly reply_to?: number | undefined;
   readonly replaces?: number | undefined;
   readonly suggest?: SuggestInput | undefined;
@@ -159,7 +160,7 @@ async function onRecord(ctx: AppContext, p: Principal, item: string, verb: strin
   const ref = parseDecisionRef(item);
   if (ref?.kind !== 'qualified' || !(await registryByPrefix(ctx.db, p.orgId, ref.prefix))) return undefined;
   const decline = verb === 'move' && a.move === 'declined';
-  if (verb === undefined && a.note !== undefined && a.from === undefined && a.to === undefined && a.audience === undefined && a.files === undefined) {
+  if (verb === undefined && a.note !== undefined && a.from === undefined && a.to === undefined && a.audience === undefined && a.send_to === undefined && a.files === undefined) {
     const scope = await recordMentionScope(ctx, p, item, 'viewer');
     const { comment } = await postComment(ctx, { orgId: p.orgId, userId: p.userId, who: p.token ? `${p.userId} via token ${p.token.id}` : p.userId, surface: 'mcp', agent: p.agent?.id }, scope, { text: a.note });
     return { status: 'done', line: `${scope.record.ref} has your note as comment ${comment.id} ${commentLink(ctx.config.PUBLIC_URL, scope, comment)}`, key: '' };
@@ -231,6 +232,7 @@ async function act(ctx: AppContext, p: Principal, a: Action & { readonly key: st
   if (a.reader !== undefined && (verbs.length || a.note === undefined)) throw badRequest('reader goes with a note alone: person or agent');
   if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
   if (a.files !== undefined && (verbs.length || a.note === undefined)) throw badRequest('files goes with a note alone: the ids of the item\'s files the note speaks of');
+  if (a.send_to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('send_to goes with a note alone: the people outside the request it is sent to by mail');
   if (a.audience !== undefined && ((verbs.length && verbs[0] !== 'move') || a.note === undefined)) throw badRequest('audience goes with a note, alone or on a move of a request: public or team');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes of agent work you told your person this sitting would take, without its waits');
@@ -331,7 +333,7 @@ async function act(ctx: AppContext, p: Principal, a: Action & { readonly key: st
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
-  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files, ...(isAgent(p) ? { reader: noteIsForPerson(a, true) ? 'person' : 'agent' } : {}), replyTo: a.reply_to, replaces: a.replaces });
+  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files, ...(isAgent(p) ? { reader: noteIsForPerson(a, true) ? 'person' : 'agent' } : {}), replyTo: a.reply_to, replaces: a.replaces, sendTo: a.send_to });
 }
 
 /** Whether an action changes the item's own fields: a title, labels, an owner. With a move, labels and an owner are the values it saves as it moves. */

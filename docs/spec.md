@@ -5586,6 +5586,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   job, at most 10 MB. `vantage.answers` counts each by kind, outcome, and
   reason. Dispatch reads the mailbox, drops what a machine sent, and
   takes the quoted text off.
+- **A note sent to someone outside** (VAN-3155 point 10,
+  `tracking/note-mail.ts`). Whoever writes a request may send a team note
+  to at most ten addresses, such as a vendor or another team, on a hub
+  that takes answers. The `noted` event names each mail and its address
+  (`sent`), `note_mails` keeps where each stands, and the `note-mail` job
+  hands each to Dispatch with the request's title, the note's words, and
+  its writer's name: no key, no link, and no file. Each mail carries a
+  token of its own (`reply_tokens.mail_id`). An answer on it is a team note
+  in the same thread that names the address it came from (`outside`), with
+  its files, which are the team's (`attached` names the `note`). It is
+  taken from the address the note went to, or from the same person by
+  another address the hub holds for them, and from nobody else; one the
+  hub does not know stays unknown, so the mail is all they ever read. A
+  later note in the thread goes out only when its writer sends it. A note
+  never goes to an asker of its request, to an address a space takes mail
+  at, or past the organization's notice list, and neither a sent note nor
+  its answer can be made public. A sent note keeps its words. An agent
+  sends only to people who have signed in: what goes to anyone else, a
+  person sends. A mail Dispatch does not take says so on the page and to
+  the note's writer.
 - **A job that does what was asked** (VAN-3155 point 20). The jobs are a
   source of that same read (`jobs/answers.ts`): the installs in the spaces
   the asker opens, the ones that name them, and the templates that fit
