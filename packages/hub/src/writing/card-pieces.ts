@@ -46,23 +46,50 @@ export const askBeside = (a: { readonly plain: boolean; readonly start: boolean;
   ...(a.start ? [] : [`Under the card, a box to type in, marked: ${cardBox({ choices: a.choices, pictures: true })}`]),
 ];
 
+/** One step of a card: its words, and what decides the buttons and the box its row draws. */
+export interface StepSaid {
+  readonly title: string;
+  readonly body?: string | undefined;
+  readonly because?: string | undefined;
+  readonly needs?: string | undefined;
+  /** The hub looks for itself whether it is done. */
+  readonly check?: unknown;
+}
+
+const stepName = (n: number, i: number): string => (n > 1 ? `Step ${i + 1}` : 'The step');
+
 /** The words of the steps of one card, each at its place among them; a step left out is one nobody reads again. */
-export const stepPieces = (steps: readonly ({ readonly title: string; readonly body?: string | undefined; readonly because?: string | undefined } | undefined)[], late?: string): Piece[] => {
-  const n = (i: number): string => (steps.length > 1 ? `Step ${i + 1}` : 'The step');
+export const stepPieces = (steps: readonly (StepSaid | undefined)[], late?: string): Piece[] => {
+  const n = (i: number): string => stepName(steps.length, i);
   const read = steps.flatMap((s, i) =>
     s
       ? [
           ...one(`task.steps.${i}.title`, n(i), s.title, WRITTEN_TITLE_MAX),
           ...many(`task.steps.${i}.body`, `${n(i)}, how to do it`, s.body, QUESTION_MAX - WRITTEN_TITLE_MAX),
           ...one(`task.steps.${i}.because`, `${n(i)}, why only you can do it`, s.because, itemTexts().get('task.steps.*.because') ?? LINE_MAX),
-        ]
+        ].map((p) => (s.needs === 'secret' ? { ...p, secret: true as const } : p))
       : [],
   );
   return read.length ? [...read, ...one('task.late', 'Why this comes after the steps you did before', late, itemTexts().get('task.late') ?? LINE_MAX)] : [];
 };
 
-export const stepBeside = (): string[] => {
+/** What a step's row draws under its words, as `StepList` draws it: a secret's own box, the hub's own look, or the press that says it is done. */
+function stepEnds(name: string, s: StepSaid, did: Choice): string {
+  if (s.needs === 'secret') return `${name} has a private box of its own right under its words, marked: Type or paste it here. Its button is Store it, which ends the step. What is typed there goes to a vault, never into this page or its history. It has no "${did.label}" button`;
+  if (s.check) return `${name} ends by itself when the hub sees it is done. Its button is Check again. Only where the hub cannot look does it offer ${did.label} in its place`;
+  return `${name} offers ${s.needs === 'act' ? 'Let my agents do this: your agents do it, now and from then on. It also offers ' : ''}${did.label}: ${did.line}`;
+}
+
+export const stepBeside = (steps: readonly StepSaid[]): string[] => {
   const shape = stepShape();
-  const choices = shape.choices ?? [];
-  return [`Title of the card: ${shape.header}`, `Under it: ${shape.why}`, ...choices.map((c) => `Each step offers ${c.label}: ${c.line}`), WAITS, `Under the card, a box to type in, marked: ${cardBox({ step: true, choices, pictures: true })}`];
+  const [did, ...others] = shape.choices ?? [];
+  const secret = steps.some((s) => s.needs === 'secret');
+  return [
+    `Title of the card: ${shape.header}`,
+    `Under it: ${shape.why}`,
+    ...(did ? steps.map((s, i) => stepEnds(stepName(steps.length, i), s, did)) : []),
+    ...others.map((c) => `Each step offers ${c.label}: ${c.line}`),
+    WAITS,
+    `At the foot of the card, a box for a note${secret ? ', which everyone on the item can read, so never for a secret' : ''}, marked: ${cardBox({ step: true, choices: shape.choices ?? [], pictures: true })}`,
+  ];
 };

@@ -6,6 +6,8 @@ import { questionOf } from '../desk/stage.ts';
 import { findItem } from '../tracking/access.ts';
 import { put } from '../tracking/write.ts';
 import { writeTitleJudge } from '../writing/title-judge.ts';
+import { stepBeside, stepPieces } from '../writing/card-pieces.ts';
+import { rewriteFaults } from '../writing/words-judge.ts';
 import { agent } from './testing.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -78,6 +80,18 @@ test('a step the hub said again is the same step when its agent sends it again, 
   expect(once).toEqual([expect.stringContaining(PLAIN)]);
   await act(task);
   expect((await item()).questions.map((q) => q.text)).toEqual(once);
+});
+
+test('a rewrite never sends a secret to the box for notes, which everyone on the item reads, or to a button the step has not got', () => {
+  const steps = [{ title: 'Make a new token for the till', body: 'Open the till and paste it here.', needs: 'secret' }, { title: 'Hold your badge to the reader', body: 'Then press I did it.', needs: 'body' }];
+  const beside = stepBeside(steps);
+  expect(beside.filter((l) => l.startsWith('Step 1'))).toEqual([expect.stringContaining('private box')]);
+  const w = { what: 'card' as const, pieces: stepPieces(steps), beside };
+  const faults = (at: string, text: string): string[] => rewriteFaults(w, new Map(w.pieces.map((p) => [p.at, p.at === at ? text : p.text])));
+  expect(faults('task.steps.0.body', 'Open the till. Put the token in the box for a note.')).toEqual([expect.stringContaining('private box')]);
+  expect(faults('task.steps.0.body', 'Open the till. Paste the token, then press I did it.')).toHaveLength(1);
+  expect(faults('task.steps.0.body', 'Open the till. Paste the token in the private box, then press Store it.')).toEqual([]);
+  expect(faults('task.steps.1.body', 'Hold it up, then press I did it.')).toEqual([]);
 });
 
 test("an item's text is mended block by block: its code, its marks, and what is for the agent stay to the letter", async () => {

@@ -22,7 +22,7 @@ import { plainQuestion, titled } from '../tracking/questions.ts';
 import { stepText } from '../tracking/step-ask.ts';
 import type { ItemState, Question } from '../tracking/state.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
-import { askBeside, askPieces, stepBeside, stepPieces } from '../writing/card-pieces.ts';
+import { askBeside, askPieces, stepBeside, stepPieces, type StepSaid } from '../writing/card-pieces.ts';
 import { judgePass, type JudgePass } from '../writing/judge-pass.ts';
 import { asRead, keepFirst, wordsReader, type Reader } from '../writing/words-door.ts';
 import { judgeWords, NoVerdict, rewordWords, stoppedText, type Words, type WordsJudged } from '../writing/words-judge.ts';
@@ -58,10 +58,10 @@ const unread = (ctx: AppContext, orgId: string): Promise<Waiting[]> =>
   );
 
 /** A step's words apart: its title, and how to do it. */
-function stepIn(q: Question): { title: string; body?: string; because?: string } {
+function stepIn(q: Question): StepSaid {
   const title = headOf(q.text);
   const body = q.text.replace(/^\*\*(.+?)\*\*/, '').trim();
-  return { title, ...(body ? { body } : {}), ...(q.because ? { because: q.because } : {}) };
+  return { title, ...(body ? { body } : {}), ...(q.because ? { because: q.because } : {}), ...(q.needs ? { needs: q.needs } : {}), ...(q.check ? { check: q.check } : {}) };
 }
 
 /** A Start card's own choices keep what its asker called them in `says`; one with the hub's two has none. */
@@ -70,7 +70,7 @@ const asked = (q: Question): readonly Choice[] => (q.start && !q.choices?.some((
 /** An open card as its judge reads it: the same pieces, at the same places, as the door reads. */
 function cardWords(s: Pick<ItemState, 'key' | 'title'>, q: Question, facts: string): Words {
   const on = `${s.key} (${s.title})`;
-  if (q.step) return { what: 'card', on, facts, pieces: stepPieces([stepIn(q)], q.late), beside: stepBeside() };
+  if (q.step) return { what: 'card', on, facts, pieces: stepPieces([stepIn(q)], q.late), beside: stepBeside([stepIn(q)]) };
   const choices = asked(q);
   return {
     what: 'card',
