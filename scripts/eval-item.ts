@@ -21,10 +21,29 @@ const short = (commit: string): string => commit.slice(0, 8);
 export const HELD_TITLE = 'People using Vantage in Claude Code get its newest version again';
 
 /** What a held version holds up, the line its proposal leads the Inbox with until it is accepted. */
-export const HELD_HOLDS = 'every agent stays on an older plugin until this is fixed';
+export const HELD_HOLDS = 'Claude Code stays on an older version of Vantage until this is fixed';
 
 /** The title of the item the hub's own low cases file: what is true for people when it is done. */
 export const HUB_TITLE = 'Every Vantage page tells a person back from a month away what waits on them';
+
+const counted = (n: number, one: string, many: string): string => (n === 1 ? one : many.replace('#', String(n)));
+
+/** What the builder needs: each low case, the commits, and where the reports are. The top of the item stays plain, as the hub's reader of new words asks (VAN-0014). */
+function forAgent(commit: string, failed: readonly Verdict[], reports: string, more: readonly string[]): string[] {
+  return [
+    '## For the agent',
+    '',
+    `The eval run of main judged commit \`${short(commit)}\`. Each case here stayed low after a second look:`,
+    '',
+    ...failed.map((v) => `- \`${v.name}\` scored ${v.score === undefined ? 'nothing' : v.score.toFixed(2)} over ${v.runs} ${v.runs === 1 ? 'run' : 'runs'}. Its bar is ${v.bar.toFixed(2)}.`),
+    '',
+    `The reports of the run are on the machine that ran it, in \`${reports}\`.`,
+    '',
+    ...more,
+    '- `bun scripts/eval-run.ts <case>` judges one case by hand.',
+    '',
+  ];
+}
 
 /** The work item the hub's own low cases file: what fell, and what done looks like. It holds no plugin version. */
 export function hubItem(commit: string, failed: readonly Verdict[], reports: string): string {
@@ -32,71 +51,58 @@ export function hubItem(commit: string, failed: readonly Verdict[], reports: str
     '---',
     `title: "${HUB_TITLE}"`,
     'labels:',
+    '  type: bug',
     '  size: S',
     `  short: Hub cases fell at ${short(commit)}`,
     '  priority: high',
     '---',
-    `An eval run of main found ${failed.length === 1 ? 'a case' : `${failed.length} cases`} of the hub's own below ${failed.length === 1 ? 'its' : 'their'} bar. The plugin agents load carries none of what ${failed.length === 1 ? 'it reads' : 'they read'}, so ${failed.length === 1 ? 'it holds' : 'they hold'} no version: the hub's pages or Sprout fall short of VAN-0014 until this is fixed.`,
+    `Each day, an AI reads Vantage's own pages and talks to Sprout, to check that both are clear. Today ${counted(failed.length, 'one of those checks', '# of those checks')} failed twice.`,
     '',
     '## Why',
     '',
-    `The run judged commit \`${short(commit)}\`. Each case here stayed low after a second look:`,
-    '',
-    ...failed.map((v) => `- \`${v.name}\` scored ${v.score === undefined ? 'nothing' : v.score.toFixed(2)} over ${v.runs} ${v.runs === 1 ? 'run' : 'runs'}. Its bar is ${v.bar.toFixed(2)}.`),
-    '',
-    `The reports of the run are on the machine that ran it, in \`${reports}\`.`,
+    'A page or an answer that fails is one a person may not understand or may act on wrongly.',
     '',
     '## Done when',
     '',
-    '- Each case named above scores at or over its bar on an eval run.',
+    `- ${counted(failed.length, 'The check that failed passes', 'The # checks that failed pass')} again.`,
     '',
-    '## For the agent',
-    '',
-    '- VAN-0014 says what a page owes its reader; VAN-5047 says a hub case holds no plugin version.',
-    '- `bun scripts/eval-run.ts <case>` judges one case by hand.',
-    '',
+    ...forAgent(commit, failed, reports, ['- VAN-0014 says what a page owes its reader; VAN-5047 says a hub case holds no plugin version.']),
   ].join('\n');
 }
 
 /** The work item a held version files: what fell, at which change, and what done looks like. */
 export function heldItem(commit: string, base: string | undefined, changed: readonly string[], failed: readonly Verdict[], reports: string): string {
-  const names = failed.map((v) => v.name);
-  const title = HELD_TITLE;
   const listed = changed.slice(0, 20).map((p) => `- \`${p}\``);
   return [
     '---',
-    `title: "${title}"`,
+    `title: "${HELD_TITLE}"`,
     `holds: ${HELD_HOLDS}`,
     'labels:',
+    '  type: bug',
     '  size: S',
     `  short: Evals fell at ${short(commit)}`,
     '  priority: high',
     '---',
-    `An eval run of main found ${names.length === 1 ? 'a case' : `${names.length} cases`} below ${names.length === 1 ? 'its' : 'their'} own recent scores. Agents stay on the last plugin version that passed until this is fixed.`,
+    `Each day, an AI checks that the newest Vantage still does its jobs well in Claude Code. Today ${counted(failed.length, 'one job', '# jobs')} came out worse than before, twice.`,
     '',
     '## Why',
     '',
-    `The run judged commit \`${short(commit)}\`${base ? ` against \`${short(base)}\`, the last commit that passed` : ''}. Each case here stayed low after a second look:`,
-    '',
-    ...failed.map((v) => `- \`${v.name}\` scored ${v.score === undefined ? 'nothing' : v.score.toFixed(2)} over ${v.runs} ${v.runs === 1 ? 'run' : 'runs'}. Its bar is ${v.bar.toFixed(2)}.`),
-    '',
-    'The eval inputs that changed:',
-    '',
-    ...(listed.length ? listed : ['- Every input: this was the first run on its machine.']),
-    ...(changed.length > listed.length ? [`- And ${changed.length - listed.length} more.`] : []),
-    '',
-    `The reports of the run are on the machine that ran it, in \`${reports}\`.`,
+    'Until this is fixed, Claude Code gets no newer version of Vantage, so no later fix reaches the people who use it there.',
     '',
     '## Done when',
     '',
-    '- Each case named above scores at or over its bar on an eval run.',
-    `- The branch \`${BRANCH}\` moves past \`${short(commit)}\`.`,
+    `- ${counted(failed.length, 'The job that got worse comes', 'The # jobs that got worse come')} out as well as before.`,
+    '- Claude Code gets the newest version of Vantage again.',
     '',
-    '## For the agent',
-    '',
-    '- VAN-5047 and VAN-5061 say how an eval run holds a version; VAN-5014 says how a case is judged.',
-    '- `bun scripts/eval-run.ts <case>` judges one case by hand.',
-    '',
+    ...forAgent(commit, failed, reports, [
+      base ? `The last commit that passed is \`${short(base)}\`. The eval inputs that changed since:` : 'The eval inputs that changed:',
+      '',
+      ...(listed.length ? listed : ['- Every input: this was the first run on its machine.']),
+      ...(changed.length > listed.length ? [`- And ${changed.length - listed.length} more.`] : []),
+      '',
+      `- Done is the branch \`${BRANCH}\` past \`${short(commit)}\`.`,
+      '- VAN-5047 and VAN-5061 say how an eval run holds a version; VAN-5014 says how a case is judged.',
+    ]),
   ].join('\n');
 }
 
