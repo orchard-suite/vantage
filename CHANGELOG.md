@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.208.0](https://github.com/orchard-suite/vantage/compare/v11.207.0...v11.208.0) (2027-01-02)
+
+### Features
+
+* **vantage:** list each desk's customers ([e9f4b24](https://github.com/orchard-suite/vantage/commit/e9f4b24ef1659d5bbc98a4c72a55b062d907f2e7))
+
 ## [11.207.0](https://github.com/orchard-suite/vantage/compare/v11.206.1...v11.207.0) (2027-01-02)
 
 ### Features
