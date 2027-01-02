@@ -85,7 +85,7 @@ export function FormFrame({ web, path, title, start, added, onMove }: FormFrameP
   };
 
   const hear = (event: MessageEvent): void => {
-    if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
+    if (event.source !== frame.current?.contentWindow) return;
     const heard = heardFrom(event.data);
     if (!heard) return;
     if (heard.type === 'height') return setHeight(heard.height);
@@ -101,10 +101,13 @@ export function FormFrame({ web, path, title, start, added, onMove }: FormFrameP
     latest.current = hear;
   });
   useEffect(() => {
-    const listen = (event: MessageEvent): void => latest.current(event);
+    const listen = (event: MessageEvent): void => {
+      if (event.origin !== origin) return;
+      latest.current(event);
+    };
     window.addEventListener('message', listen);
     return () => window.removeEventListener('message', listen);
-  }, []);
+  }, [origin]);
 
   useEffect(() => {
     if (there) say({ type: 'look', look });
