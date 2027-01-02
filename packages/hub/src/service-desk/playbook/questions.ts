@@ -97,7 +97,7 @@ export const WEEKS = { 'mon-fri': 'Monday to Friday', 'mon-sat': 'Monday to Satu
 export type Week = keyof typeof WEEKS;
 
 /** What makes a ticket High, as a person reads it on one. */
-export const HIGH_WORDS: Readonly<Record<string, string>> = { site: 'a whole store, site, or team cannot work', person: 'one person cannot work at all', money: 'money or an order is at risk today', harm: 'someone could be hurt, or private data could get out', senior: 'someone senior asks for it' };
+export const HIGH_WORDS: Readonly<Record<string, string>> = { site: 'a whole store, site, or team cannot work', person: 'one person cannot work at all', money: 'money or a sale is at risk today', harm: 'someone could be hurt, or private data could get out', senior: 'someone senior asks for it' };
 const GOOD_WORDS: Readonly<Record<string, string>> = { plain: 'uses no word only we know', next: 'says what happens next, and when', why: 'says what was wrong', once: 'asks for everything we need at once', late: 'says sorry when we are late' };
 const START_WORDS: Readonly<Record<string, string>> = { read: 'reads this Playbook', beside: 'sits beside someone for a day', easy: 'takes tickets that are not High', checked: 'has someone read their first ten answers before they go' };
 const NUMBER_WORDS: Readonly<Record<string, string>> = { first: 'first answers on time', word: 'next words kept', calls: 'calls answered', solved: 'people who said it was solved', age: 'how old the open tickets are' };
@@ -170,7 +170,7 @@ export const QUESTIONS: readonly PlaybookQuestion[] = [
     choices: [
       { id: 'site', label: 'A whole store, site, or team cannot work', line: 'Many people wait on one fix.' },
       { id: 'person', label: 'One person cannot work at all', line: 'Good for a desk that gets few of these.' },
-      { id: 'money', label: 'Money or an order is at risk today', line: 'Tomorrow is too late.' },
+      { id: 'money', label: 'Money or a sale is at risk today', line: 'Tomorrow is too late.' },
       { id: 'harm', label: 'Someone could be hurt, or private data could get out', line: 'Rare, and never small.' },
       { id: 'senior', label: 'Someone senior asks for it', line: 'Honest, if it is how you work. It can crowd out everyone else.' },
     ],

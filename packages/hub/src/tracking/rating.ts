@@ -9,8 +9,10 @@ import type { Principal } from '../auth/principal.ts';
 import { isAgent } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
+import { stakeholderText } from '../filers.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { findReadable, requireNotManaged } from './access.ts';
+import { isAsker } from './asker-shape.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { SOLVED } from './hub-questions.ts';
 import { COMMENT_MAX, STARS } from './rating-shape.ts';
@@ -40,6 +42,7 @@ export async function rateIt(ctx: AppContext, p: Principal, ref: string, input: 
   const text = input.text?.trim().slice(0, COMMENT_MAX);
   const f = await findReadable(ctx, p, ref);
   requireNotManaged(f);
+  if (!isAsker(f.item, p.userId)) throw forbidden(`only someone who asked for ${f.item.key} says how it went${f.caller.stakes ? `; ${stakeholderText(f.caller.stakes)}` : ''}`);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {

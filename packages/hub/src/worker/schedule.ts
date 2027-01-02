@@ -36,7 +36,7 @@ import { keptOrgs } from '../catalog/waits.ts';
 import { waitingOrgs } from '../catalog/runs.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { unnamedOrgs } from '../catalog/agent-names.ts';
-import { deskOrgs, queueQuiet } from '../service-desk/quiet-queue.ts';
+import { queueQuiet } from '../service-desk/quiet-queue.ts';
 import { stepNet } from '../tracking/step-wake.ts';
 import { goOrgs } from '../tracking/go-check.ts';
 import { askWholePush } from '../catalog/push.ts';
@@ -66,6 +66,9 @@ export interface ScheduleOutcome {
   readonly duplicates: number;
   readonly invalid: number;
 }
+
+/** The organizations that keep a service desk, and those with a routine an item event starts: one statement, since a hub at rest asks it all day. */
+const NET_ORGS = "select distinct org_id, true as desk from desk_people union all select distinct org_id, false from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'";
 
 /** Enqueues everything due in the minute containing `at`. Safe to call more than once per minute. */
 export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOutcome> {
@@ -125,8 +128,6 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await waitingOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'catalog-runs', payload: {}, dedupeKey: `catalog-runs:${orgId}` });
   // The net under a wait on a release or a pipeline: a read of each repository one names, and an end for one nothing can read.
   if (cronMatches(NET_CRON, at)) for (const orgId of await shipOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'ship-waits', payload: {}, dedupeKey: `ship-waits:${orgId}` });
-  // A ticket whose customer stayed quiet past its desk's last wait is closed, and one who wrote since has it open again (VAN-3223).
-  if (cronMatches(NET_CRON, at)) for (const orgId of await deskOrgs(ctx.db)) await queueQuiet(ctx.db, orgId);
   // What the AI gateway counted that no agent reported, kept beside what they did (VAN-3081).
   if (cronMatches(NET_CRON, at)) for (const orgId of await gatewayOrgs(ctx)) await enqueue(ctx.db, { orgId, kind: 'gateway-read', payload: {}, dedupeKey: `gateway-read:${orgId}` });
   // How long a new person's own words are (VAN-2038), and everybody's on a hub that never counted them.
@@ -147,7 +148,13 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (cronMatches(NET_CRON, at)) await stepNet(ctx.db);
   // A routine on a schedule fires once in its minute (VAN-3054); the net every few minutes reads any item events a pass missed.
   for (const r of await dueRoutines(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'routines', payload: { routine: r.id, minute }, scheduleKey: `routine:${r.id}:${minute}` });
-  if (cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>("select distinct org_id from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'")) await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });
+  // With it, a ticket whose customer stayed quiet past its desk's last wait is closed, and one who wrote since has it open again (VAN-3223).
+  if (cronMatches(NET_CRON, at)) {
+    for (const o of await ctx.db.query<{ org_id: string; desk: boolean }>(NET_ORGS)) {
+      if (o.desk) await queueQuiet(ctx.db, o.org_id);
+      else await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });
+    }
+  }
   // A kind's rule on a time runs once in its minute (VAN-3176); the net reads any item events a pass missed.
   for (const r of await dueRules(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'rules', payload: { kind: r.kind, rule: r.rule, minute }, scheduleKey: `rule:${r.kind}:${r.rule}:${minute}` });
   if (cronMatches(NET_CRON, at)) for (const orgId of await ruleOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'rules', payload: {}, dedupeKey: rulesKey(orgId) });

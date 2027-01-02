@@ -12,7 +12,7 @@ import type { PartCard, PlaybookAsk, PlaybookParts, PlaybookTeam } from '../../.
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton, Switch, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { PageHeader } from '../kit/marks.tsx';
+import { PageHeader, PageTitle } from '../kit/marks.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { get } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
@@ -263,7 +263,7 @@ function Ask({ m }: { readonly m: PlaybookAsk }) {
             <span>{m.of}</span>
             {m.given ? <span>{m.given}</span> : null}
           </p>
-          <h1>{m.ask}</h1>
+          <PageTitle>{m.ask}</PageTitle>
           <p className="pbk-why">{m.why}</p>
           {m.own ? <p className="pbk-own">{m.own}</p> : null}
           <div className="pbk-picks" role={m.many ? 'group' : 'radiogroup'} aria-label={m.ask}>
