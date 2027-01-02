@@ -66,6 +66,8 @@ export const DOORS: readonly Door[] = [
   { method: 'POST', path: '/g/:token', why: `${GUEST}, and its passcode, whose tries are counted` },
   { method: 'GET', path: '/embed/g/:token/:view', why: GUEST },
   { method: 'GET', path: '/unfollow/:token', why: "a mail's signed stop link, for people with no sign-in: a page that names nothing and presses it" },
+  { method: 'GET', path: '/solved/:said/:token', why: "a mail's signed answer link, for people with no sign-in: a page that names nothing, and asks what is still wrong" },
+  { method: 'POST', path: '/solved/:said/:token', why: "a mail's signed answer link: it answers one question, once, as the one person it was sent to, and reads nothing out" },
   { method: 'POST', path: '/unfollow/:token', why: "a mail's signed stop link: it ends one person's watch of one request, and answers nothing of either" },
   ...guest('GET', 'bundle'),
   ...guest('GET', 'bundle/kit'),

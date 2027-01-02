@@ -31,9 +31,10 @@ import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
 import { askingSide, isPlain } from './still-asked.ts';
 import { START_AGAIN } from '../catalog/runs.ts';
 import { startedByAnswer } from './fulfil.ts';
-import { TRY_AGAIN } from './hub-questions.ts';
+import { isSolvedAsk, TRY_AGAIN } from './hub-questions.ts';
 import { gateAnswered, mayTryAgain } from './start-asks.ts';
 import { approvalAnswered } from './approvals.ts';
+import { solvedAnswered } from './solved.ts';
 import type { CommentPicture } from '../page-comments/contract.ts';
 import { answerStarts } from './answer-starts.ts';
 import { answerPass } from './answer-go.ts';
@@ -185,15 +186,15 @@ export interface AskCard extends QuestionCard {
   readonly api: string;
   readonly outcome?: { readonly before: string; readonly after: string; readonly href?: string } | undefined;
   /** An approval (VAN-0014 point 11): a choice is the answer, and words alone decide nothing. */
-  readonly kind?: 'approval';
+  readonly kind?: 'approval' | /** Whether a resolved request is solved: two buttons, and a no takes words. */ 'solved';
   /** Its answer takes pictures: the card shows where to paste them. */
   readonly pictures?: true;
   readonly choices: readonly CardChoice[];
 }
 
-export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'detail' | 'step' | 'start' | 'fields' | 'approval'>>): QuestionCard & Partial<Pick<AskCard, 'kind'>> {
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'by' | 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'detail' | 'step' | 'start' | 'fields' | 'approval'>>): QuestionCard & Partial<Pick<AskCard, 'kind'>> {
   const choices: readonly CardChoice[] = (q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' }))).map((c) => (q.approval && c.label === DECLINE ? { ...c, note: 'needed' as const } : c));
-  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices, multi: q.multi === true, ...(q.approval ? { kind: 'approval' as const } : {}), ...(q.fields?.length ? { fields: q.fields } : {}), ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.detail ? { detail: q.detail } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
+  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices, multi: q.multi === true, ...(q.approval ? { kind: 'approval' as const } : isSolvedAsk(q) ? { kind: 'solved' as const } : {}), ...(q.fields?.length ? { fields: q.fields } : {}), ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.detail ? { detail: q.detail } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
 }
 
 /** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
@@ -251,8 +252,8 @@ export const asks = (q: Pick<Question, 'to'>, who: { readonly userId: string; re
 /** The open question that asks this person, newest first; any open one when none asks them by name. */
 export function questionFor(s: Pick<ItemState, 'questions'>, who: { readonly userId: string; readonly teamIds: readonly string[] }): Question | undefined {
   const open = [...s.questions].reverse();
-  // The yes a start waits on is asked only of whoever may give it (VAN-2045), and a request's approval of its approvers: anyone else reads that it waits.
-  return open.find((q) => asks(q, who)) ?? open.find((q) => !q.gate && !q.approval);
+  // The yes a start waits on is asked only of whoever may give it (VAN-2045), a request's approval of its approvers, and whether it is solved of who asked for it: anyone else reads that it waits.
+  return open.find((q) => asks(q, who)) ?? open.find((q) => !q.gate && !q.approval && !isSolvedAsk(q));
 }
 
 const isLabels = (s: QuestionShape | readonly string[]): s is readonly string[] => Array.isArray(s);
@@ -347,9 +348,9 @@ async function asksAs(tx: Db, orgId: string, before: ItemState, to: readonly Own
 }
 
 
-/** Whether a person may answer an item's question: one it asks, the item's owner, or one who writes its space; an approver's yes, only one it asks. */
-export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly caller: { readonly role?: string | undefined } }, q: Pick<Question, 'to' | 'approval'>, p: { readonly userId: string; readonly teamIds: readonly string[] }): boolean {
-  if (q.approval) return asks(q, p);
+/** Whether a person may answer an item's question: one it asks, the item's owner, or one who writes its space; an approver's yes, and whether it is solved, only one it asks. */
+export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly caller: { readonly role?: string | undefined } }, q: Pick<Question, 'to' | 'approval' | 'by' | 'header'>, p: { readonly userId: string; readonly teamIds: readonly string[] }): boolean {
+  if (q.approval || isSolvedAsk(q)) return asks(q, p);
   const o = f.item.owner;
   const owns = o ? (o.kind === 'user' ? o.id === p.userId : p.teamIds.includes(o.id)) : false;
   return asks(q, p) || owns || f.caller.role === 'author';
@@ -383,8 +384,8 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     // A question asked of someone else is not one a public reader is shown.
     if (!q || (f.publicly && !asks(q, p))) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`, { say: 'This was answered or taken back already, so your answer was not sent.', moved: true });
     // The yes a start waits on is only for whoever may start builders in the space (VAN-2045), and starts each item it covers with the answer.
-    // An approver's answer is theirs alone, and a decline declines the request with it (VAN-3155 point 8).
-    const acts: { readonly marks?: Partial<AnsweredData>; readonly events: readonly Pending[]; readonly line: string } | undefined = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : q.approval ? approvalAnswered(def, s, q, p, picked[0], words) : undefined;
+    // An approver's answer is theirs alone, and a decline declines the request with it (VAN-3155 point 8). Whether it is solved is for who asked, and their no opens it again.
+    const acts: { readonly marks?: Partial<AnsweredData>; readonly events: readonly Pending[]; readonly line: string } | undefined = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : q.approval ? approvalAnswered(def, s, q, p, picked[0], words) : isSolvedAsk(q) ? solvedAnswered(def, s, q, p, picked[0], words) : undefined;
     if (!acts && !mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
     // Every step offers Not needed (VAN-3188 point 6), one asked before it did too.
     const labels = [...new Set([...cardOf(q).choices.map((c) => c.label), ...(q.step ? [STEP_NOT_NEEDED] : [])])];

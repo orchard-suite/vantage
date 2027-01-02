@@ -1,6 +1,8 @@
 /** What a request tells whoever follows it, and what its asker's words tell its team (VAN-3155 point 9). */
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
+import type { AppContext } from '../context.ts';
+import { decide, placeOf } from '../service-desk/playbook/decide.ts';
 import type { Principal } from '../auth/principal.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import { setChannels } from '../notify/notify.ts';
@@ -10,9 +12,12 @@ import { join } from './asker-join.ts';
 import { watchAsked } from './asker-watch.ts';
 import { editNote } from './note-fix.ts';
 import { answerQuestion, ask } from './questions.ts';
+import { NOT_SOLVED, SOLVED, SOLVED_HEAD } from './hub-questions.ts';
+import { kindById, kindNamed } from './kinds.ts';
 import { get } from './read.ts';
 import { reshape } from './reshape.ts';
-import { rebuild } from './store.ts';
+import { askSolved, solvedPart } from './solved.ts';
+import { rebuild, stateById } from './store.ts';
 import { tick } from './tick.ts';
 import { rework } from './worked.ts';
 import { link, move, note, put, watch } from './write.ts';
@@ -284,5 +289,105 @@ describe('who asks for a request', () => {
     await link(ctx, dan.principal, 'ASK-3', { rel: 'duplicates', target: 'ASK-1' }, k());
     await move(ctx, dan.principal, 'ASK-3', { to: 'duplicate' }, k());
     expect((await findItem(ctx, ada.principal, 'ASK-1')).item.askers).toHaveLength(3);
+  });
+});
+
+describe('whether a resolved request is solved', () => {
+  const open = async (t: { ctx: AppContext }, who: { principal: Principal }, key: string) => (await findItem(t.ctx, who.principal, key)).item;
+  const mine = (i: Awaited<ReturnType<typeof open>>, who: { principal: Principal }) => i.questions.find((q) => q.to.some((o) => o.id === who.principal.userId))!.id;
+
+  test('nobody who asked is asked, one answer clears the other, a yes moves it, or a no leaves it closed', async () => {
+    const { t, ada, bob, cy, k, heard } = await asked();
+    const { ctx } = t;
+    await join(ctx, cy.principal, 'ASK-1', true, k());
+    await move(ctx, ada.principal, 'ASK-1', { to: 'resolved', note: 'It is on the site.' }, k());
+    let now = await open(t, ada, 'ASK-1');
+    expect(now.questions.map((q) => [q.header, q.by, q.to.map((o) => o.id)])).toEqual([[SOLVED_HEAD, null, [bob.principal.userId]], [SOLVED_HEAD, null, [cy.principal.userId]]]);
+    // One notice says it is resolved and asks, and no second one repeats it.
+    expect((await heard(bob)).map((n) => [n.title, n.body.includes(SOLVED_HEAD)])).toEqual([['ASK-1 is resolved: A refund page', true]]);
+    // Nobody answers for them, and words alone say neither.
+    await expect(answerQuestion(ctx, ada.principal, 'ASK-1', { option: SOLVED, question: mine(now, bob) }, k())).rejects.toThrow('only they know');
+    await expect(answerQuestion(ctx, bob.principal, 'ASK-1', { text: 'Thanks.', question: mine(now, bob) }, k())).rejects.toThrow('your words go with it');
+    const quiet = (await heard(ada)).length;
+    await answerQuestion(ctx, bob.principal, 'ASK-1', { option: SOLVED }, k());
+    now = await open(t, ada, 'ASK-1');
+    expect([now.state, now.questions.length, (await heard(ada)).length]).toEqual(['resolved', 1, quiet]);
+    await answerQuestion(ctx, cy.principal, 'ASK-1', { option: NOT_SOLVED, text: 'It keeps my money.' }, k());
+    now = await open(t, ada, 'ASK-1');
+    expect([now.state, now.questions]).toEqual(['new', []]);
+    const { folded, stored } = await rebuild(ctx.db, now.id);
+    expect(folded).toEqual(stored);
+    const back = (await ctx.db.query<{ data: { note: string; audience: string } }>("select data from item_events where item_id = $1 and type = 'moved' order by position desc limit 1", [now.id]))[0]!.data;
+    expect(back).toMatchObject({ note: 'It keeps my money.', audience: 'public' });
+    // Resolved once more, both are asked once more.
+    await move(ctx, ada.principal, 'ASK-1', { to: 'resolved', note: 'Now it pays.' }, k());
+    expect((await open(t, ada, 'ASK-1')).questions).toHaveLength(2);
+  });
+
+  test('a desk that asks nothing asks, one that asks once a week asks twice, or a person is asked of what they closed themselves', async () => {
+    const { t, ada, bob, slug, k } = await asked();
+    const { ctx } = t;
+    const resolved = async (who: { principal: Principal }, title: string): Promise<number> => {
+      const { key } = await put(ctx, who.principal, { kind: 'ASK', title, labels: { type: 'change' } }, k());
+      await move(ctx, ada.principal, key, { to: 'resolved', note: 'Done.' }, k());
+      return (await open(t, ada, key)).questions.length;
+    };
+    await ctx.db.query("insert into desk_people (id, org_id, workspace_id, subject_kind, subject_id, standing) select 'd1', org_id, id, 'user', $2, 'agent' from workspaces where slug = $1", [slug, ada.principal.userId]);
+    const says = async (pick: string, often: string) => decide(ctx, ada.principal, 'ada@example.com', await placeOf(ctx, ada.principal, slug), 'asked', { pick: [pick], with: pick === 'nothing' ? {} : { often } });
+    await says('nothing', 'each');
+    expect(await resolved(bob, 'Refunds by post')).toBe(0);
+    await says('solved', 'week');
+    expect([await resolved(bob, 'Refunds in cash'), await resolved(bob, 'Refunds by card')]).toEqual([1, 0]);
+    await says('solved', 'each');
+    expect([await resolved(bob, 'Refunds by check'), await resolved(ada, 'Refunds by wire')]).toEqual([1, 0]);
+  });
+
+  test("its mail has no answer to press, a scanner presses it, or a press answers for somebody else", async () => {
+    const { t, ada, bob, k, mailed } = await asked();
+    const { ctx } = t;
+    await ctx.db.query('update users set pending_since = now() where id = $1', [bob.principal.userId]);
+    await move(ctx, ada.principal, 'ASK-1', { to: 'resolved', note: 'It is on the site.' }, k());
+    const [mail] = await mailed('bob@example.com');
+    expect(mail!.links.map((l) => l.title)).toEqual([SOLVED, NOT_SOLVED, 'Open in Vantage', 'Stop hearing about this request']);
+    const [yes, no] = mail!.links.map((l) => new URL(l.url).pathname);
+    const standing = async () => { const i = await open(t, ada, 'ASK-1'); return [i.state, i.questions.length]; };
+    for (const path of [yes!, no!]) expect([(await t.app.request(path)).status, await standing()]).toEqual([200, ['resolved', 1]]);
+    expect((await t.app.request(`${no!.slice(0, -2)}xx`, { method: 'POST' })).status).toBe(404);
+    const press = async (path: string, words: string) => { const r = await t.app.request(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ words }) }); return [r.status, r.headers.get('set-cookie'), (await r.text()).includes('refund')]; };
+    expect(await press(no!, 'It keeps my money.')).toEqual([200, null, false]);
+    expect(await standing()).toEqual(['new', 0]);
+    // The other link does nothing once it was answered.
+    expect(await press(yes!, '')).toEqual([200, null, false]);
+    expect(await standing()).toEqual(['new', 0]);
+    const last = (await ctx.db.query<{ actor_id: string; data: { note: string } }>("select actor_id, data from item_events where type = 'moved' order by position desc limit 1"))[0]!;
+    expect([last.actor_id, last.data.note]).toEqual([bob.principal.userId, 'It keeps my money.']);
+  });
+
+  test('the count leaves out a request nobody answered for, or reads one its team opened again as solved', async () => {
+    const { t, ada, bob, k } = await asked();
+    const { ctx } = t;
+    const kind = (await kindNamed(ctx.db, ada.principal.orgId, 'ASK'))!;
+    for (const [i, title] of ['By post', 'In cash', 'By card', 'By wire'].entries()) {
+      const { key } = await put(ctx, bob.principal, { kind: 'ASK', title, labels: { type: 'change' } }, k());
+      await move(ctx, ada.principal, key, i === 3 ? { to: 'declined', note: 'No.' } : { to: 'resolved', note: 'Done.' }, k());
+      if (i < 2) await answerQuestion(ctx, bob.principal, key, { option: i ? NOT_SOLVED : SOLVED }, k());
+    }
+    expect(await solvedPart(ctx.db, ada.principal.orgId, 'ASK', kind.definition, kind.id)).toContain('change: 1 solved by the word of who asked, 1 answered back, 1 asked and not answered; 1 declined');
+  });
+
+  test("the hub's own answer, once its asker says it was enough, leaves the request open", async () => {
+    const { t, ada, bob, k } = await asked();
+    const { ctx } = t;
+    const { def } = await ctx.db.transaction(async (tx) => {
+      const s = (await stateById(tx, (await open(t, ada, 'ASK-1')).id, true))!;
+      const def = (await kindById(tx, s.kindId))!.definition;
+      await askSolved(tx, def, s, null, []);
+      return { def };
+    });
+    expect(def.base).toBe('request');
+    expect((await open(t, ada, 'ASK-1')).state).toBe('new');
+    await answerQuestion(ctx, bob.principal, 'ASK-1', { option: SOLVED }, k());
+    expect((await open(t, ada, 'ASK-1')).state).toBe('resolved');
+    expect((await open(t, ada, 'ASK-1')).questions).toEqual([]);
   });
 });

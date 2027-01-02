@@ -5,7 +5,7 @@
  * hub closes what its customer left by the same answer.
  */
 import type { Db } from '../db/db.ts';
-import { SOLVED_HEAD } from '../tracking/hub-questions.ts';
+import { isSolvedAsk } from '../tracking/hub-questions.ts';
 import type { StandingStep } from '../tracking/next-step.ts';
 import { requestTargets, type RequestTargets } from '../tracking/targets.ts';
 import type { ItemState, Owner, Question } from '../tracking/state.ts';
@@ -52,7 +52,7 @@ export interface Ticket {
 
 /** When the oldest question that waits on whoever asked was asked; the hub's own of whether it is solved waits on nobody. */
 const askedAt = (t: Row): number | undefined =>
-  (t.questions ?? []).filter((q) => q.to.some((o) => o.kind === 'user' && o.id === t.asker_id) && !(q.by === null && (q.header ?? '') === SOLVED_HEAD)).map((q) => Date.parse(q.at)).sort((a, b) => a - b)[0];
+  (t.questions ?? []).filter((q) => q.to.some((o) => o.kind === 'user' && o.id === t.asker_id) && !isSolvedAsk(q)).map((q) => Date.parse(q.at)).sort((a, b) => a - b)[0];
 
 /** What a ticket owes next, and by when: its step, or its solve when that runs out sooner. */
 function owedOn(step: Step, t: RequestTargets | undefined, high: boolean, { calendar }: DeskWay, now: number): Owed {

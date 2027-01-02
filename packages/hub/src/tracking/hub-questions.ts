@@ -19,9 +19,31 @@ export interface Candidate {
 /** The most people one question offers. */
 export const CANDIDATES_MAX = 8;
 
-/** What the hub asks a request's asker once it answered them itself: their yes makes that answer count (targets.ts). */
+/** What the hub asks each person who asked for a request once it is resolved, or once the hub answered them itself: their yes makes that answer count (targets.ts). */
 export const SOLVED_HEAD = 'Did this solve it?';
 export const SOLVED = 'Yes, it did';
+export const NOT_SOLVED = 'No, not yet';
+
+/** Whether a question is the hub's own of whether a request is solved. It holds nothing up: the work is over, or the team has it either way. */
+export const isSolvedAsk = (q: { readonly by?: string | null | undefined; readonly header?: string | undefined }): boolean => (q.by ?? null) === null && q.header === SOLVED_HEAD;
+
+/** Whether what was done solved it, asked of a person who asked for it: `resolved` by its team, or `answered` by the hub alone while the team still has it. */
+export function solvedQuestion(key: string, by: 'resolved' | 'answered'): HubQuestion {
+  const done = by === 'resolved';
+  return {
+    text: done ? `**Did this solve it?** The team closed ${key}, and only you know if it works now.` : `**Did this solve it?** ${key} has an answer, and only you know if it is enough.`,
+    shape: {
+      header: SOLVED_HEAD,
+      why: 'Only the person who asked can say if it is solved.',
+      before: done ? `You asked for ${key}, and the team says it is done.` : `You asked for ${key}, and it was answered from the help pages before anyone took it up.`,
+      silent: done ? `With no answer, ${key} stays solved.` : `With no answer, ${key} stays with the team.`,
+      choices: [
+        { label: SOLVED, line: done ? 'It works. There is nothing more to do.' : 'That was it. Nobody needs to look at it.', then: done ? `${key} stays solved, and your yes is kept with it.` : `${key} is solved, and nobody takes it up.` },
+        { label: NOT_SOLVED, line: done ? 'It goes back to the team. Say what is still wrong, if you can.' : 'The team takes it up. Say what is missing, if you can.', then: done ? `${key} opens again, and the team reads what you wrote.` : `The team takes up ${key}, and reads what you wrote.` },
+      ],
+    },
+  };
+}
 
 /** The header the hub asks whether shipped work is done with, and its two answers. */
 export const ORPHAN_HEAD = 'Done, or what is left?';

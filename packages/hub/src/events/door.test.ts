@@ -299,6 +299,15 @@ describe('what a person sends back', () => {
     expect((await send('reply', { token: reply!.token, text: `Use ${TOKEN}` })).status).toBe(202);
     expect((await said(key)).at(-1)).toEqual({ type: 'noted', by: who, text: 'Use [masked secret]', audience: 'public' });
     expect((await findItem(t.ctx, admin.principal, key)).item.state).toBe('new');
+
+    // Whether it is solved takes a clear yes or no: thanks are a note, and a no opens it again.
+    await move(t.ctx, admin.principal, key, { to: 'resolved', note: 'It is on the site.' }, 'm1');
+    const { token } = (await last('bob@example.com')).reply!;
+    const state = async () => (await findItem(t.ctx, admin.principal, key)).item.state;
+    expect((await send('reply', { token, text: 'No problem, and thanks.' })).status).toBe(202);
+    expect([(await said(key)).at(-1)!.type, await state()]).toEqual(['noted', 'resolved']);
+    expect((await send('reply', { token, text: 'No. It keeps my money.' })).status).toBe(202);
+    expect(await state()).toBe('new');
   });
 
   test('a reply to what only the team reads is shown to the asker, or lands outside its talk', async () => {

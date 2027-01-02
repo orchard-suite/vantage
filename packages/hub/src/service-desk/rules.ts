@@ -44,6 +44,10 @@ export interface DeskRules {
   readonly high: readonly string[];
   /** When the desk's managers hear of a promised time: as it nearly runs out, once it passed, or never. */
   readonly tells: 'soon' | 'late' | 'never';
+  /** What the people who asked are asked once their ticket is solved. */
+  readonly asks: 'solved' | 'rating' | 'nothing';
+  /** How many days pass before the same person is asked that again; 0 asks each time. */
+  readonly askEvery: number;
   /** The people a stuck ticket goes to first, by id. */
   readonly help: readonly string[];
 }
@@ -53,11 +57,13 @@ export type Answers = ReadonlyMap<string, Answer>;
 
 const NONE: Answers = new Map();
 
+const ASK_EVERY: Readonly<Record<string, number>> = { each: 0, week: 7, month: 30 };
+
 /** The rules these answers make, for a working day of this many hours. */
 export function rulesFrom(answers: Answers, dayHours: number): DeskRules {
   const of = (id: string): Answer => wholeAnswer(QUESTIONS.find((q) => q.id === id)!, answers.get(id));
   const ms = (v: string): number => lengthMs(v, dayHours);
-  const [answer, hears, chase] = [of('answer'), of('hears'), of('chase')];
+  const [answer, hears, chase, asked] = [of('answer'), of('hears'), of('chase'), of('asked')];
   const way = chase.pick[0];
   const work = ms(hears.with['work']!);
   return {
@@ -75,6 +81,8 @@ export function rulesFrom(answers: Answers, dayHours: number): DeskRules {
     clock: of('clock').pick[0] as DeskRules['clock'],
     high: of('high').pick,
     tells: of('late').pick[0] as DeskRules['tells'],
+    asks: asked.pick[0] as DeskRules['asks'],
+    askEvery: ASK_EVERY[asked.with['often'] ?? 'each'] ?? 0,
     help: daysOf(of('help').with['people']),
   };
 }

@@ -31,7 +31,7 @@ import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 import type { Audience, AudienceEvent } from './audience.ts';
 import { notesAfter, type NoteEvent } from './note-events.ts';
-import { askersAfter, type JoinedEvent } from './asker-shape.ts'; import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
+import { askersAfter, type JoinedEvent } from './asker-shape.ts'; import { isSolvedAsk } from './hub-questions.ts'; import type { MaskedEvent, WithheldEvent } from './masked.ts'; export type { Choice, QuestionShape };
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
 export type LabelValue = string | number;
@@ -412,7 +412,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
       // A closed item asks nobody anything (VAN-3137): its open questions close with it.
-      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, review: d.class === 'done' ? before.review : null, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, ...(d.class === 'done' ? { questions: [] } : before.class === 'done' ? { questions: before.questions.filter((q) => !isSolvedAsk(q)) } : {}), state: d.to, class: d.class, review: d.class === 'done' ? before.review : null, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'mirrored': {
       const moved = d.state !== undefined && d.state !== before.state;

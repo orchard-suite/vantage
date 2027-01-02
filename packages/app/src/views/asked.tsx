@@ -38,6 +38,7 @@ function planned(m: PublicItemModel): string {
 
 /** One line that says where it stands, for a reader who knows none of the team's words. */
 function stands(m: PublicItemModel): string {
+  if (m.card?.kind === 'solved') return m.card.header;
   if (m.card) return 'It needs an answer from you.';
   if (m.plan) return planned(m);
   if (m.repeats) return 'It asks for the same thing as another request.';
@@ -107,7 +108,7 @@ function Card({ m }: { readonly m: PublicItemModel }) {
           </p>
         ) : null}
         {m.approval && !m.card ? <p className="nw-say2">{named(m.approval.says)}</p> : null}
-        {m.card ? <ItemQuestion key={m.card.id ?? 'question'} card={m.card} /> : null}
+        {m.card ? <ItemQuestion key={m.card.id ?? 'question'} card={m.card} inside={m.card.kind === 'solved'} /> : null}
         {rows.length ? (
           <ul className="nw-way" aria-label={m.repeats ? 'The request it repeats' : 'The work it became'}>
             {rows.map((x, i) => (

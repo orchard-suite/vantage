@@ -12,6 +12,7 @@ import { answerWords, clip, notePart, ownerPeople, type Notice, type NoticeInput
 import { namesWork } from './gate.ts';
 import { ALSO_ASKED, ASKER, askerCalled } from './asker-shape.ts';
 import { itemAsk } from '../notify/ask.ts';
+import { SOLVED_HEAD } from './hub-questions.ts';
 import { stateOf, type KindDef } from './kinds.ts';
 import type { EventData, ItemState } from './state.ts';
 
@@ -37,9 +38,11 @@ export interface StepInput {
   readonly asked?: boolean;
   readonly line?: NoticeInput['line'];
   readonly shipped?: NoticeInput['shipped'];
+  /** The question whether it is solved that this move puts to the follower. */
+  readonly solves?: string;
 }
 
-type Step = Pick<Notice, 'title' | 'text' | 'once' | 'ask'>;
+type Step = Pick<Notice, 'title' | 'text' | 'once' | 'ask' | 'solves'>;
 
 const closed = (s: Pick<ItemState, 'class'> | undefined): boolean => s?.class === 'done' || s?.class === 'parked';
 
@@ -70,7 +73,7 @@ export function movesStep(def: KindDef, d: Move, from: ItemState['class'] | unde
 }
 
 function moved(x: StepInput, d: Move): Step | undefined {
-  const { def, before, after, who, byHub, yours, line, shipped } = x;
+  const { def, before, after, who, byHub, yours, line, shipped, solves } = x;
   const title = clip(after.title, 120);
   const into = stateOf(def, d.to)?.text ?? d.to;
   const it = yours ? 'your request' : x.asks ? 'the request you joined' : 'the request';
@@ -80,9 +83,10 @@ function moved(x: StepInput, d: Move): Step | undefined {
   if (!movesStep(def, d, before?.class)) return note ? { title: `${who} replied on ${after.key}: ${title}`, text: clip(note) } : undefined;
   const cited = line ? ` It goes against a line of ${line.ref}: "${line.quote}"${/[.!?]$/.test(line.quote) ? '' : '.'}` : '';
   const done = shipped?.length ? ` What it became is done: ${shipped.join('; ')}.` : '';
-  const back = yours || x.asks ? def.moves.find((m) => m.from === d.to && m.who?.includes('asker') && closed(after)) : undefined;
+  // A question of its own says how to answer back.
+  const back = !solves && (yours || x.asks) ? def.moves.find((m) => m.from === d.to && m.who?.includes('asker') && closed(after)) : undefined;
   const more = back ? ` You can ${back.label ?? 'move it back'} with what it missed, and its owner reads that.` : '';
-  return { title: `${after.key} is ${into.toLowerCase()}: ${title}`, text: clip(`${who} moved ${it} to ${into}.${done}${cited}${note}${more}`) };
+  return { title: `${after.key} is ${into.toLowerCase()}: ${title}`, text: clip(`${who} moved ${it} to ${into}.${done}${cited}${note}${solves ? ` ${SOLVED_HEAD}` : more}`), ...(solves ? { solves } : {}) };
 }
 
 /** What someone who asked for the request, or who is on its mail thread, adds to it goes to its owner, whoever holds it, and whoever asked what they answer. */

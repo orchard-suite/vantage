@@ -201,7 +201,8 @@ export async function publicItem(ctx: AppContext, p: Principal, f: Found): Promi
     ...(v.repeats ? { repeats: workOf(v.repeats) } : {}),
     ...(v.asks === undefined ? { plan: { asked: v.asked, ...(v.horizon ? { horizon: v.horizon } : {}) } } : {}),
     ...(card ? { card } : {}),
-    moves: v.moves.filter((m) => m.to !== duplicateOf(v.moves)).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
+    // While a closed request asks whether it is solved, a no is its answer back.
+    moves: (card?.kind === 'solved' && v.class === 'done' ? [] : v.moves.filter((m) => m.to !== duplicateOf(v.moves))).map((m) => ({ to: m.to, label: `${m.label.charAt(0).toUpperCase()}${m.label.slice(1)}`, note: asksNote(m.needs) })),
     files: files.map((x) => fileView(v.key, x)),
     notes: itemNotesModel(talk, apiOf(v.key), keys, { me: me.get(p.userId), write: v.asks ? { as: 'own' } : undefined, since, attached, states: (id) => (id === v.state ? v.stateText : states.get(id)) }),
     ...(ownsAsk(f) ? { own: await ownOf(ctx, f, v.moves, publicBody(await bodyOf(ctx, f.item))) } : {}),

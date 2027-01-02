@@ -31,6 +31,7 @@ import { maybe, type Db } from '../db/db.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import { classOf, rootOf, type KindDef, type KindRow } from './kinds.ts';
 import { syncApprovals } from './approvals.ts';
+import { askSolved } from './solved.ts';
 import { membersOf, namedBy, namesWork } from './gate.ts';
 import { append, HUB, stateById } from './store.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
@@ -377,6 +378,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     // A request whose work was all dropped asks its owner what becomes of it (VAN-3155), and so does work whose every part was; the question moves nothing.
     if (!tracked || rootOf(def) === 'request') await askDropped(tx, orgId, def, s, proof, dropped, await namer());
     if (s === before) continue;
+    if (s.class === 'done' && before.class !== 'done') await askSolved(tx, def, s, null, told);
     moved.push(s.key);
     changed.push(s.id);
   }

@@ -1,0 +1,172 @@
+/**
+ * Whether a resolved request is solved, asked of the one person who knows:
+ * each person who asked for it. The hub asks as the request resolves, in
+ * the same write, one question each, so one person's answer never stands
+ * for another's. What a space asks, and how often it asks the same person,
+ * is in its Playbook (VAN-3223).
+ *
+ * A yes is kept and moves nothing. A no is the asker's own answer back: it
+ * opens the request again with their words. The hub's own answer to a
+ * request still open is asked about the same way, and a yes to that one
+ * resolves it. A request the desk closed because nobody wrote back is never
+ * asked about: its person was asked already, and said nothing.
+ */
+import type { Principal } from '../auth/principal.ts';
+import { clockOf } from '../day.ts';
+import { maybe, type Db } from '../db/db.ts';
+import { badRequest, forbidden, HttpError } from '../http.ts';
+import { waysOf } from '../service-desk/playbook/answers.ts';
+import { askersOf } from './asker-shape.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { isSolvedAsk, NOT_SOLVED, SOLVED, SOLVED_HEAD, solvedQuestion } from './hub-questions.ts';
+import { classOf, kindById, rootOf, type KindDef } from './kinds.ts';
+import { itemLanes } from './lanes.ts';
+import type { Appended } from './notify-items.ts';
+import { askedEvent, asks } from './questions.ts';
+import type { EventData, ItemState, Question } from './state.ts';
+import { append, HUB } from './store.ts';
+import type { Pending } from './write.ts';
+
+const DAY_MS = 86_400_000;
+
+const isClosed = (s: Pick<ItemState, 'class'> | undefined): boolean => s?.class === 'done' || s?.class === 'parked';
+
+/** Whether a write's event resolved its request: it moved into done, and not because nobody wrote back. */
+const resolves = (a: Appended): boolean => a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' && !a.data.quiet;
+
+/** Who among these people was asked this in the space since a moment, on any request they asked for. */
+async function askedSince(tx: Db, s: Pick<ItemState, 'orgId' | 'workspaceId'>, people: readonly string[], since: Date): Promise<Set<string>> {
+  const rows = await tx.query<{ id: string }>(
+    `select distinct o ->> 'id' as id
+       from items i join item_events e on e.item_id = i.id and e.type = 'asked' and e.at > $4 and e.data ->> 'header' = $5 and e.actor_kind = 'system'
+       cross join jsonb_array_elements(e.data -> 'to') o
+      where i.org_id = $1 and i.workspace_id = $2 and (i.asker_id = any($3::text[]) or i.askers ?| $3::text[]) and o ->> 'id' = any($3::text[])`,
+    [s.orgId, s.workspaceId, [...people], since, SOLVED_HEAD],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * Asks each person who asked for a request whether it solved it, and
+ * answers the state after. Nobody is asked what they said by their own act,
+ * and nobody twice. `told` takes each question, so its person hears of it
+ * once the write is in.
+ */
+export async function askSolved(tx: Db, def: KindDef, s: ItemState, by: string | null, told: Appended[]): Promise<ItemState> {
+  if (rootOf(def) !== 'request') return s;
+  const waiting = new Set(s.questions.filter(isSolvedAsk).flatMap((q) => q.to.map((o) => o.id)));
+  const people = askersOf(s).filter((u) => u !== by && !u.startsWith('app:') && !waiting.has(u));
+  if (!people.length) return s;
+  const { asks: what, askEvery } = (await waysOf(tx, s.orgId, [s.workspaceId])).get(s.workspaceId)!.rules;
+  if (what === 'nothing') return s;
+  const lately = askEvery ? await askedSince(tx, s, people, new Date(Date.now() - askEvery * DAY_MS)) : new Set<string>();
+  const members = await membersOf(tx, s.orgId, def);
+  let now = s;
+  for (const id of people.filter((u) => !lately.has(u))) {
+    const q = solvedQuestion(s.key, s.class === 'done' ? 'resolved' : 'answered');
+    const before = now;
+    const data = askedEvent(null, q.text, [{ kind: 'user', id }], q.shape);
+    now = await append(tx, { orgId: s.orgId, itemId: s.id, before, data, actor: HUB, key: undefined, answer: `${s.key}: asked whether it is solved`, named: (x) => namedBy(def, x, members) });
+    told.push({ before, after: now, data, actor: HUB });
+  }
+  return now;
+}
+
+/** Asks about each request a person's own write resolved, and puts each question among what the write appended. */
+export async function askAfter(tx: Db, by: string | null, appended: Appended[]): Promise<void> {
+  const last = new Map(appended.map((a) => [a.after.id, a] as const));
+  for (const a of appended.filter(resolves)) {
+    const now = last.get(a.after.id)!.after;
+    const def = now.class === 'done' ? (await kindById(tx, now.kindId))?.definition : undefined;
+    if (def) await askSolved(tx, def, now, by, appended);
+  }
+}
+
+/** What answering whether it is solved writes beside the answer. Only the person asked says it, and words alone say neither. */
+export function solvedAnswered(def: KindDef, s: ItemState, q: Question, p: Principal, picked: string | undefined, words: string | undefined): { readonly events: Pending[]; readonly line: string } {
+  if (!asks(q, p)) throw forbidden(`${s.key} asks someone else whether it is solved, and only they know`);
+  if (picked !== SOLVED && picked !== NOT_SOLVED) throw badRequest(`answer ${s.key} with "${SOLVED}" or "${NOT_SOLVED}"; your words go with it`);
+  const move = (to: string, by: KindDef['moves'][number], note: string): Pending => ({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note, audience: 'public', ...(classOf(def, to) === 'done' ? { grade: 'attested' as const } : {}) }, move: by });
+  if (picked === SOLVED) {
+    if (isClosed(s)) return { events: [], line: 'it stays solved' };
+    // The hub answered it, and its asker says that was it: nothing is left for the team.
+    const done = def.moves.find((m) => m.from === s.state && classOf(def, m.to) === 'done' && !m.who?.every((w) => w === 'proof'));
+    return done ? { events: [move(done.to, done, words ?? 'The hub answered it, and that solved it.')], line: 'it is solved' } : { events: [], line: `it stays in ${s.state}` };
+  }
+  if (!isClosed(s)) return { events: [], line: 'it stays with the team' };
+  const back = def.moves.find((m) => m.from === s.state && m.who?.includes('asker') && !['done', 'parked'].includes(classOf(def, m.to) ?? ''));
+  if (!back) throw new HttpError(409, `${s.key} is ${s.state}, which its asker cannot answer back; file a new one that links it`);
+  return { events: [move(back.to, back, words ?? 'It is not solved yet.')], line: 'it is open again, and its team reads what you wrote' };
+}
+
+/** Whether an event is an answer that says nothing its team must read by itself: a yes with no words, or a no, whose move tells it. */
+export function plainSolved(before: Pick<ItemState, 'questions'> | undefined, data: EventData): boolean {
+  const q = data.type === 'answered' ? before?.questions.find((x) => x.id === data.asked) : undefined;
+  return !!q && isSolvedAsk(q) && data.type === 'answered' && (data.answer === NOT_SOLVED || !data.text);
+}
+
+/** The question whether it is solved that one write asked each person, by person, for the request it resolved. */
+export function solvedWith(appended: readonly Appended[], a: Appended): ReadonlyMap<string, string> {
+  if (!resolves(a)) return new Map();
+  return new Map(appended.flatMap((x) => (x.after.id === a.after.id && x.data.type === 'asked' && asksSolved(x) ? x.data.to.map((o) => [o.id, x.data.type === 'asked' ? x.data.id : ''] as const) : [])));
+}
+
+/** Whether an event is the hub asking if a request is solved. */
+export const asksSolved = (a: Pick<Appended, 'data'>): boolean => a.data.type === 'asked' && isSolvedAsk(a.data);
+
+/** How a resolved request stands with the people who asked for it. */
+export type Fate = 'yes' | 'no' | 'silent' | 'unasked';
+
+interface Ended {
+  readonly id: string;
+  readonly type: string | null;
+  readonly fate: Fate | 'declined';
+}
+
+/** How far back the count looks. */
+const COUNT_DAYS = 90;
+
+/**
+ * Each request last resolved or declined since a moment, and how it ended:
+ * answered back when one who asked opened it again, solved when one said
+ * yes and none said no, silent when somebody was asked and said neither. One
+ * its team opened again by itself is open work, and is not counted.
+ */
+async function endedSince(db: Db, orgId: string, kindId: string, since: Date, declined: readonly string[]): Promise<Ended[]> {
+  return db.query<Ended>(
+    `select i.id, i.labels ->> 'type' as type,
+            case when m.data ->> 'class' = 'parked' then 'declined'
+                 when a.no then 'no' when a.yes then 'yes' when a.asked then 'silent' else 'unasked' end as fate
+       from items i
+       cross join lateral (select e.position, e.data from item_events e where e.item_id = i.id and e.type = 'moved' and e.data ->> 'quiet' is null and e.at >= $3
+                              and ((e.data ->> 'class' = 'done' and not exists (select 1 from item_events w where w.item_id = i.id and w.position > e.position and w.type = 'moved' and w.data ->> 'class' = 'done'))
+                                or (e.data ->> 'to' = any($4::text[]) and i.state = any($4::text[])))
+                            order by e.position desc limit 1) m
+       cross join lateral (select coalesce(bool_or(x.type = 'asked' and x.data ->> 'header' = $5), false) as asked,
+                                  coalesce(bool_or(x.type = 'answered' and x.data ->> 'answer' = $6), false) as yes,
+                                  coalesce(bool_or((x.type = 'answered' and x.data ->> 'answer' = $7)
+                                    or (x.type = 'moved' and x.data ->> 'from' = m.data ->> 'to' and x.data ->> 'class' <> 'done' and (x.actor_id = i.asker_id or i.askers ? x.actor_id))), false) as no
+                             from item_events x where x.item_id = i.id and x.position > m.position and x.type in ('asked', 'answered', 'moved')) a
+      where i.org_id = $1 and i.kind_id = $2 and i.asker_id is not null and i.updated_at >= $3 and (i.class in ('done', 'parked') or a.no)`,
+    [orgId, kindId, since, [...declined], SOLVED_HEAD, SOLVED, NOT_SOLVED],
+  );
+}
+
+type Tally = Record<Fate | 'declined', number>;
+
+/** How many of a kind's resolved requests were solved, by lane and type, beside those it declined: its `#solved` part. */
+export async function solvedPart(db: Db, orgId: string, at: string, def: KindDef, kindId: string, now = Date.now()): Promise<string> {
+  const parked = [...new Set(def.moves.filter((m) => m.label === 'decline').map((m) => m.to))];
+  const rows = await endedSince(db, orgId, kindId, new Date(now - COUNT_DAYS * DAY_MS), parked);
+  const lanes = await itemLanes(db, rows.map((r) => r.id));
+  const by = new Map<string, Tally>();
+  for (const r of rows) {
+    const row = `${lanes.get(r.id)?.[0]?.name ?? 'no lane'}  ${r.type ?? 'no type'}`;
+    const t = by.get(row) ?? by.set(row, { yes: 0, no: 0, silent: 0, unasked: 0, declined: 0 }).get(row)!;
+    t[r.fate]++;
+  }
+  const head = `${at} resolved requests and whether they were solved, by lane and type, for the last ${COUNT_DAYS} days (as of ${clockOf(now)}; guide#solved)`;
+  if (!by.size) return `${head}: none was resolved or declined`;
+  const words = (t: Tally): string => `${t.yes} solved by the word of who asked, ${t.no} answered back, ${t.silent} asked and not answered${t.unasked ? `, ${t.unasked} not asked` : ''}; ${t.declined} declined`;
+  return [`${head}:`, ...[...by].sort((a, b) => a[0].localeCompare(b[0])).map(([row, t]) => `  ${row}: ${words(t)}`)].join('\n');
+}

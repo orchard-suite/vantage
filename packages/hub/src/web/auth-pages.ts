@@ -1,6 +1,6 @@
 /**
  * The pages a reader meets before the app: sign in, a guest link's
- * passcode, approving an agent's device or connecting an app, a mail's stop link, and
+ * passcode, approving an agent's device or connecting an app, a mail's stop and answer links, and
  * short messages (a link that no longer works, a sign-in that failed). They are brand surfaces: the
  * blueprint field with the logo's shapes on one side, the task on the
  * other. On a phone only the task shows.
@@ -89,4 +89,12 @@ export function messageHtml(title: string, text: string, nonce: string, to: { re
 export function unfollowHtml(nonce: string): string {
   return frame('Stop hearing about a request', `<div><h1>Stop hearing about this request?</h1><p class="lede">You get no more email or Inbox notices about it. The request itself goes on.</p></div>
 <form method="post" id="stop"><button class="btn primary lg">Stop these notices</button></form><script nonce="${nonce}">document.getElementById('stop').submit()</script>`, nonce);
+}
+
+/** A mail's answer link as it opens. A yes presses itself, as a stop link does; a no asks what is still wrong, and goes without it. */
+export function solvedHtml(said: 'yes' | 'no', nonce: string): string {
+  if (said === 'yes') return frame('It is solved', `<div><h1>Did this solve it?</h1><p class="lede">Your answer goes to the team that helped you.</p></div>
+<form method="post" id="solved"><button class="btn primary lg">Yes, it did</button></form><script nonce="${nonce}">document.getElementById('solved').submit()</script>`, nonce);
+  return frame('It is not solved yet', `<div><h1>What is still wrong?</h1><p class="lede">It opens again, and the team reads what you write.</p></div>
+<form method="post"><label for="words">In your own words</label><textarea class="field" id="words" name="words" rows="4" autofocus></textarea><button class="btn primary lg">Send it back to the team</button></form>`, nonce);
 }
