@@ -193,6 +193,18 @@
     "body": []
   },
   {
+    "method": "get",
+    "path": "/items/:item/day",
+    "params": [
+      "item"
+    ],
+    "query": [
+      "on",
+      "card"
+    ],
+    "body": []
+  },
+  {
     "method": "put",
     "path": "/items",
     "params": [],
@@ -273,6 +285,7 @@
       "words",
       "reword",
       "explain",
+      "stuck",
       "work",
       "accept"
     ]

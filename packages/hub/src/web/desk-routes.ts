@@ -5,6 +5,7 @@
  * Desk address names a lane as its tab, or Mentioned; each reads as the
  * Inbox tab that holds it now.
  */
+import { isPlanStarted } from '../tracking/notices.ts';
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -63,6 +64,12 @@ const namesOf = (workspaces: readonly AccessibleWorkspace[], userId: string): ((
   return (slug) => names.get(slug) ?? slug;
 };
 
+/** The page a notice's link opens, for the news of a plan. */
+function planAt(body: string): Pick<Told, 'plan'> {
+  const link = body.split('\n').at(-1)?.trim() ?? '';
+  return URL.canParse(link) ? { plan: new URL(link).pathname } : {};
+}
+
 /** What the hub told the reader this week, folded: notices about one thing fold into its newest. */
 export function toldOf(rows: readonly NotificationRow[], now: number): Told[] {
   const folded = new Map<string, { readonly x: NotificationRow; readonly n: ReturnType<typeof noticeParts>; count: number }>();
@@ -77,6 +84,7 @@ export function toldOf(rows: readonly NotificationRow[], now: number): Told[] {
     outcome: n.outcome,
     line: `${n.key ? `${n.said ? `${n.said} ` : ''}${n.key}` : n.said || spoken(forWhom(x.body.split('\n')[0] ?? ''))}${count > 1 ? `, ${count} notices` : ''}`,
     at: x.created_at.toISOString(),
+    ...(isPlanStarted(x.title) ? planAt(x.body) : {}),
   }));
 }
 

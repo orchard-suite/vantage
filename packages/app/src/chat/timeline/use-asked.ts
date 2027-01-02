@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AskedAnswer } from '../../../../hub/src/sprout/asked-shape.ts';
 import type { AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
 import { questionsPath } from '../../../../hub/src/sprout/paths.ts';
 import { get } from '../../lib/api.ts';
@@ -15,10 +16,10 @@ import { isWoken, standingOf, type Asked } from './news-rows.ts';
 
 const KEY = 'sprout-questions';
 
-/** Every place the conversation asked something, as one word that changes when it asks again. */
+/** Every place the conversation asked something or said what shipped, as one word that changes when it does again. */
 export function askedPlaces(conversation: Conversation | undefined): string {
   if (!conversation) return '';
-  const wakes = conversation.entries.flatMap((e) => (e.kind === 'message' && e.news?.some((n) => n.question || n.what === 'asks' || n.what === 'needs') ? [e.id] : []));
+  const wakes = conversation.entries.flatMap((e) => ((e.kind === 'message' || e.kind === 'news') && e.news?.some((n) => n.what === 'shipped' || n.question || n.what === 'asks' || n.what === 'needs') ? [e.id] : []));
   const answers = conversation.turns.flatMap((t) => (t.things?.asks.length ? [`${t.id}:${t.things.asks.join(',')}`] : []));
   return [...wakes, ...answers].join(' ');
 }
@@ -40,15 +41,15 @@ export function useAsked(conversationId: string | null, conversation: Conversati
   const enabled = conversationId !== null && places !== '';
   const { data, isPlaceholderData } = useQuery({
     queryKey: [KEY, conversationId, places],
-    queryFn: ({ signal }) => get<{ questions: AskedQuestion[] }>(questionsPath(conversationId ?? ''), signal).then((r) => r.questions),
+    queryFn: ({ signal }) => get<AskedAnswer>(questionsPath(conversationId ?? ''), signal),
     enabled,
     // A new question keeps the ones before it on the page while it is read.
     placeholderData: (before, query) => (query?.queryKey[1] === conversationId ? before : undefined),
     staleTime: 30_000,
-    refetchInterval: (query) => nextBack(query.state.data),
+    refetchInterval: (query) => nextBack(query.state.data?.questions),
   });
   useEffect(() => (enabled ? hearPerson('items', () => void client.invalidateQueries({ queryKey: [KEY, conversationId] })) : undefined), [client, conversationId, enabled]);
-  return useMemo(() => (places === '' ? NOTHING : data ? { list: data, current: !isPlaceholderData } : undefined), [places, data, isPlaceholderData]);
+  return useMemo(() => (places === '' ? NOTHING : data ? { list: data.questions, shipped: data.shipped, current: !isPlaceholderData } : undefined), [places, data, isPlaceholderData]);
 }
 
 /** The questions of a conversation, whether it is a chief of staff's, and the questions that still wait after its talk moved on. `saying`: a message of the person's is on its way. */

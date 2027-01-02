@@ -5,6 +5,7 @@
  * and offers choices wherever its answers can be listed. A new hub question
  * is a builder here, so its test reads it with the rest.
  */
+import { UNCHECKED_HEAD } from './plan-auto.ts';
 import type { Ended, NextWork } from '@vantage/connectors';
 import { calendarDay } from '../day.ts';
 import { APPROVE, DECLINE, NOT_NOW, type HubQuestion } from './question-shape.ts';
@@ -217,6 +218,28 @@ export function stopsIn(text: string): { readonly tries: number; readonly last?:
   if (!n) return undefined;
   const last = text.split('\n').filter((l) => l.startsWith('- ')).at(-1)?.replace(/^- .*?\d\d [AP]M(?: [A-Z]{2,4})?: /, '');
   return { tries: Number(n), ...(last ? { last: last.charAt(0).toLowerCase() + last.slice(1) } : {}) };
+}
+
+/** The two answers to a plan whose check could not be done. */
+export const CHECK_AGAIN = 'Check it again';
+export const START_UNCHECKED = 'Start without the check';
+
+/** Whether a plan that starts by itself may start with no check, when the check of its day could not be done: `title` is the plan, `n` how many items wait in it, and `why` what stopped the check. */
+export function uncheckedQuestion(title: string, n: number, why: string): HubQuestion {
+  const [items, they] = n === 1 ? ['1 item', 'it still holds'] : [`${n} items`, 'they still hold'];
+  return {
+    text: `**Start "${title}" without its check?** An agent reads the ${items} in it first, to see that ${they}. This morning it could not: ${why}`,
+    shape: {
+      header: UNCHECKED_HEAD,
+      why: 'You picked the day this work starts. It never starts unchecked unless you say so.',
+      before: 'You put this work off to a day, and that day is here.',
+      silent: 'With no answer, nothing in it starts.',
+      choices: [
+        { label: CHECK_AGAIN, line: 'The check runs once more. If nothing has to change, the work starts by itself.', pick: true, because: 'The work may be out of date, and the check finds that before anything is built.', then: 'An agent starts to read the work now.' },
+        { label: START_UNCHECKED, line: 'The work starts now, as it was written when you put it off.', then: 'Each item that waits on nothing starts at once.' },
+      ],
+    },
+  };
 }
 
 /** The header the hub asks for the yes a start waits on with. */

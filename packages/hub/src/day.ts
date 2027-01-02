@@ -177,17 +177,26 @@ export function parseMonth(key: string): Date | undefined {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_WHOLE = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const NEAR: Readonly<Record<number, string>> = { [-1]: 'yesterday', 0: 'today', 1: 'tomorrow' };
 
 const dayMs = (day: string): number => Date.parse(`${day}T00:00:00Z`);
 
+/** A day with its weekday, for a line that says "on": Wed, Dec 2, with the year when it is not this one. */
+export function weekDay(day: string, today: string = dayOf()): string {
+  const d = new Date(dayMs(day));
+  return `${WEEKDAYS[d.getUTCDay()]}, ${calendarDay(day, today)}`;
+}
+
 /** A calendar day (YYYY-MM-DD) as a person says it: today, yesterday, tomorrow, or Wed, Dec 2, with the year when it is not this one. */
 export function dayText(day: string, today: string = dayOf()): string {
+  return NEAR[Math.round((dayMs(day) - dayMs(today)) / DAY_MS)] ?? weekDay(day, today);
+}
+
+/** A day as a name, which reads the same on any day it is read: Monday, Jan 4. */
+export function dayName(day: string): string {
   const d = new Date(dayMs(day));
-  const near = NEAR[Math.round((dayMs(day) - dayMs(today)) / DAY_MS)];
-  if (near) return near;
-  const year = day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${d.getUTCFullYear()}`;
-  return `${WEEKDAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${year}`;
+  return `${WEEKDAYS_WHOLE[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
 /** A day by its date alone, for a column of dates that must read alike: Nov 27, or Nov 27, 2025 in another year. */

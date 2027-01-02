@@ -12,7 +12,7 @@ import { randomId } from '../crypto.ts';
 import { enqueue as enqueueJob } from '../worker/jobs.ts';
 import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
-import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type SettledWhy } from './contract.ts';
+import { COMPACT, SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type SettledWhy } from './contract.ts';
 import type { ChatMark } from './mark-shape.ts';
 import type { GoPoints } from '../go/acts.ts';
 import type { NewsLine } from '../tracking/wake-words.ts';
@@ -172,6 +172,9 @@ export async function conversationById(db: Db, id: string): Promise<Conversation
 /** The hub put it away: a builder whose item waits, or a plan's read that gave its answer. */
 const HUB_AWAY = "(settled_why = 'paused' or (settled_why = 'finished' and works = 'refresh'))";
 
+/** The hub's own work on a quiet conversation (quiet.ts): it keeps its place in its person's list, and nothing in it is new to them. */
+const isUpkeep = (b: EventBody): boolean => ((b.kind === 'sent' || b.kind === 'queued') && b.hub === true && b.text === COMPACT) || (b.kind === 'turn.ended' && b.upkeep === true);
+
 /** The summary columns an event moves, beside the place and the time every event moves. */
 function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unknown[] } {
   // The last event of a kind in the batch is the one that holds.
@@ -188,6 +191,7 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
   // The times the list reads. A message brings a settled conversation back, from the time it came back.
   const times = new Set<string>();
   for (const b of bodies) {
+    if (isUpkeep(b)) continue;
     if (b.kind === 'sent' || b.kind === 'queued') times.add(', sent_at = now(), unsettled_at = case when settled_at is null then unsettled_at else now() end, settled_at = null, settled_why = null, active_key = null');
     else if (b.kind === 'turn.ended') times.add(', ended_at = now()');
     // An agent the hub put off the list may begin a turn itself, as work it left running ends: it works, so it is back in the list.
