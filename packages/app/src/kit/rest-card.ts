@@ -30,9 +30,10 @@ export interface RestCard<T> {
 /**
  * `find` says what a place on the page is about, or nothing. `within` names
  * the cards the pointer may move into with this one still open: itself, and
- * any that opens over it.
+ * any that opens over it. A card stands at the start of what it is about, or
+ * under its `middle`.
  */
-export function useRestCard<T>(find: (t: Element) => { readonly what: T; readonly el: Element } | null, within: string): RestCard<T> {
+export function useRestCard<T>(find: (t: Element) => { readonly what: T; readonly el: Element } | null, within: string, stands: 'start' | 'middle' = 'start'): RestCard<T> {
   const [over, setOver] = useState<Rested<T> | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
@@ -76,7 +77,7 @@ export function useRestCard<T>(find: (t: Element) => { readonly what: T; readonl
     if (!el || !over) return;
     const r = over.at;
     const below = r.bottom + GAP;
-    el.style.left = `${Math.max(EDGE, Math.min(r.left, innerWidth - el.offsetWidth - EDGE))}px`;
+    el.style.left = `${Math.max(EDGE, Math.min(stands === 'middle' ? r.left + (r.width - el.offsetWidth) / 2 : r.left, innerWidth - el.offsetWidth - EDGE))}px`;
     el.style.top = `${below + el.offsetHeight > innerHeight - EDGE ? Math.max(EDGE, r.top - el.offsetHeight - GAP) : below}px`;
   });
   return { over, card, open, close };

@@ -11,11 +11,31 @@ People often keep an epic called "Shipping improvements" open for years. It neve
 
 ## Read an epic
 
-![An epic: how far its parts are, and which ones are being worked on](pictures/epic-page.webp)
+![An epic: the epics before it, this one, and the epics after it](pictures/epic-page.webp)
 
-Each small square is one part, which is an item of its own. The colors say how each one is doing. Under them, the parts are listed in the order they will be done.
+The line across the top is the epic's **route**. This epic stands in the middle. What has to come first is on its left, and what waits for it is on its right. Press any of them to open it.
 
-Vantage counts how far an epic is from its parts.
+Each small square is one part, which is an item of its own. Green is shipped, blue is being worked on, and gray is still to do. So a big epic looks big, and you see at once how far it is. Vantage counts this from the parts, so nobody has to type it.
+
+The line between two epics tells you about the wait:
+
+- **Green**: the wait is over.
+- **Blue dots**: something there is still waited for. Point at the epic to read which parts.
+
+Under the route, **Before it can finish** names the work of other epics that must ship first.
+
+### See where it fits {#where-it-fits}
+
+![The same epic among every epic of its program](pictures/epic-program.webp)
+
+Under the card, choose how far out you want to look:
+
+1. **This epic** lists its parts, in the order they will be done.
+2. **Neighbors** shows the epics right before it and right after it, with their parts grouped by the part of the product they change.
+3. **Program** shows every epic of this program at once.
+4. **All programs** shows every epic in every program you can open.
+
+This epic stays marked at every step. Point at a square to read its name, or press it to go there.
 
 ## Split a large piece of work
 
@@ -117,7 +137,7 @@ If you do the same set of steps each time, such as opening a store, open the fin
   wrong:
     - 'Its owner types it'
     - 'A lead, once a week'
-  why: 'Each small square is one part.'
+  why: 'Each small square is one part. A green one has shipped.'
   part: 'Read an epic'
 - ask: 'Where does "testing" belong when you split an epic?'
   right: 'In the Done when list of each part'

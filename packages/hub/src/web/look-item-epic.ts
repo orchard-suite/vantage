@@ -1,6 +1,6 @@
 /**
  * The page of an item made of smaller parts (VAN-3181): what marks an epic
- * as one, the blocks on its card, and its parts in groups.
+ * as one, its card, and its parts in groups.
  */
 export const ITEM_EPIC_CSS = `
 .ep-id{display:inline-flex;align-items:center;gap:10px}
@@ -15,23 +15,15 @@ export const ITEM_EPIC_CSS = `
 .nw.epic .nw-pill:is(.plain,.work){background:none;border-color:var(--line2);color:var(--ink)}
 .nw.epic .nw-pill.plain>i{background:var(--muted)}
 .nw.epic .nw-pill.work>i{background:var(--accent)}
-.nw.epic .nw-say{margin-top:14px;font-size:23px;line-height:1.2}
+.ep-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.ep-head>.nw-pill{align-self:center}
+.nw.epic .nw-pill.done{background:none;border-color:var(--line2);color:var(--ink)}
+.nw.epic .nw-pill.done>i{background:var(--path-emerald)}
+.nw.epic .nw-say{margin:0;font-size:23px;line-height:1.2}
 .nw.epic .nw-in{padding-bottom:0}
 .nw.epic .nw-say2{margin-top:9px;font-size:14px}
 .nw.epic .nw-acts{padding:14px 20px 16px;border:0;background:none}
 .nw.epic .nw-acts .nw-note{font-size:13px}
-.ep-segs{display:flex;gap:2px;margin:14px 0 9px}
-.ep-segs>i{flex:1 1 0;min-width:0;height:11px;border-radius:var(--r-2xs)}
-.ep-leg{list-style:none;display:flex;flex-wrap:wrap;gap:5px 15px;margin:0;padding:0;color:var(--ink2);font-size:12.5px}
-.ep-leg>li{display:inline-flex;align-items:center;gap:6px}
-.ep-leg i{width:9px;height:9px;border-radius:var(--r-2xs)}
-:is(.ep-segs,.ep-leg) i.shipped{background:var(--path-emerald)}
-:is(.ep-segs,.ep-leg) i.working{background:color-mix(in srgb,var(--accent) 50%,var(--ink))}
-:is(.ep-segs,.ep-leg) i:is(.next,.ready){background:var(--accent)}
-:is(.ep-segs,.ep-leg) i.next+i.ready,.ep-segs i.next~i.ready{opacity:.6}
-:is(.ep-segs,.ep-leg) i.later{border:1px dashed var(--faint)}
-:is(.ep-segs,.ep-leg) i.yours{background:var(--path-pink)}
-:is(.ep-segs,.ep-leg) i.aside{background:var(--line2)}
 .ep-last{margin:0 20px;padding:12px 0 12px;border-top:1px solid var(--line)}
 .ep-last>h3{margin:0 0 4px;color:var(--muted);font:500 12.5px/1.45 var(--font)}
 .ep-last>ul{list-style:none;margin:0;padding:0}
@@ -68,18 +60,16 @@ export const ITEM_EPIC_CSS = `
 .ep-parts .fo-t,.ep-about .fo-t{font:inherit;font-size:14px;letter-spacing:0;color:var(--ink2)}
 .ep-parts .fo-b,.ep-about .fo-b{gap:9px}
 .ep-parts .fo-r{margin-left:3px;text-align:left}
-.ep-about>.rec-body{max-width:none;color:var(--ink2);font-size:14px;line-height:1.45}
-.ep-about>.rec-body>*{margin:4px 0 12px}
 .ep-parts>.oi-parts{margin-top:0}
 @container main (max-width:640px){
-.nw.epic .nw-say{font-size:23px}
+.ep-head>.nw-say{width:100%}
 .nw.epic .nw-acts>.btn.primary{flex:1 0 100%;justify-content:center}
 .nw.epic .nw-acts .nw-note{flex:1}
 .nw.epic .nw-ends>.btn{display:none}
 .ep-g>h3>small{display:block;margin:2px 0 0}
 .ep-rows>li{align-items:flex-start}
 .ep-r:not(.live,.day){display:none}
-.ep-rows .ep-t>.oi-key{display:block;min-height:0}
+.ep-rows .ep-t>.oi-key{display:flex;align-items:center;width:fit-content;min-height:24px;margin-block:-4px -5px}
 .ep-chip{margin-left:0}
 .item-case .ep-rows .btn,.item-case .ep-last .btn{min-height:44px;min-width:44px}
 }

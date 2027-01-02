@@ -2181,10 +2181,18 @@ do; the ones set aside, shipped, and dropped fold under them. A ready
 part has its own Start. A part that waits on other parts offers Start
 both, or Start all 3: each of them gets a go of its own, in order. An
 item with parts and no parent is an epic: its page says Epic above the
-title, its card draws one block for each part and says how many can start
-now, and Start on it gives each open part a go of its own, but for one
-that is set aside. Under that the card says what the whole epic still
-needs: the reader's own steps, and the work outside it that it waits on.
+title and what it is for under it, in the first sentence of its body, so
+write that sentence for a person who lands there blind. Its card says how
+many parts can start now, and Start on it gives each open part a go of its
+own, but for one that is set aside. The card draws the epic's route: the
+epics it waits on, itself, and the epics that wait on it, one square for
+each part. A wait of a part is a wait of its epic, so link parts with
+`waits-on` and the route draws itself; a line stays dotted while the exact
+part waited for has not shipped. Under that the card says what the whole
+epic still needs: the reader's own steps, and the work outside it that it
+waits on. Its parts zoom out to its neighbors by area of the product
+(`domain` or `feature` on a part names it), to its program, and to every
+program. Its `short` label is the name the drawing gives it.
 The page is one layout for
 every kind: everything in one column beside the rail of its facts, from
 the top. On a started item the rail holds Started: by whom and when, the

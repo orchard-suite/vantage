@@ -32,7 +32,7 @@ const proposal: NonNullable<ItemFacts['proposal']> = { view: { reason: 'Prices m
 /** An epic's parts, by how many stand in each group. */
 const split = (n: Partial<Record<SplitAt, number>>, o: Partial<Split> = {}): Part => ({
   epic: true,
-  split: { epic: true, total: 9, open: 5, shipped: 4, groups: Object.entries(n).map(([at, k]) => ({ at: at as SplitAt, title: at, n: k, rows: [] })), folds: [], blocks: [], follow: n.later ?? 0, unstarted: n.later ?? 0, agents: n.working ?? 0, people: false, last: [], ...o },
+  split: { epic: true, total: 9, open: 5, shipped: 4, groups: Object.entries(n).map(([at, k]) => ({ at: at as SplitAt, title: at, n: k, rows: [] })), folds: [], follow: n.later ?? 0, unstarted: n.later ?? 0, agents: n.working ?? 0, people: false, last: [], ...o },
 });
 
 /** Every part that has a say in what the card offers, each with the ways it can stand. */

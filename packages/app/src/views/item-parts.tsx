@@ -2,7 +2,7 @@
  * An item's parts (VAN-3181), listed once. While some are open they stand
  * in groups by what can happen to each now (item-epic.tsx). Once none is,
  * they are one list, each with its state and its day, which folds to one
- * line on work that ended.
+ * line on work that ended; an epic's keep the steps out to the plan.
  */
 import { useState, type FormEvent } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
@@ -12,7 +12,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { PersonName, Ring } from '../kit/marks.tsx';
 import { whoName } from '../lib/people.ts';
-import { EpicParts } from './item-epic.tsx';
+import { EpicParts, PartsFrame } from './item-epic.tsx';
 import { Fold } from './item-fold.tsx';
 import { Meter } from './item-done-when.tsx';
 
@@ -137,6 +137,24 @@ export function Parts({ m }: { readonly m: ItemModel }) {
   // With no parts yet, adding one is a quiet line, not a section.
   if (!p.total && !p.hidden && !p.sealed.length) return add ? <div className="oi-sec" id="parts">{add}</div> : null;
   const count = `${p.done} of ${p.total} done`;
+  // An epic with no part left open keeps its place in the plan, and folds what shipped.
+  if (m.epic && m.route)
+    return (
+      <PartsFrame
+        epic
+        open={0}
+        list={
+          <>
+            <div className="ep-folds">
+              <Fold id="parts-shipped" title={p.done === p.total ? 'Shipped' : 'Parts'} n={p.total} right={p.done === p.total ? undefined : count}>
+                <Rows m={m} p={p} />
+              </Fold>
+            </div>
+            {add}
+          </>
+        }
+      />
+    );
   if ((m.cls === 'done' || m.cls === 'parked') && p.done === p.total)
     return (
       <Fold id="parts" title="Parts" n={p.total} right={count}>

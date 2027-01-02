@@ -6,6 +6,7 @@
  * proposal's block of changes is never prose: the page draws its changes
  * as cards.
  */
+import { plainText } from '../decisions/lead.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { ProposalView } from '../tracking/proposal.ts';
 import { proposalAsk, type ChangeCard } from '../tracking/proposal-card.ts';
@@ -66,6 +67,8 @@ export interface BodySection {
 export interface WorkBody {
   readonly kind: 'work';
   readonly lead?: Prose;
+  /** Its first sentence, in plain words: what the work is for. */
+  readonly purpose?: string;
   readonly sections: readonly BodySection[];
   readonly agent?: Prose & { readonly n?: number; readonly first?: string };
 }
@@ -82,6 +85,15 @@ function glance(text: string): { n?: number; first?: string } {
   const sentence = /^(.+?[.!?])(\s|$)/.exec(plain)?.[1] ?? plain;
   const first = sentence.length > FIRST_MAX ? `${sentence.slice(0, FIRST_MAX - 1).replace(/\s+\S*$/, '')}\u2026` : sentence.replace(/[.\s]+$/, '');
   return { ...(n ? { n } : {}), ...(first ? { first } : {}) };
+}
+
+/** The first sentence of the words it opens with; none where it opens with a list, a table, or code. */
+function purposeOf(lead: string): { purpose?: string } {
+  const first = lead.split(/\n\s*\n/)[0]!.trim();
+  if (/^([-*+>|]|\d+[.)]|```|~~~|!\[)/.test(first)) return {};
+  const plain = plainText(first.replace(/\s+/g, ' '));
+  const purpose = /^.+?[.!?](?= |$)/.exec(plain)?.[0] ?? plain;
+  return purpose ? { purpose } : {};
 }
 
 /** A change card as the page draws it: a new item's words as HTML. */
@@ -106,7 +118,7 @@ export function workBody(key: string, body: string, links: KeyLinks, files: read
   const id = (title: string): string => `body:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
   return {
     kind: 'work',
-    ...(p.lead ? { lead: html('b', p.lead) } : {}),
+    ...(p.lead ? { lead: html('b', p.lead), ...purposeOf(p.lead) } : {}),
     sections: p.sections.filter((x) => x.text).map((x, i) => ({ id: id(x.title), title: x.title, ...glance(x.text), html: html(`s${i}`, x.text).html })),
     ...(p.agent ? { agent: { ...html('bg', p.agent), ...glance(p.agent) } } : {}),
   };

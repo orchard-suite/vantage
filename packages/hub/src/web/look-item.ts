@@ -6,6 +6,9 @@ export const ITEM_CSS = `
 .it-top h1{margin:0;font:400 var(--fs-3xl)/1.12 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:pretty}
 .it-top>form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .it-top>form .field{flex:1 1 260px}
+/* What an epic is for: its first sentence, as wide as its card. */
+.it-for{max-width:866px;margin:0;color:var(--muted);font:400 14px/1.5 var(--font);text-wrap:pretty}
+@container (max-width:640px){.it-for{font-size:14.5px}}
 .it-mark{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:26px;color:var(--ink2);font-size:var(--fs-s)}
 .it-mark>.ls-ty{flex:none;height:25px;padding:0 10px;font-size:var(--fs-m)}
 .it-key{display:none}

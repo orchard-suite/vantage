@@ -243,7 +243,7 @@ views:
   - id: epics
     kind: doc
     title: 'Epics, domains, and features'
-    line: 'An epic is a large piece of work that ends. A domain is a part of your product that stays. This page explains which one to use, how to split an epic, and how to join work to a feature.'
+    line: 'An epic is a large piece of work that ends. A domain is a part of your product that stays. This page explains which one to use, how to see where an epic fits in the plan, how to split one, and how to join work to a feature.'
     file: pages/epics.md
     teaches: [milestone]
     was: [epics-and-domains]

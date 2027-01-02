@@ -34,7 +34,7 @@ import type { StepDot } from './item-start.ts';
 import { blockedBtns, inLineLine, knowLines, LANDED, readyLine, startingLine, waitsLine, type CardLine } from './item-card-line.ts';
 import { waitOnIt } from './go-words.ts'; import { backCard, stoppedCard, wakingCard } from './item-back.ts';
 import { asksOf, ended, num, nth, on, plural, shapes, since, WORDS } from './item-card-words.ts';
-import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
+import { goesOn, shippedEpic, splitSays, type SplitLast } from './item-epic.ts';
 import { todoOf } from './item-todo.ts'; import { askedCard, deskCard, deskFirst } from './item-desk.ts';
 
 /** How a button is drawn: the one main button, a plain act, or a quiet one. */
@@ -390,7 +390,7 @@ export function oneCard(m: ItemFacts): OneCard {
     const h = m.hero;
     // One piece of work says it in one line: what was met stands on its Done when, and a move back in the menu.
     if (h?.look === 'certified' && m.crossing) return { at: 'shipped', row: worked, pill: ['Done', 'done'], say: `${m.state.text} ${m.since}${h.commits ? `, in ${plural(h.commits, 'commit')}` : ''}.`, bar: [], ends: 'none' };
-    if (h?.look === 'certified') return { at: 'shipped', row: worked, pill: ['Done', 'done'], say: h.head, say2: h.line, nums: h.facts, bar: [mv(backMv, 'ghost')], ends: 'none' };
+    if (h?.look === 'certified') return shippedEpic(m) ?? { at: 'shipped', row: worked, pill: ['Done', 'done'], say: h.head, say2: h.line, nums: h.facts, bar: [mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'word') return { at: 'word', row: worked, pill: ['Done', 'ready'], say: m.findProof ? 'Done, on your word.' : "Done, on someone's word.", say2: h.line, bar: [m.findProof ? { kind: 'proof', tone: 'primary' } : undefined, mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'unproven') {
       const by = m.sinceBy ? `${cap(you(m.sinceBy))} reported it done ${m.since === 'today' || m.since === 'yesterday' ? m.since : `on ${m.since}`}. ` : '';
@@ -406,7 +406,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const s = splitSays(epic, { begun: m.cls === 'in-progress', queue: m.ahead?.queue?.why, asks: !!m.ahead?.ask });
       // With nothing moving and nothing to start, a decision the reader makes is answered here, as on any item it holds.
       if (s.starts || goesOn(epic) || !m.blockers?.steps[0]?.card)
-        return { at: 'epic', pill: s.pill, say: s.say, say2: s.say2 ?? (m.blockers ? `About ${m.blockers.span} of agent time is left.` : undefined), note: press || !s.starts ? s.note : m.start?.says, last: epic.last, bar: m.author ? [s.starts ? start(`Start ${plural(s.starts, 'part')}`, 'primary') : undefined, s.starts ? elsewhere : undefined, rests ? talk('plain') : undefined, m.held ? { kind: 'let-go' } : undefined] : [{ kind: 'watch' }], ends: m.author && s.starts ? 'done' : 'none' };
+        return { at: 'epic', pill: s.pill, say: s.say, note: press || !s.starts ? s.note : m.start?.says, last: epic.last.filter((x) => x.yours || !x.key || !m.route?.covers.includes(x.key)), bar: m.author ? [s.starts ? start(`Start ${plural(s.starts, 'part')}`, 'primary') : undefined, s.starts ? elsewhere : undefined, rests ? talk('plain') : undefined, m.held ? { kind: 'let-go' } : undefined] : [{ kind: 'watch' }], ends: m.author && s.starts ? 'done' : 'none' };
     }
     // 15. A person works it.
     if (m.holders.length && m.cls === 'in-progress') {
