@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.211.1](https://github.com/orchard-suite/vantage/compare/v11.211.0...v11.211.1) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** follow a request that moved spaces ([42f96c8](https://github.com/orchard-suite/vantage/commit/42f96c82acad17dd2963c49f62296c1d0189a890))
+
 ## [11.211.0](https://github.com/orchard-suite/vantage/compare/v11.210.0...v11.211.0) (2027-01-02)
 
 ### Features
