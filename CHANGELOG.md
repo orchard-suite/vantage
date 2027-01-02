@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.213.5](https://github.com/orchard-suite/vantage/compare/v11.213.4...v11.213.5) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** read no name out of a random id ([32d72a9](https://github.com/orchard-suite/vantage/commit/32d72a91c1c147bf08834fa0cadbbf8ae0647264))
+
 ## [11.213.4](https://github.com/orchard-suite/vantage/compare/v11.213.3...v11.213.4) (2027-01-02)
 
 ### Bug Fixes
