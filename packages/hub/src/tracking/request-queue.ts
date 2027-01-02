@@ -11,6 +11,8 @@ import { workingText } from '../time/working.ts';
 import { SOLVED_HEAD } from './hub-questions.ts';
 import type { KindDef } from './kinds.ts';
 import { itemLanes } from './lanes.ts';
+import { LOOK_TEXT, type Blank } from './look-shape.ts';
+import { looksOf } from './needs-look.ts';
 import { natureOf } from './request-types.ts';
 import { isRequest } from './risk.ts';
 import { WAITS_SQL } from './next-step.ts';
@@ -26,6 +28,8 @@ export interface QueueFact {
   readonly target?: { readonly what: TargetName; /** 3h 20m left, or 1h late. */ readonly left: string; readonly due?: string; readonly late?: true };
   /** For a change with no answer owed: the day its work is likely done. */
   readonly likely?: string;
+  /** What its type asks and its words did not say, while it needs a look (VAN-3163). */
+  readonly look?: readonly string[];
 }
 
 /** How long a target has, or how late it is, in working time. */
@@ -66,7 +70,7 @@ export async function onTheirAsker(db: Db, ids: readonly string[]): Promise<Set<
 /** What the queue says of each of these open requests, by id. */
 export async function queueFacts(db: Db, orgId: string, ids: readonly string[], now = Date.now()): Promise<Map<string, QueueFact>> {
   if (!ids.length) return new Map();
-  const [lanes, targets, onAsker] = await Promise.all([itemLanes(db, ids), requestTargets(db, orgId, ids, now), onTheirAsker(db, ids)]);
+  const [lanes, targets, looks, onAsker] = await Promise.all([itemLanes(db, ids), requestTargets(db, orgId, ids, now), looksOf(db, ids), onTheirAsker(db, ids)]);
   const owed = new Map(ids.flatMap((id) => { const t = nearest(targets.get(id)); return t ? [[id, t] as const] : []; }));
   const likely = await workForecasts(db, orgId, ids.filter((id) => !owed.has(id)));
   return new Map(
@@ -79,14 +83,15 @@ export async function queueFacts(db: Db, orgId: string, ids: readonly string[], 
         turn: onAsker.has(id) ? 'asker' : 'team',
         ...(t ? { target: { what: t.what, left: leftText(t, targets.get(id)!.dayHours), ...(t.due !== undefined ? { due: new Date(t.due).toISOString() } : {}), ...(t.state === 'missed' ? { late: true as const } : {}) } } : {}),
         ...(day ? { likely: day.p50 } : {}),
+        ...(looks.has(id) ? { look: looks.get(id)!.map((b) => b.title) } : {}),
       }];
     }),
   );
 }
 
-/** A queue fact at the end of a request's row in text: its lane, its time, and whose move it is. */
+/** A queue fact at the end of a request's row in text: its lane, its time, whose move it is, and whether it needs a look. */
 export const queueWords = (q: QueueFact): string =>
-  [...(q.lane ? [`lane ${q.lane}`] : []), ...(q.target ? [`${TARGET_WORDS[q.target.what]} ${q.target.left}`] : q.likely ? [`its work is likely done ${nearDay(q.likely)}`] : []), ...(q.turn === 'asker' ? ['waits on its asker'] : [])].map((w) => `  ${w}`).join('');
+  [...(q.lane ? [`lane ${q.lane}`] : []), ...(q.target ? [`${TARGET_WORDS[q.target.what]} ${q.target.left}`] : q.likely ? [`its work is likely done ${nearDay(q.likely)}`] : []), ...(q.turn === 'asker' ? ['waits on its asker'] : []), ...(q.look ? [`${LOOK_TEXT.toLowerCase()} (${q.look.join(', ')} blank)`] : [])].map((w) => `  ${w}`).join('');
 
 /** The open requests of the spaces a reader works in, the nearest target first; those that wait on their asker, then those with no target, are not owed yet and come after. */
 export async function nearestFirst(db: Db, orgId: string, spaces: readonly string[], kindId?: string): Promise<string[]> {
@@ -114,14 +119,15 @@ const lineOf = (t: Target, dayHours: number): TargetLine => ({
   ...(t.state === 'missed' ? { late: true as const } : {}),
 });
 
-/** What a request's card says of its targets, and for a change, when its work is likely done. */
-export async function requestCard(db: Db, def: KindDef, item: Pick<ItemState, 'id' | 'orgId' | 'class' | 'labels'>): Promise<{ readonly targets?: readonly TargetLine[]; readonly forecast?: string }> {
+/** What a request's card says of its targets, of what a person still has to fill, and for a change, when its work is likely done. */
+export async function requestCard(db: Db, def: KindDef, item: Pick<ItemState, 'id' | 'orgId' | 'class' | 'labels'>): Promise<{ readonly targets?: readonly TargetLine[]; readonly forecast?: string; readonly look?: readonly Blank[] }> {
   if (!isRequest(def)) return {};
   const open = item.class !== 'done' && item.class !== 'parked';
-  const [t, work] = await Promise.all([requestTargets(db, item.orgId, [item.id]).then((m) => m.get(item.id)), open && natureOf(def, item.labels['type']) === 'change' ? workForecasts(db, item.orgId, [item.id]).then((m) => m.get(item.id)) : undefined]);
+  const [t, work, look] = await Promise.all([requestTargets(db, item.orgId, [item.id]).then((m) => m.get(item.id)), open && natureOf(def, item.labels['type']) === 'change' ? workForecasts(db, item.orgId, [item.id]).then((m) => m.get(item.id)) : undefined, open ? looksOf(db, [item.id]).then((m) => m.get(item.id)) : undefined]);
   return {
     ...(t?.targets.length ? { targets: t.targets.map((x) => lineOf(x, t.dayHours)) } : {}),
     ...(work ? { forecast: `the work it became is likely done ${nearDay(work.p50)}, and by ${nearDay(work.p85)} at the latest` } : {}),
+    ...(look ? { look } : {}),
   };
 }
 

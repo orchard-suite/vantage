@@ -125,7 +125,7 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
   return (
     <FitProvider m={m}>
       <div className={one ? 'case item-case one-work' : 'case item-case'} onClick={onClick}>
-        <ItemTitle m={m} title={title} acts={summary.button} under={m.partOf && !m.crossing?.epic ? <ParentLine p={m.partOf} /> : epic ? <Purpose m={m} /> : null} />
+        <ItemTitle m={m} title={title} acts={summary.button} under={m.partOf && !m.crossing?.parent ? <ParentLine p={m.partOf} /> : epic ? <Purpose m={m} /> : null} />
         <div className="oi-cols">
           <div className="oi-main">
             <LockNote m={m} />

@@ -64,6 +64,7 @@ import { unmadeList } from './projects.ts';
 import { horizonSql, READINESS_SQL } from './item-facts.ts';
 import { releaseField, releaseUnder, showcaseLine } from './showcase-rules.ts';
 import { orderOf } from './list-order.ts';
+import type { Blank } from './look-shape.ts';
 import { queueFacts, requestCard, type QueueFact, type TargetLine } from './request-queue.ts';
 import { actingText, askText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
 import { oneByOne } from './turn-reads.ts';
@@ -99,6 +100,8 @@ export interface Card {
   readonly lane?: string;
   /** For a request whose lane promises something: each target, and how it stands now (VAN-3155 point 16). */
   readonly targets?: readonly TargetLine[];
+  /** For a request that needs a look: what its type asks and its words did not say (VAN-3163). */
+  readonly look?: readonly Blank[];
   /** On a piece of work: everyone who asked for it, through each request it is the work of (VAN-3211). */
   readonly askedBy?: AskedWork;
   /** For a request: who else asked for it, after its first asker (VAN-3155). */ readonly askers?: readonly string[];
@@ -265,7 +268,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     alignmentOn(ctx.dbRead, item),
     resumeOf(ctx, item),
     wakingOf(ctx, item),
-    backOf(ctx, item, f.caller.userId),
+    backOf(ctx, item, p),
     moneyOf(ctx, p, item, def),
     requestCard(ctx.db, def, item),
     contactsOf(ctx.db, item.id),

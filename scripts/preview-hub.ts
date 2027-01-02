@@ -76,7 +76,7 @@ import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
 import { declareBuilders, SHED_ENV, seedLayers, seedPlaces, seedReads, seedToolUses, seedTrackerNames, shedEndpoint } from './preview-seed-shed.ts';
 import { seedSpend } from './preview-seed-spend.ts';
 import { seedSearches } from './preview-seed-searches.ts';
-import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
+import { EPIC_RUNS, seedEpicPlan, seedEpics } from './preview-seed-epic.ts';
 import { seedCrossing } from './preview-seed-crossing.ts';
 import { seedBadges } from './preview-seed-badges.ts';
 import { seedInsights } from './preview-seed-insights.ts';
@@ -461,7 +461,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // One more with a number nobody measured yet, so her pack marks it to look at first (VAN-3161).
   await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Two store managers mentor a new hire', owner: ada.email, labels: { year, weight: 10, baseline: 0, target: 2 } });
   // Two epics with their parts, for the page of work made of smaller parts (VAN-3181).
-  await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug, platform.slug);
+  const epics = await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug, platform.slug);
   await seedDepartment(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-teams'), technology.slug);
   await seedOrder((h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedReturns((h, m, path, b) => call(t, h, m, path, b), ada, sam);
@@ -537,13 +537,14 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedClaims((m, path, b) => call(t, ada.headers, m, path, b), ada.email);
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedSpots(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email });
-  await seedServiceDesk(t, (h, m, path, b) => call(t, h, m, path, b), ada, { orgId: DEFAULT_ORG, userId: bob.id });
+  await seedServiceDesk(t, (h, m, path, b) => call(t, h, m, path, b), ada, { orgId: DEFAULT_ORG, userId: bob.id, principal: bob.principal }, triage('run-mail'));
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   await seedPulse(t, DEFAULT_ORG, sam.id);
   await seedRecords((h, m, path, b) => call(t, h, m, path, b), { ada, sam }, beacon.slug, 'BCB');
   await seedSupport(t, (h, m, path, b) => call(t, h, m, path, b), ada, { gus, fay, hal }, { bob, cy, dee, eve });
-  // Last of all: its items take numbers after every one a picture names.
+  // Last of all: their items take numbers after every one a picture names.
   await seedCrossing(t, (h, m, path, b) => call(t, h, m, path, b), ada);
+  await seedEpicPlan(t, (h, m, path, b) => call(t, h, m, path, b), ada, epics);
   return stage;
 }
 

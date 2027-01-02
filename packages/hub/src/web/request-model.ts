@@ -13,6 +13,7 @@ import { people, spaces } from '../shared/facts.ts';
 import { spaceMail } from '../tracking/space-mail.ts';
 import type { AskPlace, RequestDoor } from '../tracking/request-door.ts';
 import type { KindDef } from '../tracking/kinds.ts';
+import { labelTitle } from '../tracking/label-guide.ts';
 import { approverLabels, typeTitle, type RequestType } from '../tracking/request-types.ts';
 import type { RequestDraft } from '../tracking/request-drafts.ts';
 import { LABEL_TEXT_MAX } from '../tracking/state.ts';
@@ -77,10 +78,9 @@ export interface RequestModel {
 
 /** A kind's label as a field someone who asks fills in. */
 function fieldOf(l: KindLabel, person = false): AskedField {
-  const words = l.name.replace(/_/g, ' ');
   return {
     name: l.name,
-    title: l.title ?? words.charAt(0).toUpperCase() + words.slice(1),
+    title: labelTitle(l),
     type: l.type,
     ...(l.hint ? { hint: l.hint } : {}),
     ...(l.choices ? { choices: l.choices.map((value) => ({ value, ...(l.hints?.[value] ? { hint: l.hints[value] } : {}) })) } : {}),

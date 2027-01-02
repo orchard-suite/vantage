@@ -1,5 +1,5 @@
 /**
- * The page of one piece of work (item.tsx): the crossing in its card, its
+ * The page of one piece of work (item.tsx): where it sits in its card, its
  * words beside its Done when once the page is wide enough for two columns,
  * and its links. Widths are the card's and the words' own, so a peek and a
  * page beside an open chat fall to one column by themselves.
@@ -19,18 +19,11 @@ export const ITEM_CROSSING_CSS = `
 .nw.slim.crossed .nw-acts>.btn.ghost{color:var(--muted)}
 .cx{container:cx/inline-size;min-width:0;border-top:1px solid var(--line);font-size:14px}
 .cx>.it-pick-feature{margin:0;padding:12px 16px 16px;border-top:1px solid var(--line)}
-.cx-g,.cx-box{display:grid;grid-template-columns:minmax(170px,280px) minmax(0,1fr) 132px minmax(0,1fr)}
-.cx-g{position:relative;padding:0 16px 14px}
-/* One soft box runs down the middle, over every line that crosses there. */
-.cx-box{position:absolute;inset:8px 0 12px;padding:0 16px;pointer-events:none}
-.cx-box::after{content:"";grid-column:3;border-radius:var(--r-ml);background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
-.cx-h,.cx-r{display:grid;grid-column:1/-1;grid-template-columns:subgrid}
-.cx-h{padding:15px 0 0;font-size:12.5px;text-align:center}
-.cx-h>b{position:relative;z-index:1;grid-column:3;color:var(--accent-ink);font-weight:600}
-.cx-r{position:relative;min-height:62px;padding:8px 0}
-.cx-r+.cx-r::before{content:"";position:absolute;inset:0 0 auto;border-top:1px solid var(--line)}
-.cx-l{display:flex;flex-direction:column;justify-content:center;min-width:0;padding-right:18px}
-.cx small,.cx-s{color:var(--muted);font-size:12.5px;line-height:1.45}
+.cx-r{display:grid;grid-template-columns:minmax(150px,240px) minmax(0,1fr);gap:6px 18px;align-items:center;padding:13px 16px}
+.cx-r+.cx-r{border-top:1px solid var(--line)}
+.cx-l,.cx-v{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.cx-v{gap:5px}
+.cx small,.cx-s,.pu-sums{color:var(--muted);font-size:12.5px;line-height:1.45}
 .cx-n{color:var(--ink);font-weight:550;line-height:1.35;text-decoration:none;text-wrap:balance;overflow-wrap:anywhere}
 :is(a.cx-n,.cx-w a):hover{text-decoration:underline 1px;text-underline-offset:3px}
 .cx-s{display:flex;flex-wrap:wrap;gap:0 10px}
@@ -42,74 +35,35 @@ export const ITEM_CROSSING_CSS = `
 .cx-up>svg{display:block}
 .cx-up::after{content:"";position:absolute;inset:-6px}
 .cx-up:hover{color:var(--ink)}
-.cx-b,.cx-a{position:relative;display:flex;align-items:center;gap:12px;min-width:0}
-.cx-b{justify-content:flex-end;padding-right:16px;text-align:right}
-.cx-a{padding-left:16px}
-:is(.cx-b,.cx-a)>small{flex:none}
-.cx-wait>:is(.cx-b,.cx-a){flex-direction:column;justify-content:center;gap:4px}
-.cx-wait>.cx-b{align-items:flex-end}
-.cx-wait>.cx-a{align-items:flex-start}
-.cx-w{display:flex;align-items:baseline;gap:9px;color:var(--ink2);font-size:13.5px;line-height:1.4;text-align:left}
-.cx-w a{color:inherit;text-decoration:none}
+/* What comes first, then this one, then what it holds up; each on a line of its own where they do not fit in one. */
+.cx-wait{flex-flow:row wrap;justify-content:flex-start;align-items:center;gap:4px 12px}
+.cx-then{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-width:0}
+.cx-ws{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.cx-w{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink2);font-size:13.5px;line-height:1.4}
+.cx-ws a{color:var(--accent-ink);text-decoration:none}
 :is(a.cx-n,.cx-w a,.cx-s a){position:relative}
 :is(a.cx-n,.cx-w a,.cx-s a)::after{content:"";position:absolute;inset:-4px 0}
 .cx-w .ic-up-ask{margin:0;white-space:nowrap}
-.cx-wait>*>.cx-w:only-child{align-items:center}
-.cx-wait>*>.cx-w:only-child>i{transform:none}
-.cx-b>.cx-w{flex-direction:row-reverse;text-align:right}
-.cx-w>i{flex:none;width:11px;height:11px;transform:translateY(1px)}
-/* The squares: green shipped, blue is under way, and an outline is still to do. */
-.cx-q{display:flex;flex-wrap:wrap;gap:3px;min-width:0}
-.cx-b>.cx-q{justify-content:flex-end}
+/* The squares: green shipped, blue is under way, an outline is still to do, and the item itself is the large one, amber while it waits. */
+.cx-q{display:flex;flex-wrap:wrap;align-items:center;gap:3px;min-width:0}
 .cx-q>*{position:relative;display:block;width:12px;height:12px}
-.cx-q>*,.cx-w>i{box-sizing:border-box;border-radius:var(--r-mark)}
+.cx-w>i{flex:none;width:11px;height:11px}
+:is(.cx-q>*,.cx-w>i){box-sizing:border-box;border-radius:var(--r-mark)}
+:is(.cx-q,.cx-w)>.cx-m{width:18px;height:18px;border-radius:var(--r-xs)}
+.cx-q>.cx-m{margin:0 3px}
 .cx-q>a::after{content:"";position:absolute;inset:-2px}
 .cx-q>a:is(:hover,:focus-visible){outline:0;box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--muted)}
-:is(.cx-q>*,.cx-w>i,.cx-m>i).shipped{background:var(--path-emerald)}
-:is(.cx-q>*,.cx-w>i,.cx-m>i).working{background:var(--accent)}
+:is(.cx-q>*,.cx-w>i).shipped{background:var(--path-emerald)}
+:is(.cx-q>*,.cx-w>i).working{background:var(--accent)}
 :is(.cx-q>*,.cx-w>i).later{border:1.5px solid var(--faint)}
-.cx-m{position:relative;display:flex;align-items:center;justify-content:center}
-.cx-m>i{position:relative;box-sizing:border-box;width:20px;height:20px;border-radius:var(--r-xs);background:var(--accent-soft)}
-.cx-m>i.later{border:2px solid var(--accent-ink)}
-/* Each line: solid from what is over, dotted to what is not. */
-:is(.on,.dot)+.cx-m::before,.cx-m:has(+:is(.on,.dot))::after{content:"";position:absolute;top:50%;transform:translateY(-50%)}
-:is(.on,.dot)+.cx-m::before{left:-12px;right:calc(50% + 10px)}
-.cx-m:has(+:is(.on,.dot))::after{left:calc(50% + 10px);right:-12px;border-top:2.5px dotted var(--faint)}
-.on+.cx-m::before{border-top:2.5px solid var(--path-emerald)}
-.dot+.cx-m::before{border-top:2.5px dotted var(--accent)}
-@container cx (max-width:937px){
-.cx-r:not(.cx-wait)>:is(.cx-b,.cx-a){flex-direction:column;justify-content:center;gap:4px}
-.cx-r:not(.cx-wait)>.cx-b{align-items:flex-end}
-.cx-r:not(.cx-wait)>.cx-a{align-items:flex-start}
-.cx-r:not(.cx-wait)>.cx-b>small{order:2}
-/* As tall as the count under the squares, so the line still meets their middle. */
-.cx-r:not(.cx-wait)>:is(.cx-b,.cx-a):has(.cx-q)::before{content:"";flex:none;height:18px}
-}
-@container cx (max-width:760px){
-.cx-g,.cx-box{grid-template-columns:minmax(170px,250px) minmax(0,1fr) 132px minmax(0,1fr)}
-}
-@container cx (max-width:610px){
-.cx-g{display:block;padding:0 14px 12px}
-.cx-h,.cx-box{display:none}
-.cx-r{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:0;padding:12px 0}
-.cx-r>.cx-l{flex:1 0 100%;padding:0 0 4px}
-/* One run of squares with this one ringed among them, and one line that counts both sides. */
-.cx-r:not(.cx-wait)>:is(.cx-b,.cx-a),.cx-r:not(.cx-wait) .cx-q{display:contents}
-.cx-r:not(.cx-wait)>:is(.cx-b,.cx-a)::before,.cx-r .cx-m::before,.cx-r .cx-m::after{display:none!important}
-.cx-r:not(.cx-wait)>:is(.cx-b,.cx-a)>small{order:9;margin-top:2px}
-.cx-r:not(.cx-wait)>.cx-a>small::before{content:"\\b7  "}
-.cx-r:not(.cx-wait)::after{content:"";order:8;flex:1 0 100%;height:0}
+:is(.cx-q,.cx-w)>.cx-m.later{border:2px solid var(--accent-ink)}
+:is(.cx-q,.cx-w)>.cx-m.waiting{border:2.5px solid var(--path-amber)}
+/* Its strip, and the sum of each kind of wait beside it. */
+.pu[data-size=row]{display:grid;gap:8px;width:100%}
+.pu[data-size=row]>.fl-fit{width:min(300px,100%)}
+@container cx (max-width:520px){
+.cx-r{grid-template-columns:minmax(0,1fr)}
 .cx-q>*{width:14px;height:14px}
-.cx-q>a::after{inset:-2px}
-.cx-m>i,.cx-m>i.later{width:14px;height:14px;margin:0 3px;border-width:1.5px;box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--accent)}
-.cx-wait{display:block}
-.cx-wait>.cx-m{display:none}
-.cx-wait>:is(.cx-b,.cx-a){display:block;padding:0;text-align:left}
-.cx-wait>:is(.cx-b,.cx-a)::before{display:block;margin-top:6px;color:var(--muted);font-size:12.5px}
-.cx-wait>.cx-b::before{content:"First"}
-.cx-wait>.cx-a::before{content:"Opens"}
-.cx-b>.cx-w{flex-direction:row;text-align:left}
-.cx-w{padding:4px 0}
 }
 /* Its words and its Done when: one under the other, or side by side where both fit. */
 .cx-words{container:words/inline-size;margin-top:26px}

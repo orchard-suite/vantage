@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { useQuery } from '@tanstack/react-query';
 import { dayOf, instantOf, minuteText, nearDay } from '../../../hub/src/day.ts';
 import { timeAhead } from '../../../hub/src/service-desk/rows.ts';
+import { blankSays, LOOK_TEXT } from '../../../hub/src/tracking/look-shape.ts';
 import type { TicketSaid } from '../../../hub/src/web/ticket-page.ts';
 import type { Words } from '../../../hub/src/desk/summary-shape.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -472,6 +473,15 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
             </section>
           ) : null}
           {m.play ? <StepsCard m={m.play} ticket={m.key} now={now} /> : null}
+          {m.row.look ? (
+            <section className="tk-card">
+              <h2>{LOOK_TEXT}</h2>
+              <p>
+                <span>{blankSays(m.row.look)}: the request did not say.</span>
+                <a href={m.all}>Fill it in</a>
+              </p>
+            </section>
+          ) : null}
           <section className="tk-card">
             <h2>If {who} goes quiet</h2>
             <p>{m.chase.says}</p>

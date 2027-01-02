@@ -50,6 +50,7 @@ import { SendBackForm } from './item-send-back.tsx';
 import { ShowcaseForm, ShowcaseMark } from './item-showcase.tsx';
 import { SayForm } from './item-runs.tsx';
 import { StampForm } from './item-sections.tsx';
+import { HowItWent } from './item-crossing.tsx';
 import { CardMenu } from './item-menu.tsx';
 import type { Title } from './item-title.tsx';
 import { FeedbackForm } from './feedback-form.tsx';
@@ -419,7 +420,7 @@ export function ItemCard({ m, title, foot }: { readonly m: ItemModel; readonly t
   const bare = !bar.length && !c.note && !c.ends.length && !slotted;
   // An epic's card is a stack: where it stands is one row, and under it its place in the plan.
   const epic = !!m.epic && ((!!m.split?.epic && m.split.open > 0) || (c.at === 'shipped' && !!m.route));
-  // How its builder worked: beside where it stands while nobody is on it, in full while it is built.
+  // How its builder worked: on a row of its own while nobody is on it, in full while it is built, and beside where it stands once it is over.
   const stretches = useStretches(m.key, m.agents?.stretches ?? [], c.at);
   const over = m.cls === 'done' && !!c.row && stretches.length > 0;
   // Done and proven, how it went is its one line; work done on a word, or not proven yet, says so first.
@@ -485,7 +486,7 @@ export function ItemCard({ m, title, foot }: { readonly m: ItemModel; readonly t
         <div className="nw-row">
           <div className="nw-rt">{head}</div>
           <div className="nw-acts">{bar}</div>
-          {stretches.length ? <div className="nw-mini"><Pulse all={stretches} size="line" /></div> : null}
+          {over ? <div className="nw-mini"><Pulse all={stretches} size="line" /></div> : null}
           {ends}
         </div>
       ) : null}
@@ -557,6 +558,7 @@ export function ItemCard({ m, title, foot }: { readonly m: ItemModel; readonly t
       )}
       {c.last ? <EpicLast rows={c.last} /> : null}
       {foot}
+      {c.row && !over && stretches.length ? <HowItWent all={stretches} /> : null}
     </section>
     </MovedFoot>
   );

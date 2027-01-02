@@ -57,6 +57,22 @@ Members of the space find the same requests in the space, under **Work**. **Inco
 
 ![The queue of requests, with the time left on each](pictures/request-queue.webp)
 
+### Fill in what an email left out {#needs-a-look}
+
+An email may leave out something your team needs, such as the number of the till. If [the triage job](view:desk-with-sprout#triage-job) cannot find it in the email, the request shows **Needs a look** and names what is blank.
+
+1. On the **Desk**, the line under such a ticket says **Needs a look**. Open the ticket and press **Fill it in**. In the space, press **Work**, then **Requests that need a look** in the list of views.
+
+   ![Requests that need a look, each with what is blank](pictures/request-look-list.webp)
+
+2. What is blank is at the side, under **Needs a look**.
+
+   ![A request that needs a look, with a box for the field that is blank](pictures/request-look.webp)
+
+3. Type or pick the value, and press **Save**. Do you not know it? Ask the person who wrote.
+
+**Needs a look** goes away when nothing is blank. To fix a value the job got wrong, press **More details**, then press the value.
+
 ## Answer a ticket {#answer-a-ticket}
 
 Press **Take the next one**, or **Open** on a row. You see what was said, oldest first. The box for your answer is right under it.

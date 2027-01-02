@@ -1,11 +1,14 @@
 /**
  * What the guide's service desk pages show that no other seed holds: two
  * chats where Bob asks Sprout for something in place of the form (one a
- * help page and an open request answer, one Sprout files), and the triage
- * job put in the stores' space and not yet turned on. Each chat names a
- * request the other seeds made for Bob.
+ * help page and an open request answer, one Sprout files), the triage
+ * job put in the stores' space and not yet turned on, and two requests Bob
+ * sent by mail that need a look. Each chat names a request the other seeds
+ * made for Bob.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
+import type { Principal } from '../packages/hub/src/auth/principal.ts';
+import { put } from '../packages/hub/src/tracking/write.ts';
 import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
 import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
 import { tell } from '../packages/hub/src/templates/fixture.ts';
@@ -26,7 +29,7 @@ const said = (turn: string, text: string, ms: number): EventBody[] => [
   { kind: 'state', state: 'done' },
 ];
 
-export async function seedServiceDesk(t: TestApp, call: Call, ada: { readonly headers: Headers }, bob: Owner): Promise<void> {
+export async function seedServiceDesk(t: TestApp, call: Call, ada: { readonly headers: Headers }, bob: Owner & { readonly principal: Principal }, agent: Headers): Promise<void> {
   const chat = async (title: string, events: readonly EventBody[]): Promise<void> => {
     const c = await createConversation(t.ctx.db, bob, '', SHARED_HOST);
     await t.ctx.db.query('update sprout_conversation_rows set title = $2 where id = $1', [c.id, title]);
@@ -48,6 +51,14 @@ export async function seedServiceDesk(t: TestApp, call: Call, ada: { readonly he
     ...used('trn_reader_2', 'reader-2', 'vantage_write', { address: 'request' }, 'filed'),
     ...said('trn_reader_2', 'I sent it to **Stores** in your name: [A second card reader for the till](/w/stores/work/STO-3). It waits for Cy and Dee to say yes. You get an email at each step.', 5_000),
   ]);
-  await tell(t.ctx, bob.orgId, { name: 'triage', title: 'Triage', does: 'Sorts new requests', version: 3, runs: 'workspace', tools: 'hub at plan: hub', holds: [{ tool: 'hub', level: 'plan' }] });
+  await tell(t.ctx, bob.orgId, { name: 'triage', title: 'Triage', does: 'Sorts new requests', version: 4, runs: 'workspace', tools: 'hub at plan: hub', holds: [{ tool: 'hub', level: 'plan' }] });
   await call(ada.headers, 'POST', '/installs', { workspace: 'stores', template: 'triage', trigger: { on: 'triage', itself: true } });
+  // Bob's mail says what one costs and who his manager is for the other, and the agent fills no more than that.
+  for (const [title, body, labels] of [
+    ['A label printer for the packing table', 'Ours stopped this morning, and nobody can mend it. The same one costs $180 today.', { type: 'buy', cost: 180 }],
+    ['A taller stool for the till', 'The one we have is too low, and my back hurts by noon. My manager is dee@example.com.', { type: 'buy', manager: 'dee@example.com' }],
+  ] as const) {
+    const { key } = await put(t.ctx, bob.principal, { kind: 'STO', title, body, copied: true, mailed: true }, `desk-mail-${title}`);
+    await call(agent, 'PUT', '/items', { item: key, labels });
+  }
 }

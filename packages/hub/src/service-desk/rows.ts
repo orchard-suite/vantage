@@ -33,6 +33,8 @@ export interface DeskRow {
   readonly priority?: string;
   /** What else a row says of itself, in whole sentences. */
   readonly says?: string;
+  /** What its type asks and its mail did not say, while it needs a look (VAN-3163). */
+  readonly look?: readonly string[];
   /** Its desk, when the reader stands on more than one. */
   readonly desk?: string;
   /** Whose it is, as the hub names them; none when nobody has it. */

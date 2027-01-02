@@ -16,6 +16,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { publicBody } from './audience.ts';
 import { classOf, kindById, rootOf, type KindDef } from './kinds.ts';
+import { labelTitle } from './label-guide.ts';
 import { namedOwner, ownerKey, ownerLabels } from './owner.ts';
 import { approverLabels, byAction, typeNamed, type RequestType } from './request-types.ts';
 import { fulfilledBy } from './run-work.ts';
@@ -29,8 +30,8 @@ export interface AwaitedApprover {
   readonly name: string;
   /** Whom the hub asks for it; nobody when `blocked` says why. */
   readonly to: readonly Owner[];
-  /** Why nobody can give this yes: the approver is the asker, or the hub knows no such person or team. */
-  readonly blocked?: 'asker' | 'unknown';
+  /** Why nobody can give this yes: the approver is the asker, the hub knows no such person or team, or the label that names them is blank. */
+  readonly blocked?: 'asker' | 'unknown' | 'blank';
 }
 
 /** Where a request stands with its approvers. */
@@ -62,14 +63,14 @@ async function wordsOf(db: Db, type: RequestType, item: Pick<ItemState, 'title' 
 }
 
 /** Who a type's approvers are on one request, by the names the type or its asker gave them. */
-async function approversOf(db: Db, item: ItemState, type: RequestType): Promise<{ readonly name: string; readonly owner?: Owner }[]> {
-  const out: { name: string; owner?: Owner }[] = [];
+async function approversOf(db: Db, def: KindDef, item: ItemState, type: RequestType): Promise<{ readonly name: string; readonly owner?: Owner; readonly blank?: boolean }[]> {
+  const out: { name: string; owner?: Owner; blank?: boolean }[] = [];
   for (const a of type.approvers ?? []) {
     const label = a.startsWith(APPROVER_LABEL) ? a.slice(APPROVER_LABEL.length) : undefined;
     const said = label ? String(item.labels[label] ?? '').trim() : a;
     const owner = said && !(label && said.startsWith('team:')) ? await namedOwner(db, item.orgId, said) : undefined;
     if (owner && out.some((o) => o.owner && ownerKey(o.owner) === ownerKey(owner))) continue;
-    out.push({ name: said || `whoever the label ${label} names`, ...(owner ? { owner } : {}) });
+    out.push(said ? { name: said, ...(owner ? { owner } : {}) } : { name: labelTitle(def.labels.find((l) => l.name === label) ?? { name: label! }), blank: true });
   }
   return out;
 }
@@ -79,7 +80,7 @@ export async function approvalOf(db: Db, def: KindDef, item: ItemState): Promise
   const type = typeNamed(def, item.labels['type']);
   if (!type?.approvers?.length || !(acceptAhead(def, item.state) || (await stalled(db, def, item)))) return undefined;
   const { of, words } = await wordsOf(db, type, item);
-  const named = await approversOf(db, item, type);
+  const named = await approversOf(db, def, item, type);
   const teamIds = named.flatMap((a) => (a.owner?.kind === 'team' ? [a.owner.id] : []));
   const members = teamIds.length ? await db.query<{ team_id: string; user_id: string }>('select m.team_id, m.user_id from team_members m join users u on u.id = m.user_id where m.team_id = any($1::text[]) and u.disabled_at is null order by m.user_id', [teamIds]) : [];
   const inTeam = (team: string): string[] => members.filter((m) => m.team_id === team).map((m) => m.user_id);
@@ -90,7 +91,7 @@ export async function approvalOf(db: Db, def: KindDef, item: ItemState): Promise
   const approved: string[] = [];
   for (const a of named) {
     if (!a.owner) {
-      waits.push({ who: a.name, name: a.name, to: [], blocked: 'unknown' });
+      waits.push({ who: a.name, name: a.name, to: [], blocked: a.blank ? 'blank' : 'unknown' });
       continue;
     }
     const { owner } = a;
@@ -124,10 +125,12 @@ export function approvalSays(a: Approval | undefined): string | undefined {
   if (!a?.waits.length) return undefined;
   const left = approversLeft(a);
   const unknown = a.waits.filter((w) => w.blocked === 'unknown').map((w) => w.name);
+  const blank = a.waits.filter((w) => w.blocked === 'blank').map((w) => w.name);
   const alone = a.waits.some((w) => w.blocked === 'asker');
   return [
     ...(left ? [`It waits for ${left} to approve it.`] : []),
     ...(unknown.length ? [`Its type names ${listed(unknown)} as an approver, whom this hub does not know, so the team has to name someone else.`] : []),
+    ...(blank.length ? [`${listed(blank)} ${blank.length === 1 ? 'is' : 'are'} blank, and it needs the approval of whoever is named there.`] : []),
     ...(alone ? ['Its only approver is the person who asked for it, and nobody approves their own request, so the team has to name someone else.'] : a.askerLeftOut ? ['The person who asked for it is an approver too, and their own yes does not count.'] : []),
   ].join(' ');
 }

@@ -2,11 +2,15 @@
  * The preview hub's pieces of work that sit in an epic and in the product
  * (preview-hub.ts calls it), for the card that draws both: an epic whose
  * parts are shipped, under way, and to do, work outside it on the same
- * features, and what comes before and after. The stand-in catalog answers
+ * features, what comes before and after, and one begun that waits on another
+ * a builder is on. The stand-in catalog answers
  * the features' names, guide pages, and product.
  */
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
+import { createConversation } from '../packages/hub/src/sprout/store.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
+import { seedWorked } from './preview-seed-stretches.ts';
 
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 
@@ -57,7 +61,7 @@ Read the price from the one price list. The printer's address is in the store's 
 const SHIPPED = ['Every store reads one price list', 'A tag prints on the shelf printer', 'A tag shows the unit price', 'A sale tag ends by itself at closing', 'A clerk finds a product by its barcode', 'Old tags leave the print line', 'A tag names its store', 'A store sees how many tags are old'];
 const LATER = ['A clerk walks the aisle in the best order', 'A shopper reads a tag in large print', 'A tag that fails to print says why', 'A store manager sees tags by aisle', 'A new store gets every tag on its first day'];
 
-export async function seedCrossing(t: TestApp, call: Call, ada: { readonly headers: Record<string, string>; readonly email: string }): Promise<void> {
+export async function seedCrossing(t: TestApp, call: Call, ada: { readonly id: string; readonly headers: Record<string, string>; readonly email: string }): Promise<void> {
   const file = async (title: string, more: Record<string, unknown> = {}): Promise<string> => ((await call(ada.headers, 'PUT', '/items', { kind: 'PRC', title, owner: ada.email, ...more })) as { key: string }).key;
   const on = (feature: string, more: Record<string, string> = {}) => ({ type: 'story', feature, ...more });
   const epic = await file('Every price a shopper sees in a store is right', { labels: { type: 'story' } });
@@ -71,6 +75,7 @@ export async function seedCrossing(t: TestApp, call: Call, ada: { readonly heade
     await part('A clerk prints one aisle of tags at a time', on(TAGS!), { body: BODY }),
   ];
   const more = await Promise.all(Array.from({ length: 11 }, (_, i) => file(`A shelf tag reads well in aisle ${i + 2}`, { labels: on(TAGS!) })));
+  const onTags = on(TAGS!);
   const waits = (key: string, target: string): Promise<unknown> => call(ada.headers, 'POST', `/items/${key}/links`, { rel: 'waits-on', target });
   await waits(scan, shipped[0]!);
   await waits(waiting, scan);
@@ -81,4 +86,18 @@ export async function seedCrossing(t: TestApp, call: Call, ada: { readonly heade
   await set([...shipped, ...more, done], 'done', 'done');
   await set([...later, scan, waiting], 'ready', 'not-started');
   await set([epic, working], 'building', 'in-progress');
+  // Begun, and made to wait on the work a builder is on: its start stands, so it goes on by itself.
+  const begun = async (title: string, target: string): Promise<void> => {
+    const key = await part(title, { ...onTags, size: 'S' }, { body: BODY });
+    await set([key], 'resting', 'in-progress');
+    const [item] = await t.ctx.db.query<{ id: string }>('select id from item_rows where key = $1', [key]);
+    const chat = await createConversation(t.ctx.db, { orgId: DEFAULT_ORG, userId: ada.id }, '', SHARED_HOST, undefined, undefined, { id: item!.id, works: 'start' });
+    await seedWorked(t.ctx.db, chat.id, [{ ago: 290, minutes: 62, steps: [40, 16, 14, 18, 26, 12, 22, 8, 8, 6, 10, 14, 3], asked: 'Should a tag that fails twice ring at the desk?' }, { ago: 68, minutes: 23, steps: [18, 9, 14, 6, 2] }]);
+    await t.ctx.db.query("update sprout_conversation_rows set state = 'done', ended_at = now() - interval '45 minutes', state_at = now() - interval '45 minutes' where id = $1", [chat.id]);
+    await t.ctx.db.query("update item_rows set go = jsonb_build_object('by', $2::text, 'at', now() - interval '300 minutes', 'position', 1, 'seat', 'app-builder') where key = $1", [key, ada.id]);
+    await waits(key, target);
+    await t.ctx.db.query("update item_events set at = now() - interval '45 minutes' where item_id = $1 and type = 'linked' and data ->> 'rel' = 'waits-on'", [item!.id]);
+  };
+  await t.ctx.db.query("update item_rows set claim_agent = 'claude', claim_until = now() + interval '12 hours' where key = $1", [working]);
+  await begun('A tag that fails twice asks a clerk for help', working);
 }

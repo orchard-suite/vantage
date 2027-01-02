@@ -318,7 +318,9 @@ describe('an eval run of main', () => {
     const failed = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, score: undefined, runs: 0, bar: 0.5, ok: false }));
     const text = heldItem('1234567890abcdef', undefined, [], failed, '~/.cache/vantage/eval-run/reports/x');
     expect(text).toContain(`title: "${HELD_TITLE}"`);
-    expect(text).toContain('found 5 cases below their own recent scores');
+    expect(text).toContain('Today 5 jobs came out worse than before');
+    // The hub refuses a person words only a builder knows, and then nobody hears of the hold: they all stand in the agent's section.
+    expect(text.slice(0, text.indexOf('## For the agent')).replace(/^---[\s\S]*?\n---\n/, '')).not.toMatch(/`|eval|commit|VAN-/);
     expect(text).toContain('- `a` scored nothing over 0 runs. Its bar is 0.50.');
     expect(text).toContain('short: Evals fell at 12345678');
   });
@@ -327,7 +329,7 @@ describe('an eval run of main', () => {
     const failed = [{ name: 'a', score: 0.3, runs: 3, bar: 0.7, ok: false }];
     const item = heldItem('1234567890abcdef', undefined, ['skills/decide/SKILL.md'], failed, '~/reports');
     const block = parseProposal(proposalOf('shop/work/shop-roadmap', item));
-    expect(block.changes).toEqual([{ id: 'a', do: 'create', kind: 'shop/work/shop-roadmap', title: HELD_TITLE, labels: { size: 'S', short: 'Evals fell at 12345678', priority: 'high' }, body: item.slice(item.indexOf('---\n', 4) + 4).trim() }]);
+    expect(block.changes).toEqual([{ id: 'a', do: 'create', kind: 'shop/work/shop-roadmap', title: HELD_TITLE, labels: { type: 'bug', size: 'S', short: 'Evals fell at 12345678', priority: 'high' }, body: item.slice(item.indexOf('---\n', 4) + 4).trim() }]);
     expect(block.holds).toBe(HELD_HOLDS);
   });
 });

@@ -4,6 +4,7 @@
  * of the acts a person says another way than the work type does.
  */
 import { whenText } from '../day.ts';
+import { ordinal } from '../text/ordinal.ts';
 import type { ItemFacts } from './item-acts.ts';
 import type { QuestionCard } from '../tracking/questions.ts';
 import type { RunOutcome } from '../tracking/run-shape.ts';
@@ -14,8 +15,8 @@ const PLACES = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'sev
 /** A count that opens a sentence: "Two", and digits past twelve. */
 export const num = (n: number): string => COUNTS[n] ?? String(n);
 
-/** A place in a row: "second", and "try 11" reads as "11th". */
-export const nth = (n: number): string => PLACES[n] ?? `${n}th`;
+/** A place in a row: "second", and digits past ten: "31st". */
+export const nth = (n: number): string => PLACES[n] ?? ordinal(n);
 
 /** What several open asks come to: the answers they need, and the steps. */
 export function asksOf(cards: readonly QuestionCard[]): string {
@@ -54,6 +55,8 @@ export function shapes(open: NonNullable<ItemFacts['sprout']>['open']): string {
 export const WORDS = {
   /** Start past what it waits on. */
   anyway: 'Start this one anyway',
+  /** Start work again past what it waits on, though it goes on by itself. */
+  past: 'Start it anyway',
   /** Start it now, though it is in line and would start by itself. */
   ahead: 'Start ahead of its turn',
   /** Start work that landed already: the builder proves each open line first. */

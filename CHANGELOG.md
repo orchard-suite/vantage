@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.197.0](https://github.com/orchard-suite/vantage/compare/v11.196.4...v11.197.0) (2027-01-02)
+
+### Features
+
+* **vantage:** fill in a mailed request from its own words ([876cbad](https://github.com/orchard-suite/vantage/commit/876cbadbe3c1b6ed57bbfc3c739cd0a8f23e5466))
+
+## [11.196.4](https://github.com/orchard-suite/vantage/compare/v11.196.3...v11.196.4) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** keep a customer's words theirs ([ddef082](https://github.com/orchard-suite/vantage/commit/ddef08256047261086221648ba4e347e28eb7721))
+
+## [11.196.3](https://github.com/orchard-suite/vantage/compare/v11.196.2...v11.196.3) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** say 31st, never 31th ([62a1ef0](https://github.com/orchard-suite/vantage/commit/62a1ef046d41e5816acd5805e535faf70a24d229))
+* **vantage:** call a parent by its own type ([cca942b](https://github.com/orchard-suite/vantage/commit/cca942b62f72dd2ac5dc5bfc615a3d7426d3af2a))
+
+## [11.196.2](https://github.com/orchard-suite/vantage/compare/v11.196.1...v11.196.2) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** say a held plugin in plain words ([b733081](https://github.com/orchard-suite/vantage/commit/b733081836c7e1938ea419e7c93f40f1d5204cef))
+
+## [11.196.1](https://github.com/orchard-suite/vantage/compare/v11.196.0...v11.196.1) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** say when waiting work restarts alone ([642387f](https://github.com/orchard-suite/vantage/commit/642387fe4f5e855bc6f0ca49bb118721be2d9e23))
+
 ## [11.196.0](https://github.com/orchard-suite/vantage/compare/v11.195.0...v11.196.0) (2027-01-02)
 
 ### Features

@@ -6,6 +6,7 @@
  * the choice stands with no number.
  */
 import { chipsIn, judged, leavesAside, OPEN, picked, readQuery, rowsIn, ticked, viewNamed, type Chip } from '../../../../hub/src/web/orchestrate-filter.ts';
+import { LOOK_TEXT } from '../../../../hub/src/tracking/look-shape.ts';
 import type { OrchestratePage } from '../../../../hub/src/web/orchestrate-page-model.ts';
 import type { WorkRow } from '../../../../hub/src/web/orchestrate-work-model.ts';
 import { PRIORITIES, STAND_WORD } from '../../../../hub/src/web/worklist-model.ts';
@@ -19,6 +20,8 @@ export const MAP_FIELDS: readonly Field[] = ['type', 'priority', 'size', 'start'
 /** Lists that take several picks; in any other, one takes the place of another. */
 export const SEVERAL: ReadonlySet<Field> = new Set(['start', 'type', 'priority', 'size', 'tag']);
 
+/** The facts a row in hand says of itself. */
+const LOCAL: ReadonlySet<string> = new Set(['freed', 'needs-look']);
 const DAY_MS = 86_400_000;
 const back = (today: string, days: number): string => new Date(Date.parse(`${today}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
 const DAYS: readonly (readonly [string, string])[] = [['today', 'Today'], ['-7d', 'Last 7 days'], ['-30d', 'Last 30 days']];
@@ -60,7 +63,7 @@ function left(p: OrchestratePage, field: Field, at: ChoiceAt, today: string): { 
   const answered = w.filter.query === at.rest && w.filter.keys !== undefined;
   // Work set aside is a choice of State only once something asks for it.
   const rows = [...rowsIn(w.rows, { query: at.rest, ...(at.rule ? { view: at.rule } : {}), ...(p.program ? { program: p.program } : {}), who: w.askers }, answered ? new Set(w.filter.keys) : undefined, today), ...(w.filter.query === at.rest ? (w.filter.extra ?? []).filter((r) => !p.program || r.lane === p.program) : [])];
-  const open = !!q && q.clauses.some((c) => !c.not && (c.field === 'state' || c.field === 'start' || (c.field === 'is' && c.value === 'freed')));
+  const open = !!q && q.clauses.some((c) => !c.not && (c.field === 'state' || c.field === 'start' || (c.field === 'is' && LOCAL.has(c.value))));
   const sure = answered || at.rest === OPEN ? !w.filter.more || at.rest === OPEN : open && rows.every((r) => judged(r, q!, today, w.askers) !== undefined);
   return { rows: field === 'start' && leavesAside(q) ? rows.filter((r) => r.state !== 'aside') : rows, sure };
 }
@@ -216,6 +219,7 @@ export function chipText(p: OrchestratePage, c: Pick<Chip, 'field' | 'value' | '
   if (field === 'ref' && value === '*') return 'Has an outside link';
   if (field === 'kind' && value === 'insight') return 'Found by: machines';
   if (field === 'is' && value === 'freed') return 'Just came free';
+  if (field === 'is' && value === 'needs-look') return `${not}${LOOK_TEXT}`;
   const words = wordsOf(p, field, value, today);
   const lead = field === 'state' ? 'State' : (FIELD_WORD[field as Field] ?? cap(field));
   return `${not}${lead}: ${words.slice(0, NAMED).join(', ')}${words.length > NAMED ? ` +${words.length - NAMED}` : ''}`;

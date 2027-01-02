@@ -10,6 +10,7 @@ import { APPROVER_LABEL } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { badRequest, forbidden } from '../http.ts';
 import type { KindDef, KindRow } from './kinds.ts';
+import { filedBare } from './needs-look.ts';
 import { namedOwner } from './owner.ts';
 import type { PutInput } from './write.ts';
 import type { LabelValue, Owner } from './state.ts';
@@ -54,14 +55,17 @@ export async function typeOwner(db: Db, orgId: string, def: KindDef, labels: Rea
 /**
  * Holds the approver an asker names to a person who can answer: someone in
  * the organization, and never the asker. `set` is what this write says; on
- * a change, only a label it touches is judged.
+ * a change, only a label it touches is judged, and one left blank on an
+ * item filed with no type stands: its words named nobody, and its approval
+ * holds it until a person does (VAN-3163).
  */
-export async function checkNamedApprovers(db: Db, orgId: string, def: KindDef, labels: Readonly<Record<string, LabelValue | null>>, askerId: string | null, set: Readonly<Record<string, unknown>> = { type: true }): Promise<void> {
+export async function checkNamedApprovers(db: Db, orgId: string, def: KindDef, labels: Readonly<Record<string, LabelValue | null>>, askerId: string | null, set: Readonly<Record<string, unknown>> = { type: true }, itemId?: string): Promise<void> {
   const type = typeNamed(def, labels['type']);
   if (!type) return;
   for (const name of approverLabels(type)) {
     if (set['type'] === undefined && set[name] === undefined) continue;
     const said = String(labels[name] ?? '').trim();
+    if (!said && itemId && (await filedBare(db, itemId))) continue;
     if (!said) throw badRequest(`a request of type ${type.name} names who approves it: put their email in the label ${name}`);
     const who = said.startsWith('team:') ? undefined : await namedOwner(db, orgId, said);
     if (!who) throw badRequest(`the label ${name} names who approves this request, and this organization has no person ${said}; name them by email`);

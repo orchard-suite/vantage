@@ -53,6 +53,9 @@ export interface RowFact {
 /** The tone of each word a chip reads, so two types a person reads as one word are one color. */
 const TONES: Readonly<Record<string, TypeTone>> = { feature: 'feature', 'user story': 'story', bug: 'bug', defect: 'bug' };
 
+/** Whether an item is an epic: it holds parts, it is part of nothing its reader sees, and it is no goal. */
+export const isEpic = (r: { readonly partsTotal: number; readonly chain: readonly unknown[] }, root: string | null): boolean => r.partsTotal > 0 && !r.chain.length && root !== 'goal';
+
 /** The chip a type label reads as: the label in a capital word; else the job's word for a kind that is not work (a request, a goal), and Work for work. */
 export function typeOf(label: unknown, kindName: string, root: string | null, epic: boolean): RowFact['type'] {
   if (epic) return { text: 'Epic', tone: 'epic' };
