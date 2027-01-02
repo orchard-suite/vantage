@@ -131,7 +131,7 @@ export async function mailOwed(ctx: AppContext, p: Principal, desks: readonly My
 }
 
 /** The first answer each desk promises a customer, who is in the last of its groups, as anyone no other holds is; none where it promises no time. */
-async function promisedBy(db: Db, desks: readonly MyDesk[]): Promise<Map<string, number>> {
+export async function promisedBy(db: Db, desks: readonly MyDesk[]): Promise<Map<string, number>> {
   const all = await Promise.all(desks.map(async (d) => [d.id, spaceLanes(await workspaceById(db, d.id)).at(-1)?.targets?.answer] as const));
   return new Map(all.flatMap(([id, hours]) => (hours === undefined ? [] : [[id, hours * 3_600_000] as const])));
 }

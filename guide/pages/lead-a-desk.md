@@ -21,6 +21,8 @@ Do you work two desks? Press the name of the desk beside the title, and pick the
 
 These numbers help you share the work. They do not say who works well. One hard ticket can take a whole day.
 
+Press a name to see [how that person works the list](view:desk-numbers#one-person).
+
 ## Give out what nobody has {#give-out}
 
 The person who runs the desk can do this.
@@ -80,6 +82,7 @@ Only the person who runs the desk sees **Look at these today**. Each line says w
 | A customer wrote three times or more this week | Look at their tickets together. Often one problem is behind them |
 | Callers wait longer than you promised | Ask someone to call them now |
 | Calls rang nobody at the same hour | Change who answers the phones then |
+| You have solved tickets left to read this week | Open one, and see how it went. Your Playbook says how many |
 
 Is the list empty? Then go and do something else.
 

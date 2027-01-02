@@ -8,12 +8,14 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { isAgent } from '../auth/principal.ts';
 import { whenText } from '../day.ts';
+import type { Db } from '../db/db.ts';
 import { badRequest, forbidden } from '../http.ts';
 import type { Found } from '../tracking/access.ts';
 import { checkedStep, type NextStep } from '../tracking/next-step.ts';
 import { ownership } from '../tracking/ownership.ts';
 import { isRequest } from '../tracking/risk.ts';
 import type { EventData, ItemState } from '../tracking/state.ts';
+import { ownPick } from './picks.ts';
 import { desksOf, works } from './roster.ts';
 import { chaseAt } from './playbook/answers.ts';
 
@@ -27,6 +29,8 @@ export interface Then {
 export interface Beside {
   readonly events: readonly { readonly id: string; readonly data: EventData }[];
   readonly said: string;
+  /** What the same write keeps of it. */
+  readonly keep?: (tx: Db) => Promise<unknown>;
 }
 
 const NONE = (): Beside => ({ events: [], said: '' });
@@ -43,9 +47,12 @@ export async function replied(ctx: AppContext, p: Principal, f: Found, say: { re
   if (say.then?.what === 'write' && !say.then.at) throw badRequest('then.at says when you write again');
   const now = Date.now();
   const step = say.then && checkedStep(say.then.what, say.then.at ?? new Date(await chaseAt(ctx.db, p.orgId, f.item.workspaceId, f.item.labels['priority'], now)).toISOString(), now);
+  const me = { kind: 'user' as const, id: p.userId };
+  const pick = say.toAsker ? await ownPick(ctx, p, f, me) : undefined;
   return (s) => {
-    const takes = say.toAsker && !isAgent(p) && !s.owner ? ownership(s, { kind: 'user', id: p.userId }, undefined, undefined).events : [];
+    const takes = say.toAsker && !isAgent(p) && !s.owner ? ownership(s, me, undefined, undefined).events : [];
     return {
+      ...(takes.length && pick ? { keep: (tx: Db) => pick(tx, s) } : {}),
       events: [...takes, ...(step ? [{ id: s.id, data: { type: 'next' as const, step } }] : [])],
       said: `${takes.length ? ', and it is yours' : ''}${step ? (step.what === 'write' ? `; you write again by ${whenText(step.at)}` : `; it waits for whoever asked until ${whenText(step.at)}`) : ''}`,
     };

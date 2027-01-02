@@ -911,6 +911,19 @@ features:
     - POST /api/v1/service-desk/give
     - GET /api/v1/service-desk/team/:space
     pages: ['/desk/team/:space?']
+- id: desk-numbers
+  title: The numbers of a desk
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - PUT /api/v1/service-desk/monthly
+    - PUT /api/v1/service-desk/note
+    - GET /api/v1/service-desk/numbers/:space
+    - GET /api/v1/service-desk/numbers/:space/cases
+    - GET /api/v1/service-desk/numbers/:space/person/:person
+    pages: ['/desk/numbers/:space?', /desk/team/:space/:person]
+    jobs: [desk-monthly]
 - id: desk-playbook
   title: The Playbook of a desk
   domain: desk

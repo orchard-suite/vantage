@@ -11,6 +11,8 @@ type Thing = { readonly blueprint: string; readonly key: string; readonly title:
 type Filter = { readonly and?: readonly Filter[]; readonly or?: readonly Filter[]; readonly relation?: string; readonly target?: string; readonly field?: string; readonly op?: string; readonly value?: unknown; readonly search?: string };
 
 const CATALOG = 'https://catalog.example.com';
+/** The support desk's own address (preview-seed-support.ts). */
+export const SUPPORT_MAIL = 'shop-support@example.com';
 /** Ada, as the catalog knows her. */
 const ME = 'ada@example.com';
 
@@ -79,7 +81,24 @@ const support: readonly Made[] = SUPPORT.flatMap(([h, taken, lost]) => [
   ...Array.from({ length: lost }, (_, i): Made => ({ min: back(WORKED[(i + 1) % 4]!, h, 9 + i * 13), line: 'support', number: `+1312555${String(170 + i)}`, back: { min: back(WORKED[(i + 1) % 4]!, h + 1, 20), how: 'called_back', by: 'Gus', talk: 200 } })),
 ]);
 
+/** The support line in the two months before that week: three or four calls a working day, mostly taken. */
+const earlier: readonly Made[] = Array.from({ length: 52 }, (_, i) => 8 + i)
+  .filter((d) => new Date(T0 - d * DAY * 60_000).getUTCDay() !== 0)
+  .flatMap((d) =>
+    Array.from({ length: 3 + (d % 2) }, (_, i): Made => {
+      const n = d * 5 + i * 3;
+      const min = back(d, 9 + i * 2, (n * 7) % 50);
+      const from = ({ 0: 'acme', 2: 'umbrella', 4: 'globex', 7: 'acme', 9: 'initech-east', 12: 'umbrella' } as Record<number, string>)[n % 14];
+      const whose = from ? { from } : { number: `+1312555${String(200 + n)}` };
+      const by = ['Gus', 'Fay', 'Gus', 'Sam', 'Fay', 'Gus'][n % 6]!;
+      if (n % (d > 30 ? 6 : 9) !== 4) return { min, line: 'support', ...whose, by, talk: 120 + ((n * 37) % 400), rang: [...new Set([by, n % 2 ? 'Gus' : 'Sam'])] };
+      const how = n % 4 === 3 ? 'caller_returned' : 'called_back';
+      return { min, line: 'support', ...whose, rang: n % 2 ? ['Sam'] : [], back: { min: min + (n % 5 === 0 ? 95 : 25), how, by: 'Gus', talk: 240 } };
+    }),
+  );
+
 const CALLS: readonly Made[] = [
+  ...earlier,
   ...support,
   // The support line this morning, with Gus on a call now.
   { min: -128, line: 'support', from: 'globex', by: 'Fay', talk: 300, rang: ['Gus', 'Fay'] },
@@ -143,6 +162,20 @@ const mail = (key: string, min: number, to: string, from: string, of: string, su
   relations: { store: [store(of)], contact: [ref('store_contact', `${from.toLowerCase()}-${of}`, `${from} Sample`)] },
 });
 
+/** Twelve weeks of customer mail: more of it reaches the desk's own address each week, and what came to one person was answered by them (VAN-3224). */
+const WRITERS: readonly (readonly [who: string, of: string])[] = [['Bob', 'acme'], ['Dee', 'umbrella'], ['Bob', 'acme'], ['Eve', 'initech-east'], ['Bob', 'acme'], ['Dee', 'umbrella'], ['Cy', 'globex']];
+const SUBJECTS = ['A new clerk starts Monday', 'The receipt is cut off', 'Two prices on one shelf', 'The morning count', 'Who do we call on Sunday?'];
+const wrote: readonly Thing[] = Array.from({ length: 167 }, (_, i) => {
+  const min = back(84 - Math.floor(i / 2), i % 2 ? 14 : 9, (i * 11) % 50);
+  const [who, of] = WRITERS[i % WRITERS.length]!;
+  const shared = (i * 37) % 100 < 14 + i * 0.32 + (of === 'acme' ? 12 : 0);
+  const to = ['gus', 'fay', 'sam'][i % 3]!;
+  const address = `${who.toLowerCase()}@example.com`;
+  const fields = { message_id: `<wrote-${i}@${of}.example>`, received_at: at(min), direction: 'inbound', sender: address, outside: [address], mailboxes: [shared ? SUPPORT_MAIL : `${to}@example.com`], subject: SUBJECTS[i % SUBJECTS.length] };
+  const answer: Thing = { blueprint: 'customer_mail', key: `answer-${i}`, title: 'RE', fields: { message_id: `<answer-${i}@example.com>`, received_at: at(Math.min(min + (i % 6 === 0 ? 1500 : 45), -1)), direction: 'outbound', sender: `${to}@example.com`, outside: [address], mailboxes: [`${to}@example.com`], subject: `RE: ${SUBJECTS[i % SUBJECTS.length]}` }, relations: {} };
+  return [{ blueprint: 'customer_mail', key: `wrote-${i}`, title: SUBJECTS[i % SUBJECTS.length]!, fields, relations: { store: [store(of)], contact: [] } }, answer];
+}).flat();
+
 /** Whether someone of the support desk is free, as the phone system last said (VAN-5108). */
 const presence = (name: string, status: string, since: number): Thing => ({ blueprint: 'presence', key: name.toLowerCase(), title: name, fields: { address: `${name.toLowerCase()}@example.com`, status, since: at(since), read_at: at(600) }, relations: {} });
 
@@ -151,6 +184,7 @@ const THINGS: Thing[] = [
   presence('Fay', 'free', -20),
   mail('mail-1', -36, 'gus', 'Dee', 'umbrella', 'Card reader shows an error'),
   mail('mail-2', -95, 'fay', 'Sam', 'acme', 'RE: Two counts each night'),
+  ...wrote,
   ...QUEUES,
   ...CALLS.map(callOf),
   ...Object.keys(STORES).map((k): Thing => ({ blueprint: 'store', key: k, title: STORES[k]!, fields: { phones: [NUMBERS[k]], shared_phones: k === 'hooli-south' ? [HOOLI] : [] }, relations: {} })),
