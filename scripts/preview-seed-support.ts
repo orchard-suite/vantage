@@ -9,6 +9,7 @@
 import type { Principal } from '../packages/hub/src/auth/principal.ts';
 import { dayOf } from '../packages/hub/src/day.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
+import { followUp } from '../packages/hub/src/tracking/follow-job.ts';
 import { ask } from '../packages/hub/src/tracking/questions.ts';
 import { SUPPORT_MAIL } from './preview-seed-calls.ts';
 import { STORE_LANE } from './preview-seed-contacts.ts';
@@ -27,7 +28,7 @@ kind:
     - { name: priority, type: choice, title: Priority, choices: [Low, Normal, High] }
   types:
     - { name: problem, title: Something is broken, nature: problem, hint: "A screen, a till, or a printer does not work." }
-    - { name: question, title: A question, nature: question, hint: You want an answer. }
+    - { name: question, title: A question, nature: question, hint: You want an answer., follow_up: { days: 1, tries: 2 } }
     - { name: change, title: A change, nature: change, hint: You want something added or moved. }
     - { name: refund, title: Money back, nature: problem, hint: You paid too much or for the wrong thing., reply_approvers: [hal@example.com] }
 views: []
@@ -58,7 +59,7 @@ interface Filed {
   /** What its person wrote as they solved it, and whether the customer said yes to it already. */
   readonly solved?: { readonly note: string; readonly yes?: true };
   /** What its person asked the customer, who has not answered. */
-  readonly asks?: { readonly header: string; readonly why: string; readonly question: string };
+  readonly asks?: { readonly header: string; readonly why: string; readonly question: string; /** How many minutes ago it was asked, when their time to answer is up. */ readonly told?: number };
 }
 
 const DAY = 1440;
@@ -71,7 +72,7 @@ const TICKETS: readonly Filed[] = [
   { by: 'cy', title: 'The scale at the deli reads high', body: 'It is off by a few grams.', type: 'problem', ago: DAY * 4, has: 'gus', said: 'Press the zero key with nothing on it. Does it hold?', then: { what: 'wait', hours: 0.5 }, told: 3 * DAY },
   { by: 'dee', title: 'The gift card page is slow', body: 'It takes a minute to open.', type: 'problem', ago: DAY, has: 'gus', said: 'Which store are you in when it is slow?', then: { what: 'wait', hours: 30 } },
   { by: 'bob', title: 'Move the returns desk to the front till', body: 'People wait in two lines now.', type: 'change', ago: 2 * DAY, has: 'gus', said: 'Yes, we can move it.', asks: { header: 'Which till takes the returns?', why: 'Two tills stand at the front.', question: 'Which till should take the returns?' } },
-  { by: 'dee', title: 'A clerk cannot see the stock page', body: 'It says the page is not for them.', type: 'question', ago: 2 * DAY + 60, has: 'fay', said: 'I can open it for them.', asks: { header: 'Who is the clerk?', why: 'I open the page for one person at a time.', question: 'What is the email address of the clerk?' } },
+  { by: 'dee', title: 'A clerk cannot see the stock page', body: 'It says the page is not for them.', type: 'question', ago: 5 * DAY + 60, has: 'fay', said: 'I can open it for them.', asks: { header: 'Who is the clerk?', why: 'I open the page for one person at a time.', question: 'What is the email address of the clerk?', told: 5 * DAY } },
   { by: 'eve', title: 'The receipt printer is out of ink', body: 'The last receipts are too light to read.', type: 'problem', ago: 2 * DAY, has: 'gus', solved: { note: 'A new ribbon came this morning, and the receipts are dark again.', yes: true } },
   { by: 'dee', title: 'The back door scanner beeps all day', body: 'It beeps each time someone walks by.', type: 'problem', ago: 2 * DAY, has: 'fay', solved: { note: 'I turned it away from the hall, so it only sees the door.' } },
   { by: 'bob', title: 'The stock count is one short', body: 'Every night it says one less than we have.', type: 'problem', ago: DAY + 200, has: 'sam', said: 'I see it too. I will look at what changed.', then: { what: 'write', hours: 5 } },
@@ -145,6 +146,11 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
         if (f.solved.yes) await call(press(customers[f.by]), 'POST', `/items/${key}/answer`, { option: 'Yes, it did' });
       }
       if (f.asks) await ask(t.ctx, { ...who.principal, via: 'session' }, key, f.asks.question, crypto.randomUUID(), { header: f.asks.header, why: f.asks.why, words: true });
+      if (f.asks?.told) {
+        await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type in ('asked', 'noted')", [row!.id, f.asks.told]);
+        await db.query("update item_rows set questions = (select jsonb_agg(jsonb_set(q, '{at}', to_jsonb(((q ->> 'at')::timestamptz - $2 * interval '1 minute')::text))) from jsonb_array_elements(questions) q) where id = $1", [row!.id, f.asks.told]);
+        await followUp(t.ctx, ada.principal.orgId, { item: row!.id });
+      }
     }
     await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type = 'created'", [row!.id, f.ago]);
     if (f.has) {

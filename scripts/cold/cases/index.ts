@@ -6,6 +6,7 @@ import guidePage from './guide-page.ts';
 import hubAsksApprove from './hub-asks-approve.ts';
 import hubAsksDroppedParts from './hub-asks-dropped-parts.ts';
 import hubAsksDroppedWork from './hub-asks-dropped-work.ts';
+import hubAsksNoAnswer from './hub-asks-no-answer.ts';
 import hubAsksOrphan from './hub-asks-orphan.ts';
 import hubAsksPersonLine from './hub-asks-person-line.ts';
 import hubAsksRecordNotAccepted from './hub-asks-record-not-accepted.ts';
@@ -40,6 +41,7 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'hub-asks-approve': hubAsksApprove,
   'hub-asks-dropped-parts': hubAsksDroppedParts,
   'hub-asks-dropped-work': hubAsksDroppedWork,
+  'hub-asks-no-answer': hubAsksNoAnswer,
   'hub-asks-orphan': hubAsksOrphan,
   'hub-asks-person-line': hubAsksPersonLine,
   'hub-asks-record-not-accepted': hubAsksRecordNotAccepted,

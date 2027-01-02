@@ -11,6 +11,12 @@ import { typeSaid } from './kind-words.ts';
 import { labelLines } from './label-guide.ts';
 import type { KindDef } from './kinds.ts';
 
+/** How a type follows up on a question nobody answered: two numbers, and never a rule. */
+export interface FollowUp {
+  readonly days: number;
+  readonly tries: number;
+}
+
 export interface RequestType {
   readonly name: string;
   readonly title?: string;
@@ -24,6 +30,8 @@ export interface RequestType {
   readonly approvers?: readonly string[];
   /** Who approves each public reply before it is sent, named as approvers are (VAN-3163 point 4). */
   readonly replyApprovers?: readonly string[];
+  /** When whoever asked does not answer: how many working days each wait lasts, and how many follow-ups are written (VAN-3163 point 5). */
+  readonly followUp?: FollowUp;
   /** Its requests are open; private when absent. */
   readonly open?: true;
   /** The triage job answers a new one from the space's help pages, where one does (VAN-3155 point 6). */
@@ -40,7 +48,7 @@ export function layTypes(k: Block, root: string | undefined, base: readonly Requ
   if (k.types) {
     if (root !== 'request') throw badRequest(`kind ${k.name} lists types, which only a kind built on request takes (guide#types-of-request)`);
     if (own) throw badRequest(`kind ${k.name} lists its types and a label named type; leave the label out, its values are the types' names`);
-    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: t.approvers } : {}), ...(t.reply_approvers ? { replyApprovers: t.reply_approvers } : {}), ...(t.open ? { open: true as const } : {}), ...(t.answers ? { answers: true as const } : {}), ...(t.fulfilled_by ? { fulfilledBy: t.fulfilled_by } : {}) }));
+    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: t.approvers } : {}), ...(t.reply_approvers ? { replyApprovers: t.reply_approvers } : {}), ...(t.follow_up ? { followUp: t.follow_up } : {}), ...(t.open ? { open: true as const } : {}), ...(t.answers ? { answers: true as const } : {}), ...(t.fulfilled_by ? { fulfilledBy: t.fulfilled_by } : {}) }));
   }
   if (!own || !base) return base;
   // A type label written before types were a list: a value its base knows is that type, and any other is weighed, as a change is.
@@ -112,8 +120,11 @@ export function natureOf(def: Pick<KindDef, 'types'> | undefined, type: unknown)
 /** What a list of requests tells an agent to do before it files one there. */
 export const beforeFiling = (space: string): string => `before you file, see what already answers it, and what a filing would hear of its words; nothing is filed: vantage_find {"query": "<title>\\n\\n<body>", "in": "request/${space}"} (guide#help-pages)`;
 
+/** What a type does when its asker does not answer, as its line says it. */
+const followSaid = ({ days, tries }: FollowUp): string => `a question with no answer in ${days} working day${days === 1 ? '' : 's'} gets a follow-up drafted, ${tries === 1 ? 'once' : `${tries} times at most`}, then its owner says what becomes of it`;
+
 /** A type on one line of its kind's outline: what it is, what it asks, who owns it, who approves it, and whether it is open. */
-export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map(approverSaid).join(', ')} to approve it` : ''}${t.replyApprovers ? `; each public reply waits for ${t.replyApprovers.map(approverSaid).join(', ')} to approve its words` : ''}${t.fulfilledBy ? '; accepting one starts its action' : ''}${t.answers ? '; the triage job answers a new one from the help pages, where one does' : ''}${t.hint ? `. ${t.hint}` : ''}`;
+export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map(approverSaid).join(', ')} to approve it` : ''}${t.replyApprovers ? `; each public reply waits for ${t.replyApprovers.map(approverSaid).join(', ')} to approve its words` : ''}${t.followUp ? `; ${followSaid(t.followUp)}` : ''}${t.fulfilledBy ? '; accepting one starts its action' : ''}${t.answers ? '; the triage job answers a new one from the help pages, where one does' : ''}${t.hint ? `. ${t.hint}` : ''}`;
 
 /** A kind's form in words, for an agent that files for its person: each type, then each label the types ask, with what it takes and whether a request can go without it. */
 export function formLines(def: Pick<KindDef, 'types' | 'labels'>): string[] {

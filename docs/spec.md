@@ -5830,7 +5830,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   answer would change today (`facts.ts`); the team reads the same answers
   as sentences. A team space with no desk answers the parts that hold for
   any team. As text it is `playbook/<space>`, read and changed with the
-  five verbs.
+  five verbs. Where the catalog's phone queues say when they are open and
+  which days they are closed, the question of the desk's hours opens with
+  that filled in, and a holiday the desk does not keep stands on its
+  manager's Team page until it does (VAN-3224, `playbook/phone-hours.ts`).
 - **Steps for what comes back** (`playbook/plays.ts`). A Playbook keeps
   lists of steps, each for one thing that goes wrong and for the types
   of request it names. A ticket finds its list by its type and its words,
@@ -5873,6 +5876,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   yes to its words (`tracking/reply-approvals.ts`). A draft thrown away
   keeps its words in the history, and a kind's `#drafts` part counts what
   became of each (`tracking/draft-count.ts`).
+- **Follow-ups** (VAN-3163 point 5). A type may say how many working days
+  a question waits on the asker and how many times to try
+  (`follow_up: { days, tries }`). Each request of such a type that waits
+  has one delayed job (`follow-up`, `tracking/follow-job.ts`), at the
+  moment its days are up. When it fires it works the wait out again from
+  the request's log, by the reading that gives a ticket its next step
+  (`service-desk/step.ts`), in working time alone. It then writes one
+  follow-up as a draft (`service-desk/follow-words.ts`), from what the
+  asker can read and the help pages that fit, or in the hub's own plain
+  words where no model may write. Nothing goes out before a person's Send.
+  The asker's word takes back what stands, in its own write
+  (`tracking/follow-stand.ts`). After the last one the hub asks the owner:
+  ask again, resolve it, or withdraw it. No state is added. For its type
+  these numbers stand in for the Playbook's, and the ticket never closes by
+  itself. A kind's `#waiting-on-asker` part counts what waits, by type and
+  by tries (`tracking/follow-count.ts`), and the counter
+  `vantage.request.follow_ups` counts each one written, by which try it is.
+  The daily pass sets any job that is missing.
 - **A customer who goes quiet** (`service-desk/quiet.ts`). The desk asks
   as often as its Playbook says, then the ticket closes by itself, with a
   word to the customer, and their next word opens it again for as long as
@@ -7850,7 +7871,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   words they read; a decline declines the request with its reason as the
   public note; and nobody approves their own. `reply_approvers` names, the
   same way, who approves each public reply before it is sent
-  (VAN-3163 point 4). Triage names its scope,
+  (VAN-3163 point 4), and `follow_up` how long a question waits on the
+  asker before the team asks again (point 5). Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,

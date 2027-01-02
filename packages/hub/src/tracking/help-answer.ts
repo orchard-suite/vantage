@@ -50,7 +50,7 @@ const plain = (s: string): string =>
     .toLowerCase();
 
 /** The help pages of a request's space, as the person who asked it may read them. */
-async function askersPages(ctx: AppContext, item: ItemState): Promise<readonly SaidPage[]> {
+export async function askersPages(ctx: AppContext, item: Pick<ItemState, 'askerId' | 'workspaceId'>): Promise<readonly SaidPage[]> {
   const asker = item.askerId && !item.askerId.startsWith('app:') ? await personPrincipal(ctx.db, item.askerId) : undefined;
   const ws = asker && (await maybe<{ id: string; slug: string }>(ctx.db, 'select id, slug from workspaces where id = $1', [item.workspaceId]));
   return asker && ws ? helpPages(ctx, asker, ws) : [];

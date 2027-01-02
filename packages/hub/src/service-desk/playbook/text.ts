@@ -15,6 +15,7 @@ import { badRequest } from '../../http.ts';
 import { bookOf, saysOf, standsOf, type Book } from './book.ts';
 import { checkedAnswer, decide, mayDecide, placeOf, requireDecides, type Place } from './decide.ts';
 import { toTell } from './news.ts';
+import { filledFor } from './phone-hours.ts';
 import { whenWords, type PlayBody, type SentStep } from './plays.ts';
 import { dropPlay, playsIn, requireWrites, savePlay } from './plays-store.ts';
 import { daysOf, questionOf, sameAnswer, wholeAnswer, type Answer } from './questions.ts';
@@ -64,6 +65,8 @@ export async function playbookThing(ctx: AppContext, p: Principal, space: string
 export async function playbookOutline(ctx: AppContext, p: Principal, space: string | undefined): Promise<string[]> {
   const { place, book, plays } = await held(ctx, p, space);
   const at = playbookAddress(place.slug);
+  const open = standsOf(book).find((s) => s.q.id === 'hours');
+  const filled = place.desk && open ? await filledFor(ctx, p, place.id, open) : undefined;
   const lines = [`${at}  how ${place.name} works, as YAML: answers by question, and plays, its lists of steps (${WRITE}). * marks what holds now`];
   for (const { part, stands } of book.parts) {
     lines.push('', `${part.n}. ${part.name}`);
@@ -72,6 +75,7 @@ export async function playbookOutline(ctx: AppContext, p: Principal, space: stri
       lines.push(`  ${at}#answers.${s.q.id}  ${s.q.ask}${s.decided ? '' : ' (nobody decided; the usual answer holds)'}${mayDecide(place, s.q) ? '' : ' (you may read it, not decide it)'}`);
       lines.push(`    pick ${s.q.many ? 'any of' : 'one of'}: ${choices.map((c) => `${s.answer.pick.includes(c.id) ? '*' : ''}${c.id}`).join(', ')}`);
       for (const d of s.q.details) lines.push(`    with ${d.id}: ${d.label}; ${d.kind === 'switch' ? 'on or off' : d.kind === 'days' ? 'days as 2026-12-31, by comma' : d.kind === 'people' ? "people of the desk by email, by comma" : `one of ${d.options.map((o) => o.value).join(', ')}`}${d.when ? ` (goes with ${d.when.join(', ')})` : ''}`);
+      if (s === open && filled) lines.push(`    the desk's phone system says: pick ${filled.answer.pick.join(', ')}, with ${Object.entries(filled.answer.with).map(([k, v]) => `${k}: ${v || 'none'}`).join('; ')}`);
     }
   }
   lines.push('', 'plays, the lists of steps for what comes back:', ...plays.map((x, i) => `  ${at}#plays[${i}]  When ${whenWords(x.title)}, ${x.steps.length} steps`), ...(plays.length ? [] : ['  none']));

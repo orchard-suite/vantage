@@ -19,6 +19,7 @@ import { callsGiven } from './give.ts';
 import { wroteTo } from './customers/known.ts';
 import { mailRows } from './mail.ts';
 import { wayOf, waysOf } from './playbook/answers.ts';
+import { phonesDiffer } from './playbook/phone-hours.ts';
 import { whoIs } from './numbers/catalog.ts';
 import { deskPresence } from './presence-setting.ts';
 import { staffOf, type MyDesk, type Staff } from './roster.ts';
@@ -140,13 +141,19 @@ function callNeeds(rows: readonly DeskRow[], hours: CallHours | undefined, queue
   ];
 }
 
+/** The hours or the holidays the phones keep and the desk does not: until they agree, a call while it is closed counts as missed. */
+async function hoursNeed(ctx: AppContext, p: Principal, desk: MyDesk, now: number): Promise<Need[]> {
+  const d = await phonesDiffer(ctx, p, desk.id, now);
+  return d ? [{ id: 'hours', title: d.title, line: d.line, act: { label: d.act, href: `/playbook/${encodeURIComponent(desk.slug)}/hours` } }] : [];
+}
+
 /** A desk's team as the catalog tells it. */
 export async function teamLive(ctx: AppContext, p: Principal, desk: MyDesk, now = Date.now()): Promise<TeamLive> {
   const s = dayCalls(ctx.config);
   const r = await readerFor(ctx, p);
   if (!r) return { rows: [], people: {}, needs: [] };
   const db = ctx.dbRead;
-  const [way, staff, keys, given, mail] = await Promise.all([wayOf(db, p.orgId, desk.id), staffOf(db, [desk.id]), keysOf(ctx, [desk]), callsGiven(db, [desk.id]), mailRows(ctx, p, [desk], now)]);
+  const [way, staff, keys, given, mail, hoursDue] = await Promise.all([wayOf(db, p.orgId, desk.id), staffOf(db, [desk.id]), keysOf(ctx, [desk]), callsGiven(db, [desk.id]), mailRows(ctx, p, [desk], now), hoursNeed(ctx, p, desk, now)]);
   const from = workingDays(way.calendar, now).at(-1) ?? dayStart(now);
   const [live, wrote, calls] = await Promise.all([
     statuses(ctx, r, staff, now),
@@ -187,6 +194,6 @@ export async function teamLive(ctx: AppContext, p: Principal, desk: MyDesk, now 
   const unsaid = quiet.length ? await Promise.all([ticketsOf(ctx, p, [desk], now), awayOn(db, [desk.id], dayOf(now)), ownerLabels(db, quiet.map((id) => ({ kind: 'user' as const, id }))), namesFor(db, p.orgId)]) : undefined;
   const off = unsaid ? quiet.filter((id) => !unsaid[1].some((a) => a.userId === id)).flatMap((id) => coverNeed({ id, who: unsaid[2].get(`user:${id}`) ?? 'Someone' }, live.get(id)?.back, unsaid[0].rows, now, unsaid[3])) : [];
   const page = s && keys.length ? entityPage(r, s.queue, keys[0]!) : undefined;
-  return { rows, people, ...(hours ? { calls: hours } : {}), needs: [...off, ...callNeeds(rows, hours, page, now)] };
+  return { rows, people, ...(hours ? { calls: hours } : {}), needs: [...off, ...callNeeds(rows, hours, page, now), ...hoursDue] };
 }
 

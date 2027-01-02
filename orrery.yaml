@@ -993,7 +993,7 @@ features:
     - "POST /solved/:said{yes|no}/:token"
     - POST /solved/rate/:token
     pages: [/request, /request/:at, "/catalog/:kind/:key{.+}", "/solved/:said{yes|no}/:token"]
-    jobs: [job-intake, note-mail, target-notice]
+    jobs: [job-intake, note-mail, target-notice, follow-up]
 - id: insights
   title: Insights
   domain: programs

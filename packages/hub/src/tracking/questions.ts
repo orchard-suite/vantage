@@ -31,7 +31,8 @@ import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
 import { askingSide, isPlain } from './still-asked.ts';
 import { START_AGAIN } from '../catalog/runs.ts';
 import { startedByAnswer } from './fulfil.ts';
-import { isSolvedAsk, TRY_AGAIN } from './hub-questions.ts';
+import { followAnswered } from './follow-stand.ts';
+import { isFollowAsk, isSolvedAsk, TRY_AGAIN } from './hub-questions.ts';
 import { gateAnswered, mayTryAgain } from './start-asks.ts';
 import { approvalAnswered } from './approvals.ts';
 import { solvedAnswered } from './solved.ts';
@@ -387,7 +388,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     if (!q || (f.publicly && !asks(q, p))) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`, { say: 'This was answered or taken back already, so your answer was not sent.', moved: true });
     // The yes a start waits on is only for whoever may start builders in the space (VAN-2045), and starts each item it covers with the answer.
     // An approver's answer is theirs alone, and a decline declines the request with it (VAN-3155 point 8). Whether it is solved is for who asked, and their no opens it again.
-    const acts: { readonly marks?: Partial<AnsweredData>; readonly events: readonly Pending[]; readonly line: string } | undefined = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : q.approval ? approvalAnswered(def, s, q, p, picked[0], words) : isSolvedAsk(q) ? solvedAnswered(def, s, q, p, picked[0], words) : isUncheckedAsk(q) && mayAnswer({ item: s, caller: f.caller }, q, p) ? await uncheckedAnswered(tx, def, s, p, picked[0], words) : undefined;
+    const acts: { readonly marks?: Partial<AnsweredData>; readonly events: readonly Pending[]; readonly line: string } | undefined = q.gate ? await gateAnswered(tx, p, s, q, picked[0]) : q.approval ? approvalAnswered(def, s, q, p, picked[0], words) : isSolvedAsk(q) ? solvedAnswered(def, s, q, p, picked[0], words) : isFollowAsk(q) && mayAnswer({ item: s, caller: f.caller }, q, p) ? followAnswered(def, s, picked[0]) : isUncheckedAsk(q) && mayAnswer({ item: s, caller: f.caller }, q, p) ? await uncheckedAnswered(tx, def, s, p, picked[0], words) : undefined;
     if (!acts && !mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
     // Every step offers Not needed (VAN-3188 point 6), one asked before it did too.
     const labels = [...new Set([...cardOf(q).choices.map((c) => c.label), ...(q.step ? [STEP_NOT_NEEDED] : [])])];

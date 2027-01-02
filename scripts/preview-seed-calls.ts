@@ -41,8 +41,8 @@ const ref = (blueprint: string, key: string, title: string) => ({ blueprint, key
 const person = (name: string) => ref('person', `${name.toLowerCase()}@example.com`, `${name} Example`);
 const team = ref('team', 'support', 'Support');
 
-const queue = (key: string, title: string, answers: readonly string[], owner = 'Ada'): Thing => ({ blueprint: 'call_queue', key, title, fields: {}, relations: { agents: answers.map(person), owner: [person(owner)], team: [team] } });
-const QUEUES = [queue('payments', 'Payments line', ['Ada', 'Bob']), queue('orders', 'Orders line', ['Ada', 'Bob', 'Cy']), queue('web', 'Web line', ['Dee', 'Eve']), queue('returns', 'Returns line', ['Dee']), queue('support', 'Support line', ['Gus', 'Fay', 'Sam'], 'Hal')];
+const queue = (key: string, title: string, answers: readonly string[], owner = 'Ada', fields: Thing['fields'] = {}): Thing => ({ blueprint: 'call_queue', key, title, fields, relations: { agents: answers.map(person), owner: [person(owner)], team: [team] } });
+const QUEUES = [queue('payments', 'Payments line', ['Ada', 'Bob']), queue('orders', 'Orders line', ['Ada', 'Bob', 'Cy']), queue('web', 'Web line', ['Dee', 'Eve']), queue('returns', 'Returns line', ['Dee']), queue('support', 'Support line', ['Gus', 'Fay', 'Sam'], 'Hal', { hours: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map((d) => `${d} 08:00-18:00`), holidays: ['2026-12-25'] })];
 
 const HOOLI = '+13125550142';
 const NUMBERS: Readonly<Record<string, string>> = { globex: '+13125550101', umbrella: '+13125550103', acme: '+13125550104', 'initech-east': '+13125550106', 'hooli-north': HOOLI, 'hooli-south': '+13125550145' };

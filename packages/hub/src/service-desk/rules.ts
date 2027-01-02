@@ -6,6 +6,8 @@
  * takes the shorter one. Pure, so an answer nobody gave yet can be tried.
  */
 
+import { HOUR_MS } from '../time/working.ts';
+import type { FollowUp } from '../tracking/request-types.ts';
 import { QUESTIONS, wholeAnswer, type Answer, daysOf } from './playbook/questions.ts';
 import { lengthMs } from './playbook/words.ts';
 
@@ -26,8 +28,8 @@ export interface DeskRules {
   readonly chase: Span;
   /** How many times the desk asks again in writing before it calls, or closes the ticket. */
   readonly tries: number;
-  /** What ends a ticket whose customer stays quiet: the last question alone, a call nobody answered, or nothing. */
-  readonly closes: 'asked' | 'called' | 'never';
+  /** What ends a ticket whose customer stays quiet: the last question alone, a call nobody answered, nothing, or its owner's word, as its type says. */
+  readonly closes: 'asked' | 'called' | 'never' | 'owner';
   /** Sprout has the words ready when the desk asks a customer again. */
   readonly drafts: boolean;
   /** How many days a word from the customer opens a closed ticket again. */
@@ -88,6 +90,13 @@ export function rulesFrom(answers: Answers, dayHours: number): DeskRules {
     cover: of('cover').pick[0] as DeskRules['cover'],
     help: daysOf(of('help').with['people']),
   };
+}
+
+/** The rules for a request whose type says how it follows up (VAN-3163 point 5): that stands in place of the Playbook's answer to the same question, whatever the priority, and its owner says how it ends. */
+export function followed(rules: DeskRules, f: FollowUp | undefined, dayHours: number): DeskRules {
+  if (!f) return rules;
+  const wait = f.days * dayHours * HOUR_MS;
+  return { ...rules, chase: { usual: wait, high: wait }, tries: f.tries, closes: 'owner', drafts: false };
 }
 
 /** The rules of a desk that decided nothing yet. */

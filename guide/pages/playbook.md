@@ -56,6 +56,10 @@ This is for the person who runs the desk, and for the owner of the space. You an
 
 The desk works this way from then on, also for tickets that are open. The next question comes up. Stop whenever you want.
 
+Do you answer phones? Then **When is the desk open?** starts with the hours and the holidays your phones have already, if your hub reads them. Look at them, and press **Decide and tell the team**. A call on a holiday then never counts as missed.
+
+![When the desk is open, with a holiday of the phones filled in](pictures/playbook-hours.webp)
+
 | A part says | What it means |
 |---|---|
 | **Decided** | You picked the answer, or a setting of the space says it |

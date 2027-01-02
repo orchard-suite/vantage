@@ -277,6 +277,25 @@ From then on, each reply on a request of that type waits as a [draft](view:work-
 
 The draft says who it still waits for. If you change its words, they are asked again. If someone says no, change the words, or throw the draft away. The request itself stays as it is.
 
+## Ask again when they do not answer {#follow-ups}
+
+You asked someone a question, and they never wrote back. It is easy to forget them. A type can remember for you: it says how long to wait, and how many times to ask again.
+
+Tell your agent, such as: "When we ask about a **How do I** request, wait two working days for an answer, and ask again three times." You can wait 1 to 30 working days, and ask again 1 to 10 times.
+
+Nights, weekends, and your organization's days off do not count. If you ask on a Friday afternoon and wait two working days, the time is up on Tuesday afternoon.
+
+When the time is up:
+
+1. A [draft](view:work-the-desk#follow-ups) waits on the request. It asks again, and links the [help pages](#help-pages) that fit.
+2. Someone on your team reads it and presses **Send**. Nothing goes out by itself.
+3. If they still do not answer, the next draft comes after the same number of days.
+4. After the last one, the owner of the request decides [what becomes of it](view:work-the-desk#no-answer).
+
+When the person answers, it all stops.
+
+Does your [Playbook](view:playbook#decide) say what to do when a customer goes quiet? For this type, these numbers are used instead. The ticket does not close by itself.
+
 ## Let an action do the work {#by-action}
 
 Some requests need the same steps each time, such as resetting a sign-in. If Orrery has an action that does those steps, saying yes can start it. Nobody has to do the work by hand.

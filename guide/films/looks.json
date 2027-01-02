@@ -345,7 +345,7 @@
     ]
   },
   "pictures/customers-list.webp": {
-    "look": "00844c32322a3236",
+    "look": "00844c3232323236",
     "width": 976,
     "height": 560,
     "marks": [
@@ -589,6 +589,11 @@
     "width": 686,
     "height": 130
   },
+  "pictures/desk-follow.webp": {
+    "look": "808181c181810180",
+    "width": 636,
+    "height": 222
+  },
   "pictures/desk-foot.webp": {
     "look": "2434820400000000",
     "width": 956,
@@ -739,11 +744,11 @@
       },
       {
         "dot": [
-          0.4251,
+          0.4241,
           0.1955
         ],
         "of": {
-          "x": 0.2736,
+          "x": 0.2725,
           "y": 0.1773,
           "w": 0.1321,
           "h": 0.0363
@@ -2327,6 +2332,11 @@
         }
       }
     ]
+  },
+  "pictures/playbook-hours.webp": {
+    "look": "868286820a68b818",
+    "width": 976,
+    "height": 684
   },
   "pictures/playbook-news.webp": {
     "look": "4000028282020000",

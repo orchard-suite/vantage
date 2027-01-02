@@ -13,6 +13,7 @@ import { badRequest, forbidden } from '../http.ts';
 import type { Found } from '../tracking/access.ts';
 import { checkedStep, type NextStep } from '../tracking/next-step.ts';
 import { ownership } from '../tracking/ownership.ts';
+import { typeNamed } from '../tracking/request-types.ts';
 import { isRequest } from '../tracking/risk.ts';
 import type { EventData, ItemState } from '../tracking/state.ts';
 import { ownPick } from './picks.ts';
@@ -46,7 +47,7 @@ export async function replied(ctx: AppContext, p: Principal, f: Found, say: { re
   if (say.then && (f.item.class === 'done' || f.item.class === 'parked')) throw badRequest(`${f.item.key} is closed, so it has no next step; leave then out`);
   if (say.then?.what === 'write' && !say.then.at) throw badRequest('then.at says when you write again');
   const now = Date.now();
-  const step = say.then && checkedStep(say.then.what, say.then.at ?? new Date(await chaseAt(ctx.db, p.orgId, f.item.workspaceId, f.item.labels['priority'], now)).toISOString(), now);
+  const step = say.then && checkedStep(say.then.what, say.then.at ?? new Date(await chaseAt(ctx.db, p.orgId, f.item.workspaceId, f.item.labels['priority'], now, typeNamed(f.kind.definition, f.item.labels['type'])?.followUp)).toISOString(), now);
   const me = { kind: 'user' as const, id: p.userId };
   const pick = say.toAsker ? await ownPick(ctx, p, f, me) : undefined;
   return (s) => {

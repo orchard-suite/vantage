@@ -42,6 +42,11 @@ export class WorkCalendar {
     return span;
   }
 
+  /** Whether a day is worked at all. */
+  works(day: string): boolean {
+    return this.span(day) !== null;
+  }
+
   /** The working time between two instants, in milliseconds. */
   between(from: number, to: number): number {
     let n = 0;

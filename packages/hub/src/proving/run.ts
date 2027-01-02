@@ -30,6 +30,7 @@ const PASSES: Readonly<Record<string, Record<string, unknown> | (() => Record<st
   'target-notice': {},
   'desk-quiet': {},
   'held-mail': {},
+  'follow-up': {},
   'step-look': { when: 'net' },
   'steering-lift': {},
   gc: {},

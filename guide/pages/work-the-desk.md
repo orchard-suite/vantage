@@ -43,6 +43,8 @@ A missed call to your desk is in the list too. It says who called, whether your 
 1. Press **Call back**. Your phone app opens with the number in it.
 2. When you have spoken, the call leaves the list by itself. That can take a few minutes.
 
+Did someone call more than once? [Customers](view:desk-customers#list) has them at the top.
+
 You see calls when your hub reads them, and when the owner of the space [named your phone queues](view:set-up-a-desk#phone-queues).
 
 ### Bring in mail a customer sent to you {#customer-mail}
@@ -123,7 +125,7 @@ Press **Take the next one**, or **Open** on a row. You see what was said, oldest
 2. What was said. Yours are blue.
 3. Who reads your words: the customer, or only your team.
 4. What happens next. Every answer ends with one of these.
-5. What to do about this kind of problem. Below it is what your desk does when the customer stops answering.
+5. What to do about this kind of problem. Below it is [the customer](view:desk-customers#beside), with what else is open for them.
 
 ### Follow the steps {#steps-on-a-ticket}
 
@@ -274,6 +276,31 @@ Only a person can press **Send**. An agent cannot do it, and neither can a job.
 
 Do you want to know how good the drafts are? A member of the space can ask their agent: "How many draft replies did we send as written?" It tells you how many went out as they were, how many were changed, and how many were thrown away.
 
+### Ask again when they do not answer {#follow-ups}
+
+For some types, your team chose [how long to wait for an answer](view:set-up-a-desk#follow-ups). When that time is up, a follow-up waits on the request. It is a draft, so nothing was sent.
+
+1. Read it. It says what you still need to know, and links a help page if one fits.
+2. Press **Send**, or press **Change the words** first.
+
+![A follow-up on a ticket, which asks the question again](pictures/desk-follow.webp)
+
+Did they answer while the draft was waiting? Then it goes away by itself. If you press **Throw it away**, nothing is sent, and you get a new one after the same wait.
+
+#### They never answered {#no-answer}
+
+After the last follow-up, the owner of the request gets a question in their [Inbox](view:inbox). Pick one:
+
+| You pick | What happens |
+|---|---|
+| **Ask them again** | One more follow-up is written at once. You read it and send it |
+| **Resolve it** | The request closes as resolved. They read that you did not hear from them, and that they can open it again |
+| **Withdraw it** | The request closes as withdrawn. They read that they can ask again |
+
+What you write beside your choice is for your team. The person who asked does not get it.
+
+Do you want to know how many people you are waiting for? A member of the space can ask their agent: "How many requests wait for the person who asked?"
+
 ### Ask someone outside, such as a vendor {#send-by-email}
 
 Sometimes the answer is not with you. It is with a vendor, or with another team. You can send them a note by email from the request, and their answer comes back to it.
@@ -321,6 +348,8 @@ Is something missing, such as which store it is? Ask, and the request waits for 
 - Everyone who can read the request can read the question and the answer.
 
 Did you find the answer yourself? Press **Take the question back** on the card.
+
+Do they not answer? Your team can have Vantage [ask again](#follow-ups).
 
 A question is words only, and short. To send a file or a longer text, write a **Reply to the asker**. A reply does not stop your clock.
 
@@ -437,6 +466,7 @@ Sorting requests like this is called **triage**. Ask yourself:
 | You want to know | Where to look |
 |---|---|
 | What is late, or nearly late | **Desk**, then **Everyone** |
+| What one customer waits for, and what was said before | **Desk**, then [Customers](view:desk-customers) |
 | Who is there, and what each person has | **Desk**, then [Team](view:lead-a-desk) |
 | How many people hear back in time, and what is behind it | **Desk**, then [Numbers](view:desk-numbers) |
 | How I work the list myself | **Desk**, then **Team**, then [your name](view:desk-numbers#one-person) |

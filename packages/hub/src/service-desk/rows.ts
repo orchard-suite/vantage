@@ -10,8 +10,8 @@ import type { Customer } from './customers/shape.ts';
 export interface Owed {
   /** `word`: the desk owes the customer its next word. `chase`: it asks them again. */
   readonly what: 'answer' | 'word' | 'chase' | 'resolve' | 'call';
-  /** In place of asking them again: the desk calls them, or the ticket closes. */
-  readonly then?: 'call' | 'close';
+  /** In place of asking them again: the desk calls them, the ticket closes, or whoever has it says what becomes of it. */
+  readonly then?: 'call' | 'close' | 'owner';
   /** When it runs out. */
   readonly at: string;
   /** Past its time: how much working time ago, in milliseconds. */
@@ -99,7 +99,7 @@ export function lengthText(ms: number, dayHours: number): string {
   return days === 1 ? '1 day' : `${days} days`;
 }
 
-const CHASE: Readonly<Record<NonNullable<Owed['then']>, readonly [now: string, later: string]>> = { call: ['Call them now', 'Call them'], close: ['Closes by itself', 'Closes'] };
+const CHASE: Readonly<Record<NonNullable<Owed['then']>, readonly [now: string, later: string]>> = { call: ['Call them now', 'Call them'], close: ['Closes by itself', 'Closes'], owner: ['Decide now', 'Decide'] };
 
 const LEFT: Readonly<Record<Owed['what'], string>> = { answer: 'First reply', word: 'Next word', chase: 'Ask again', resolve: 'Solve', call: 'Call back' };
 

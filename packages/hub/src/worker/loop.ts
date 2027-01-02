@@ -27,6 +27,7 @@ import { bringOwn } from '../service-desk/mail-bring.ts';
 import { fileAnswered } from '../events/held-mail.ts';
 import { sendMonthly } from '../service-desk/numbers/monthly.ts';
 import { deskQuiet } from '../service-desk/quiet.ts';
+import { followUp } from '../tracking/follow-job.ts';
 import { targetNotice } from '../tracking/target-notices.ts';
 import { queueTargets } from '../tracking/target-queue.ts';
 import { runNotice } from '../tracking/run-notices.ts';
@@ -293,6 +294,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     // What a started run asks its person, told where they are (ORC-0069 point 9).
     // A request's target runs low or has passed, or every open request's next moment is set again (VAN-3155 point 16).
     if (job.kind === 'target-notice') return targetNotice(ctx, job.org_id, job.payload);
+    // Whoever asked has had their days to answer, or every open request's next follow-up is set again (VAN-3163 point 5).
+    if (job.kind === 'follow-up') return followUp(ctx, job.org_id, job.payload);
     if (job.kind === 'desk-quiet') return Promise.all([deskQuiet(ctx, job.org_id), bringOwn(ctx, job.org_id)]);
     // Mail held for its space: what the catalog did not answer for, and what a team member tied (VAN-3163 point 2).
     if (job.kind === 'held-mail') return fileAnswered(ctx, job.org_id);

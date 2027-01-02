@@ -40,6 +40,8 @@ export type NoteEvent =
       /** A reply to whoever asked that waits for a person's Send (VAN-3163 point 4): a note for the team until then. */
       readonly draft?: true;
       readonly files?: readonly NoteFile[];
+      /** It is a draft Vantage wrote because whoever asked did not answer (VAN-3163 point 5): which one it is, from 1. */
+      readonly follow?: number;
       /** Vantage answered the request with it, from these help pages and nothing else (VAN-3155 point 6): public, or a draft until a person sends it, and at most one on a request. */
       readonly answer?: readonly AnswerPage[];
       /** The note or question it answers, by its event's position: always the one that began the thread. */

@@ -146,7 +146,8 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
       items.push(ticketItem(key, card.title, page, card.stateText, undefined));
     }
     log.info('vantage-hub tickets read', { tickets: tickets.length, open: items.length - count.closed - count.unreadable - count.waiting - count.dropped, ...count });
-    const intake = config.intake ? await readIntake(ctx, hub, config.intake, new Set(config.tickets)) : undefined;
+    // A ticket answers to every key it ever held there, so one that moved to another space is known by the key it has now too.
+    const intake = config.intake ? await readIntake(ctx, hub, config.intake, new Set([...config.tickets, ...cards.flatMap((c) => (c ? [c.key] : []))])) : undefined;
     if (intake || answers) log.info('vantage-hub requests read', { intake: intake?.length ?? null, answers: answers?.length ?? null });
     const scores = config.scores ? await readScores(ctx, hub) : [];
     if (config.scores) log.info('vantage-hub scores read', { jobs: scores.length });
