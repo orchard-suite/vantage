@@ -5,12 +5,12 @@
  * judges it as a case of its own (scripts/cold/cases).
  */
 import { FULFIL_ASK, RUN_ASK } from '../catalog/runs.ts';
-import { approveQuestion, followQuestion, RESOLVE_IT, WITHDRAW_IT, droppedPartsQuestion, droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, replyQuestion, solvedQuestion, stoppedQuestion } from './hub-questions.ts';
+import { approveQuestion, followQuestion, RESOLVE_IT, WITHDRAW_IT, droppedPartsQuestion, droppedWorkQuestion, mayStartQuestion, orphanQuestion, personLineQuestion, replyQuestion, solvedQuestion, stoppedQuestion, uncheckedQuestion } from './hub-questions.ts';
 import type { HubQuestion } from './question-shape.ts';
 import { RECORD_ASK } from './record-waits.ts';
 import { waitQuestion } from './waited.ts';
 
-export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'run-ended-badly', 'action-ended-badly', 'record-not-accepted', 'dropped-work', 'dropped-parts', 'start', 'approve', 'reply', 'no-answer', 'solved', 'answered'] as const;
+export const HUB_LINES = ['orphan', 'person-line', 'stopped-goal', 'run-ended-badly', 'action-ended-badly', 'record-not-accepted', 'dropped-work', 'dropped-parts', 'start', 'approve', 'reply', 'no-answer', 'solved', 'answered', 'unchecked'] as const;
 export type HubLine = (typeof HUB_LINES)[number];
 
 /** The hub's questions about one item; each wait's words are as the hub makes them from what it waited on. */
@@ -30,6 +30,7 @@ export function hubLines(key: string, title: string): Readonly<Record<HubLine, H
     ]),
     solved: solvedQuestion(key, 'resolved'),
     answered: solvedQuestion(key, 'answered', false, 'Your cart is kept for 30 days on the device you used.\n\nFrom the help pages: [Your saved cart](https://hub.example/w/shop/help#saved-cart)'),
+    unchecked: uncheckedQuestion('Monday, Jan 4', 3, 'the agent stopped before it was done.'),
     start: mayStartQuestion('Bo', 'Shop', [`${key} (${title})`, 'SW-41 (Show the sale price on the cart page)'], 'Ship the shop for the spring sale'),
     approve: approveQuestion(key, title, 'Something to buy', [{ title: 'Store', value: 'North' }, { title: 'What it costs a month', value: 40 }], 'Shoppers lose what they picked when they close the page. The cart service we want to pay for keeps it for them.'),
     reply: replyQuestion(key, title, { text: 'We keep your cart for 30 days on the device you used. If you sign in, it follows you to any other device.', files: ['saved-carts.pdf'] }, 'My cart was empty when I came back the next day. How long do you keep it?'),

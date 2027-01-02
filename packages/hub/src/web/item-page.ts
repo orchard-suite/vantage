@@ -32,7 +32,8 @@ import type { StartAhead } from '../tracking/start.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { ItemPlan } from '../tracking/schedule.ts';
-import type { GoLead, Named } from './item-go.ts';
+import type { GoLead } from './item-go.ts';
+import type { DraftPlan } from './item-put-off.ts';
 import type { HeldUp } from '../tracking/held-up.ts';
 
 import type { ParentTurn } from './item-parent.ts';
@@ -107,7 +108,7 @@ export interface ItemPageModel {
   /** Where its own start stands before a builder has it (tracking/starting.ts). */
   readonly starting?: Starting | undefined;
   /** The plan it is in that nobody has run. */
-  readonly draftPlan?: Named | undefined;
+  readonly draftPlan?: DraftPlan | undefined;
   /** Where it stands in started work that is held up (tracking/held-up.ts). */
   readonly heldUp?: HeldUp | undefined;
   /** The space's task list, for a person who writes it: they name a question the item waits on, and answer one on the frontier (VAN-0007). */

@@ -17,6 +17,7 @@ import hubAsksAnswered from './hub-asks-answered.ts';
 import hubAsksSolved from './hub-asks-solved.ts';
 import hubAsksStart from './hub-asks-start.ts';
 import hubAsksStoppedGoal from './hub-asks-stopped-goal.ts';
+import hubAsksUnchecked from './hub-asks-unchecked.ts';
 import inboxPage from './inbox-page.ts';
 import itemPageWithAQuestion from './item-page-with-a-question.ts';
 import libraryPage from './library-page.ts';
@@ -51,6 +52,7 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'hub-asks-solved': hubAsksSolved,
   'hub-asks-start': hubAsksStart,
   'hub-asks-stopped-goal': hubAsksStoppedGoal,
+  'hub-asks-unchecked': hubAsksUnchecked,
   'inbox-page': inboxPage,
   'item-page-with-a-question': itemPageWithAQuestion,
   'library-page': libraryPage,

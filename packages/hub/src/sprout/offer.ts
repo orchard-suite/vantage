@@ -119,7 +119,7 @@ export async function raiseOffer(ctx: AppContext, p: Principal, conversationId: 
   if (input.ordered && now?.hub) throw conflict('the hub woke this turn, so no person ordered the work in it; show the card in its place, with ordered left out');
   if (input.replaces) await settle(ctx, conversationId, p, input.replaces, { outcome: 'dropped', title: work.title, text: 'Changed. The new card is below.' }, true);
   const [open] = await ctx.db.query<{ n: number }>("select count(*)::int as n from sprout_offers where conversation_id = $1 and state = 'waiting'", [conversationId]);
-  if (open!.n >= OFFERS_MAX) throw conflict(`${OFFERS_MAX} cards already wait on the person in this chat; ask them to press Start or Not now on one first, or send replaces with the id of the one this takes the place of`);
+  if (open!.n >= OFFERS_MAX) throw conflict(`${OFFERS_MAX} cards already wait on the person in this chat; ask them to start one or put one away first, or send replaces with the id of the one this takes the place of`);
   const id = `off_${randomId()}`;
   const card: OfferCard = { work, facts };
   await ctx.db.query('insert into sprout_offers (id, conversation_id, org_id, user_id, work, told) values ($1, $2, $3, $4, $5::jsonb, $6)', [id, conversationId, p.orgId, p.userId, JSON.stringify(work), input.ordered === true]);
@@ -186,11 +186,11 @@ async function begin(ctx: AppContext, p: Principal, key: string, template: strin
   }
 }
 
-/** Not now: the card is put away, and nothing was written. */
+/** The card is put away, and nothing was written. */
 export async function dropOffer(ctx: AppContext, p: Principal, conversationId: string, offer: string): Promise<OfferEnd> {
   await take(ctx, p, conversationId, offer);
   const row = await maybe<{ work: OfferWork }>(ctx.db, 'select work from sprout_offers where id = $1', [offer]);
-  const end: OfferEnd = { outcome: 'dropped', title: row!.work.title, text: 'Not now. Nothing was started.' };
+  const end: OfferEnd = { outcome: 'dropped', title: row!.work.title, text: 'Nothing was started.' };
   await settle(ctx, conversationId, p, offer, end);
   return end;
 }

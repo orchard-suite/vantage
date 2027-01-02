@@ -5,6 +5,7 @@
  * and offers choices wherever its answers can be listed. A new hub question
  * is a builder here, so its test reads it with the rest.
  */
+import { UNCHECKED_HEAD } from './plan-auto.ts';
 import type { Ended, NextWork } from '@vantage/connectors';
 import { calendarDay } from '../day.ts';
 import { APPROVE, DECLINE, NOT_NOW, type HubQuestion } from './question-shape.ts';
@@ -248,6 +249,28 @@ export function followQuestion(key: string, title: string, o: { readonly sent: n
         { label: ASK_AGAIN, line: 'Give them one more chance to answer.', then: 'One more follow-up is written at once. It waits on the request for you to read and send.' },
         ...(o.may.includes(RESOLVE_IT) ? [{ label: RESOLVE_IT, line: 'The work is done as far as you can tell.', then: 'It closes as resolved. They read that it closed because nobody answered, and that they can open it again.' }] : []),
         ...(o.may.includes(WITHDRAW_IT) ? [{ label: WITHDRAW_IT, line: 'They no longer seem to need it.', then: 'It closes as withdrawn. They read that it closed because nobody answered, and that they can ask again.' }] : []),
+      ],
+    },
+  };
+}
+
+/** The two answers to a plan whose check could not be done. */
+export const CHECK_AGAIN = 'Check it again';
+export const START_UNCHECKED = 'Start without the check';
+
+/** Whether a plan that starts by itself may start with no check, when the check of its day could not be done: `title` is the plan, `n` how many items wait in it, and `why` what stopped the check. */
+export function uncheckedQuestion(title: string, n: number, why: string): HubQuestion {
+  const [items, they] = n === 1 ? ['1 item', 'it still holds'] : [`${n} items`, 'they still hold'];
+  return {
+    text: `**Start "${title}" without its check?** An agent reads the ${items} in it first, to see that ${they}. This morning it could not: ${why}`,
+    shape: {
+      header: UNCHECKED_HEAD,
+      why: 'You picked the day this work starts. It never starts unchecked unless you say so.',
+      before: 'You put this work off to a day, and that day is here.',
+      silent: 'With no answer, nothing in it starts.',
+      choices: [
+        { label: CHECK_AGAIN, line: 'The check runs once more. If nothing has to change, the work starts by itself.', pick: true, because: 'The work may be out of date, and the check finds that before anything is built.', then: 'An agent starts to read the work now.' },
+        { label: START_UNCHECKED, line: 'The work starts now, as it was written when you put it off.', then: 'Each item that waits on nothing starts at once.' },
       ],
     },
   };

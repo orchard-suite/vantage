@@ -257,7 +257,7 @@ export async function doWork(ctx: AppContext, p: Principal, b: SentBatch, c: Sen
   return `filed ${keys.join(', ')}${not.length ? `; ${not.join('; ')}` : keys.length === 1 ? ' and started it' : ' and started them'}`;
 }
 
-/** The person's press on offered work: Start files and starts it, and Not now lets it go. Only the person presses, never an agent. */
+/** The person's press on offered work: Start files and starts it, and closing the offer lets it go. Only the person presses, never an agent. */
 export async function answerOffer(ctx: AppContext, p: Principal, commentId: string, start: boolean): Promise<SentBatch> {
   if (isAgent(p)) throw forbidden('only the person whose comment it is starts the work it offers, from the comment');
   const held = await commentOf(ctx.db, p.userId, commentId);

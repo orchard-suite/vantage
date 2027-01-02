@@ -63,7 +63,7 @@ export function useSentBatch(id: string): SentBatch | undefined {
   }).data;
 }
 
-/** The person's answer to work a comment offers: start it, or not now. */
+/** The person's answer to work a comment offers: start it, or put the offer away. */
 export function useOffer(commentId: string): { readonly press: (act: 'start' | 'later') => Promise<void>; readonly busy: boolean; readonly problem: string | null } {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
