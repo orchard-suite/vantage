@@ -341,9 +341,10 @@ case only when it stays below its own recent scores (VAN-5014). A fault of
 the machinery (the Claude usage limit, a failed API or judge call, a
 hub the eval hub could not seed) is never a score: the run counts as none
 and its case runs again. A fault of a plugin case on that second look, or
-a plugin suite cut short, stops the run before it judges a case; it keeps
-no score, moves nothing, and exits 75, and the next run judges the same
-change. A fault of the hub's own cases, even a crash of their whole suite,
+a plugin suite cut short, or a picked case that never loaded (Claude Code
+skips a plugin whose name a managed setting turns off), stops the run
+before it judges a case; it keeps no score, moves nothing, and exits 75,
+and the next run judges the same change. A fault of the hub's own cases, even a crash of their whole suite,
 never stops the run: a case of theirs that finished no run is not judged.
 Every run keeps what it spent, a stopped one too. The judge keeps each
 case's scores on the runner's machine, in

@@ -10,8 +10,9 @@
  * usage limit, an overloaded or failed API call, a process that could not
  * start, a hub the eval hub could not seed, or a grader whose judge call
  * threw counts as none, and its case runs again. A fault of a plugin
- * case on that second look, or a plugin suite cut short, stops the judge
- * before it judges anything: no case fails and no score is kept. A case of
+ * case on that second look, a plugin suite cut short, or a case of any
+ * suite that never loaded, stops the judge before it judges anything: no
+ * case fails and no score is kept. A case of
  * the hub's own (Sprout's, the cold reader's) holds nothing agents load, so
  * its fault never stops the judge, even a crash of its whole suite: a case
  * of its that finished no run is not judged, and the rest are. A judge that
@@ -383,11 +384,26 @@ function evaluate(tree: string, suite: Suite, only?: string): Outcome {
   }
 }
 
-/** The cases of one suite a run takes: every case the tree holds there, or the ones named. */
+/** The cases of one suite a run takes. */
 export interface Take {
   readonly suite: Suite;
-  /** The cases named; none takes every case in the suite's folder. */
-  readonly cases?: readonly string[];
+  readonly cases: readonly string[];
+  /** Whether they are every case the tree holds there. */
+  readonly whole: boolean;
+}
+
+/**
+ * The outcome of a suite, once each case asked of it is in it. A case that
+ * is in neither its runs nor its faults never loaded: the harness skips one
+ * it refuses (a managed setting that bans the plugin's name) and ends well,
+ * so a run that tested nothing read as a pass. That is a fault, for a case
+ * of any suite, and no second look mends it.
+ */
+export function loaded(asked: readonly string[], outcome: Outcome): Outcome {
+  const seen = new Set([...outcome.runs, ...outcome.faults].map((r) => r.name));
+  const missing = asked.filter((name) => !seen.has(name));
+  if (missing.length) throw new Fault([`${missing.length} of ${asked.length} ${asked.length === 1 ? 'case' : 'cases'} never loaded, and the lines above say why: ${missing.join(', ')}`], outcome.usd);
+  return outcome;
 }
 
 /** Leaves only the named cases in a harness suite's folder of the tree, so the harness runs those and no other. */
@@ -413,19 +429,19 @@ export interface Judged {
  */
 export function judged(tree: string, takes: readonly Take[], baseline: Baseline): Judged {
   let usd = 0;
-  const run = (suite: Suite, only?: string): Outcome => {
+  const run = (suite: Suite, asked: readonly string[], only?: string): Outcome => {
+    let outcome: Outcome;
     try {
-      const outcome = evaluate(tree, suite, only);
-      usd += outcome.usd ?? 0;
-      return outcome;
+      outcome = evaluate(tree, suite, only);
     } catch (e) {
       if (!(e instanceof Fault)) throw e;
       usd += e.usd;
       if (suite.runner === 'harness') throw new Fault(e.faults, usd);
       // A suite of the hub's own that crashed whole holds nothing agents load: each case it was to judge counts the crash as a broken run.
-      const names = only ? [only] : ownCases(tree, suite);
-      return { runs: [], faults: names.map((name) => ({ name, why: e.faults.join('; ') })) };
+      return { runs: [], faults: asked.map((name) => ({ name, why: e.faults.join('; ') })) };
     }
+    usd += outcome.usd ?? 0;
+    return loaded(asked, outcome);
   };
   try {
     return judgedBy(tree, takes, baseline, run, () => usd);
@@ -435,18 +451,12 @@ export function judged(tree: string, takes: readonly Take[], baseline: Baseline)
   }
 }
 
-/** The cases of a suite of the hub's own, one file each. */
-function ownCases(tree: string, suite: Suite): string[] {
-  return readdirSync(join(tree, suite.dir)).filter((f) => f.endsWith('.ts') && f !== 'index.ts' && !f.endsWith('.test.ts')).map((f) => f.slice(0, -3));
-}
-
-function judgedBy(tree: string, takes: readonly Take[], baseline: Baseline, run: (suite: Suite, only?: string) => Outcome, spent: () => number): Judged {
-  const again = (name: string): Outcome => run(suiteOf(tree, name), name);
+function judgedBy(tree: string, takes: readonly Take[], baseline: Baseline, run: (suite: Suite, asked: readonly string[], only?: string) => Outcome, spent: () => number): Judged {
+  const again = (name: string): Outcome => run(suiteOf(tree, name), [name], name);
   const outcomes = takes.flatMap((take) => {
-    if (!take.cases) return [run(take.suite)];
-    if (take.suite.runner !== 'harness') return take.cases.map((name) => run(take.suite, name));
-    keepOnly(tree, take.suite, take.cases);
-    return [run(take.suite)];
+    if (!take.whole && take.suite.runner !== 'harness') return take.cases.map((name) => run(take.suite, [name], name));
+    if (!take.whole) keepOnly(tree, take.suite, take.cases);
+    return [run(take.suite, take.cases)];
   });
   // The hub's own cases (Sprout's, the cold reader's) hold no plugin version, so a fault of theirs never stops the run (VAN-5047).
   const spared = (name: string): boolean => suiteOf(tree, name).runner !== 'harness';

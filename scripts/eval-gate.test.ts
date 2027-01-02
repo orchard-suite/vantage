@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { barOf, copyTree, costOf, cutShort, faultsOf, historyOf, judge, keepOnly, oneAtATime, pooled, recorded, runsOf, settle, sproutRuns, suiteIn, KEEP, type Outcome } from './eval-gate.ts';
+import { barOf, copyTree, costOf, cutShort, faultsOf, historyOf, judge, keepOnly, loaded, oneAtATime, pooled, recorded, runsOf, settle, sproutRuns, suiteIn, KEEP, type Outcome } from './eval-gate.ts';
 
 describe('the eval gate', () => {
   test("a case's bar is its baseline less the margin, never under the floor; a new case answers to the floor", () => {
@@ -37,6 +37,14 @@ describe('the eval gate', () => {
     const altered = 'scaffold failed (exit 22): ';
     const result = { partial: false, cases: [{ name: 'a', arms: { with: [{ score: 0.2, error: null }, { score: 0, error: altered }, { score: 0.5, error: 'exit 1: Reached maximum number of turns (20)' }] } }] };
     expect(faultsOf(result)).toEqual([{ name: 'a', why: `run 2: ${altered}` }]);
+  });
+
+  test('a picked case that never loaded is a fault, so a run that tested nothing never passes', () => {
+    const skipped: Outcome = { runs: runsOf({ cases: [] }), faults: [], usd: 0 };
+    expect(() => loaded(['a', 'b'], skipped)).toThrow('2 of 2 cases never loaded, and the lines above say why: a, b');
+    expect(() => loaded(['a', 'b'], { runs: [{ name: 'a', scores: [1] }], faults: [] })).toThrow('1 of 2 cases never loaded, and the lines above say why: b');
+    const broke: Outcome = { runs: [{ name: 'a', scores: [] }], faults: [{ name: 'b', why: 'run 1: overloaded' }] };
+    expect(loaded(['a', 'b'], broke)).toBe(broke);
   });
 
   test('a plugin folder too large for the harness to start a run in is a fault', () => {
