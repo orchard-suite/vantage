@@ -34,6 +34,8 @@ const LIST = 'String {00020386-0000-0000-C000-000000000046} Name List-Unsubscrib
 const NO_REPLY = /^(?:[^@]*[._+-])?(?:no|do-?not)[._-]?reply|^(?:notifications?|mailer-daemon|postmaster|bounces?|newsletter|marketing)[^@]*@/i;
 /** A mail an out of office sent by itself. */
 const AUTOMATIC = /^(?:automatic reply|auto(?:matic)?[- ]?reply|out of office)\b/i;
+/** Whether no person wrote a mail: nobody reads its address, or it was sent by itself. */
+export const byMachine = (from: string, subject: string): boolean => NO_REPLY.test(from) || AUTOMATIC.test(subject);
 const WELL_KNOWN = ['inbox', 'deleteditems', 'archive', 'sentitems', 'drafts', 'outbox', 'junkemail'] as const;
 type WellKnown = (typeof WELL_KNOWN)[number];
 
@@ -218,7 +220,7 @@ function cameOf(m: Message, marks: MailMarks, names: ReadonlyMap<string, string>
   const outside = !!from && outsideOf(from, marks.domains);
   const sender = !outside && from ? marks.senders?.get(from) : undefined;
   const listed = m.singleValueExtendedProperties?.some((p) => p.id?.toLowerCase() === LIST.toLowerCase() && p.value);
-  const machine = NO_REPLY.test(from) || AUTOMATIC.test(m.subject ?? '') || (m['@odata.type'] ?? '').startsWith('#microsoft.graph.eventMessage');
+  const machine = byMachine(from, m.subject ?? '') || (m['@odata.type'] ?? '').startsWith('#microsoft.graph.eventMessage');
   const person = sender?.person || (outside && m.inferenceClassification !== 'other');
   const wants = person && !listed && !machine && !!marks.self?.size && (m.toRecipients ?? []).some((a) => marks.self!.has(addressOf(a)));
   return {

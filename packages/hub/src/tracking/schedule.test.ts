@@ -139,7 +139,7 @@ describe('the schedule a reader opens', () => {
     const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
     await beat(t.ctx, session, undefined);
     let n = 0;
-    const plan = async (title: string, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', ...(parent ? { parent } : {}) }, `p${++n}`)).key;
+    const plan = async (title: string, parent?: string, type?: string): Promise<string> => (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', ...(parent ? { parent } : {}), ...(type ? { labels: { type } } : {}) }, `p${++n}`)).key;
     const cart = await plan('The cart');
     const a1 = await plan('Cart holds items', cart);
     const a2 = await plan('Cart totals', cart);
@@ -186,8 +186,8 @@ describe('the schedule a reader opens', () => {
     expect(own1.cards[a2]!.waitsOn).toEqual([b1]);
     expect(own1.lanes.filter((l) => l.builder).map((l) => l.key)).toEqual([runs]);
     expect(Object.keys(own1.cards)).not.toContain(a0);
-    // An epic under another reads as one of its own on its page.
-    const pay = await plan('Pay at the cart', a2);
+    // A part with a small step of its own reads as an epic does on its page.
+    const pay = await plan('Pay at the cart', a2, 'task');
     const inner = (await t.json(`/api/v1/schedule?item=${a2}`, { headers: ada.headers })).body as unknown as ScheduleData;
     expect(inner.programs[0]!.streams.find((x) => x.key === a2)).toMatchObject({ open: 1, shipped: 0 });
     expect(runOf(inner.programs[0]!, a2).map((c) => c.key)).toEqual([pay]);

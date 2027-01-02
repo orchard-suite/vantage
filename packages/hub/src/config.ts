@@ -10,6 +10,7 @@ import { zoneProblem } from './day.ts';
 import { BROKERS } from './events/brokers/index.ts';
 import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
 import { DayCallsSchema } from './day/calls/setting.ts';
+import { DeskMailSchema } from './service-desk/mail-setting.ts';
 import { JobRunnerSchema } from './jobs/runner.ts';
 import { LanesSchema } from './worker/lanes.ts';
 import { AREAS } from './load/work.ts';
@@ -299,6 +300,8 @@ export const ConfigSchema = z
     CATALOG_ASK: z.string().min(2).optional(),
     /** The calls to a person's queues, shown in their day, as JSON: the kinds the catalog keeps calls, queues, customers, and contacts under, how each is linked, and the action that names a caller (docs/deploy.md, Calls in a person's day). Read through CATALOG_ASK. Unset, no day shows a call to a queue. */
     DAY_CALLS: z.string().min(2).optional(),
+    /** The mail the people of a service desk hold with customers, shown in the desk's queue (VAN-3224), as JSON: the kind the catalog keeps it under, and how each mail is tied to its customer (docs/deploy.md, Customer mail on a desk). Read through CATALOG_ASK. Unset, a desk shows no mail. */
+    DESK_MAIL: z.string().min(2).optional(),
     /** The agent runtime that runs installed jobs (VAN-3106, ORC-0062), as JSON: its events address and the secret holding the bearer token the hub opens live sessions and seats with, its page origin for a person's pass on their visit (VAN-3114), and the name of its own agent that reads installs back (docs/deploy.md, Jobs). Unset, the hub fires no job. */
     JOB_RUNNER: z.string().min(2).optional(),
     /** The estate's own checks a public site passes before it leaves (VAN-3089), as a JSON array of {name, command, timeoutMs?}: each command reads the whole site from a folder, its last argument, and any exit but 0 holds the site (docs/deploy.md, Checks on a public site). Unset, a site passes the built-in checks alone. */
@@ -354,6 +357,10 @@ export const ConfigSchema = z
     if (c.DAY_CALLS) {
       const problem = c.CATALOG_ASK ? brokerProblem(DayCallsSchema, c.DAY_CALLS) : 'it reads the catalog CATALOG_ASK names, and that is unset';
       if (problem) ctx.addIssue({ code: 'custom', path: ['DAY_CALLS'], message: `DAY_CALLS: ${problem}` });
+    }
+    if (c.DESK_MAIL) {
+      const problem = c.CATALOG_ASK ? brokerProblem(DeskMailSchema, c.DESK_MAIL) : 'it reads the catalog CATALOG_ASK names, and that is unset';
+      if (problem) ctx.addIssue({ code: 'custom', path: ['DESK_MAIL'], message: `DESK_MAIL: ${problem}` });
     }
     if (c.SITE_CHECKS) {
       const problem = brokerProblem(CommandChecksSchema, c.SITE_CHECKS);

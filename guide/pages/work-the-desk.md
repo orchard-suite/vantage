@@ -45,6 +45,22 @@ A missed call to your desk is in the list too. It says who called, and whether y
 
 You see calls when your hub reads them, and when the owner of the space [named your phone queues](view:set-up-a-desk#phone-queues).
 
+### Bring in mail a customer sent to you {#customer-mail}
+
+Some customers write to you, and not to your desk. Their mail is in your list too, with an envelope beside it, until someone on your desk writes back.
+
+![A customer's mail in the list, with its parts numbered](pictures/desk-mail.webp)
+
+1. Who wrote, when, and whose mailbox it came to. Your colleagues see this and the subject. They cannot read the email.
+2. **Bring to desk** makes it a ticket with your name on it. The customer's words and files are on it, and its time counts from when the email came.
+3. The three dots hold **No answer needed**. Use it for a thank you, and the line goes away.
+
+From then on your answers go out from the ticket, and the customer's replies come back to it. A reply they send to you by mistake is in your list again: bring it in, and it joins the same ticket.
+
+Do you want all of it on the desk? Under the list, beside **Customer mail in your own mailbox**, pick **It becomes a ticket by itself**. It starts with the next email. Pick **I bring it myself** to stop.
+
+You see this when your hub reads customer mail. The first time, Vantage may ask you to sign in for your mail.
+
 ### See what changed {#what-changed}
 
 Does a line under the list say **How we work changed**? Your manager changed something in the [Playbook](view:playbook#what-is-new). Press **Read it**, then **Got it**.

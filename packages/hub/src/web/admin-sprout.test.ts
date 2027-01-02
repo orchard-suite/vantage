@@ -169,7 +169,8 @@ describe("Sprout's admin page", () => {
       const spent = await spentIn(t.ctx, owner.orgId, monthStart(new Date()), new Date(at));
       return JSON.stringify([[...spent.people], (await pageModel(t, '/admin/sprout/service', admin, 'sprout-console')).view]);
     };
-    const now = Date.now();
+    // Past any count another test on this database left behind: a count is kept for a minute.
+    const now = Date.now() + 120_000;
     const before = await numbers(now);
     expect(before).toContain('"claude-test":0.03'.replace('claude-test', 'Claude-test'));
     await deleteConversations(t.ctx.db, owner, [conversation]);

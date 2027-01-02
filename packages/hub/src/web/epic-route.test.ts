@@ -85,7 +85,7 @@ test('a part that holds parts of its own is never called an epic on their pages'
   const t = await shop();
   const { ada, tags } = t.made;
   const word = async (key: string) => (await parentTurn(t.ctx, ada, (await findReadable(t.ctx, ada, key)).item.id))?.word;
-  await put(t.ctx, ada, { kind: 'SW', title: 'Cut the paper', parent: tags[1] }, 'f-cut');
+  await put(t.ctx, ada, { kind: 'SW', title: 'Cut the paper', labels: { type: 'task' }, parent: tags[1] }, 'f-cut');
   expect(await word(tags[0])).toBe('Epic');
   expect(await word(tags[1])).toBe('Work');
 });

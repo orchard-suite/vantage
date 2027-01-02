@@ -14,7 +14,7 @@ import { bodyOf } from './read.ts';
 import { fileStep } from './step-ask.ts';
 import { tick } from './tick.ts';
 import { claim } from './work.ts';
-import { move, put, release } from './write.ts';
+import { link, move, put, release } from './write.ts';
 import { itemThing } from '../text/items.ts';
 import { retirePersonLines } from './person-lines.ts';
 
@@ -100,6 +100,22 @@ describe('commits meet lines, and the hub finishes', () => {
     expect(await state('AUTH-2')).toBe('shipped');
     await push([commit('c', ['AUTH-3'], [], V1)]);
     expect(await state('AUTH-3')).toBe('resting');
+  });
+
+  test('an epic that waits on another epic finished before it: it stays open, whatever met its lines, and finishes with the work it waits on (VAN-3211)', async () => {
+    const { t, p, push } = await seeded();
+    const body = '## Done when\n\n- It works.\n';
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Teams leave the old tracker', body }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Work moves over', body, parent: 'AUTH-1' }, 'r2');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'The help desk runs here', body }, 'r3');
+    await link(t.ctx, p, 'AUTH-1', { rel: 'waits-on', target: 'AUTH-3', why: 'A team with a help desk cannot leave without it.' }, 'w1');
+    const state = async (key: string) => (await findItem(t.ctx, p, key)).item.state;
+    await push([commit('a', ['AUTH-1', 'AUTH-2'], ['AUTH-1#1', 'AUTH-2#1'], V1, ['AUTH-1'])]);
+    expect(await state('AUTH-2')).toBe('shipped');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.class).toBe('in-progress');
+    await push([commit('b', ['AUTH-3'], ['AUTH-3#1'], V1)]);
+    expect(await state('AUTH-3')).toBe('shipped');
+    expect(await state('AUTH-1')).toBe('shipped');
   });
 
   test('a closing commit leaves the line a person\'s open step blocks, and the item, open', async () => {

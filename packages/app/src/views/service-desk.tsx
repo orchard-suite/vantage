@@ -1,9 +1,9 @@
 /**
  * The Desk (VAN-5108): what the people of a service desk work from. One
- * list for every desk they stand on, its tickets and its missed calls
- * together, the one longest past its time first. The tickets come with the
- * page; the calls are read after it, so a slow catalog never holds them
- * back. On a phone the first thing stands alone, with the rest under it.
+ * list for every desk they stand on, its tickets, its missed calls, and the
+ * customer mail nobody answered, the one longest past its time first. The
+ * tickets come with the page; the rest is read after it, so a slow catalog
+ * never holds them back. On a phone the first thing stands alone, with the rest under it.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,12 +18,15 @@ import { useActs } from '../lib/acts.tsx';
 import { get, send } from '../lib/api.ts';
 import { reloadPage } from '../lib/page-reload.ts';
 import { nameOf } from '../lib/people.ts';
+import { bringToDesk, canBring, MailActs, OwnMail, useDeskMail } from './desk-mail.tsx';
 import { DeskTabs } from './desk-tabs.tsx';
 import { DeskNews } from './playbook-tell.tsx';
 import { navigate } from '../lib/router.ts';
 import { usePhone } from '../lib/window-width.ts';
 
 const MINUTE = 60_000;
+
+type Desks = ViewOf<'service-desk'>['desks'];
 
 const CUT_WORD: Readonly<Record<Cut, string>> = { mine: "Mine and nobody's", everyone: 'Everyone', waiting: 'Waiting on others' };
 const NONE: Readonly<Record<Cut, string>> = { mine: 'Nothing needs you now.', everyone: 'Nothing needs the desk now.', waiting: 'Nothing waits on anyone else.' };
@@ -46,7 +49,7 @@ export function useMinute(at: string): number {
 /** What a row says of itself under its title, each part a sentence. */
 function saysOf(r: DeskRow, now: number): string {
   const who = r.who ? nameOf(r.who) : undefined;
-  const parts = r.kind === 'call' ? [rowTime(r.since, dayOf(now))] : r.waits ? [`Waits on ${who ?? 'the one who asked'}`] : [who];
+  const parts = r.kind === 'mail' ? [`${r.from}, ${rowTime(r.since, dayOf(now))}`] : r.kind === 'call' ? [rowTime(r.since, dayOf(now))] : r.waits ? [`Waits on ${who ?? 'the one who asked'}`] : [who];
   // A name the sentence after it starts with is said once.
   const once = !r.waits && who && r.says?.startsWith(`${who.split(' ')[0]!} `) ? [] : parts;
   return [...once, r.desk, r.priority].filter(Boolean).map((s) => `${s}.`).concat(r.says ?? []).join(' ');
@@ -60,8 +63,9 @@ export function Due({ r, dayHours, now }: { readonly r: DeskRow; readonly dayHou
   return <span className={`qd-due ${t.tone}`}>{t.text}</span>;
 }
 
-/** What a row's press does: a ticket opens, a call is returned. */
-function RowAct({ r, primary }: { readonly r: DeskRow; readonly primary?: boolean }) {
+/** What a row's press does: a ticket opens, a call is returned, a mail comes to the desk. */
+function RowAct({ r, desks, primary = false }: { readonly r: DeskRow; readonly desks: Desks; readonly primary?: boolean }) {
+  if (r.kind === 'mail') return <MailActs r={r} desks={desks} primary={primary} />;
   const look = `btn sm${primary ? ' primary' : ''}`;
   if (r.kind === 'call')
     return r.number ? (
@@ -76,13 +80,14 @@ function RowAct({ r, primary }: { readonly r: DeskRow; readonly primary?: boolea
   );
 }
 
+const ICON = { call: 'phone', mail: 'mail', ticket: 'chat' } as const;
 const RowIcon = ({ r }: { readonly r: DeskRow }) => (
   <span className="qd-ic">
-    <Icon name={r.kind === 'call' ? 'phone' : 'chat'} size={16} />
+    <Icon name={ICON[r.kind]} size={16} />
   </span>
 );
 
-function Rows({ rows, dayHours, now }: { readonly rows: readonly DeskRow[]; readonly dayHours: number; readonly now: number }) {
+function Rows({ rows, desks, dayHours, now }: { readonly rows: readonly DeskRow[]; readonly desks: Desks; readonly dayHours: number; readonly now: number }) {
   const call = rows.find((r) => r.kind === 'call');
   return (
     <ul className="qd-list">
@@ -95,7 +100,7 @@ function Rows({ rows, dayHours, now }: { readonly rows: readonly DeskRow[]; read
           </span>
           <span className="qd-who">{ownerOf(r)}</span>
           <Due r={r} dayHours={dayHours} now={now} />
-          <RowAct r={r} primary={r === call && timeOf(r, dayHours, now).tone !== 'plain'} />
+          <RowAct r={r} desks={desks} primary={r === call && timeOf(r, dayHours, now).tone !== 'plain'} />
         </li>
       ))}
     </ul>
@@ -103,13 +108,13 @@ function Rows({ rows, dayHours, now }: { readonly rows: readonly DeskRow[]; read
 }
 
 /** The phone's queue: the first thing alone, and what comes after it. */
-function PhoneRows({ rows, dayHours, now }: { readonly rows: readonly DeskRow[]; readonly dayHours: number; readonly now: number }) {
+function PhoneRows({ rows, desks, dayHours, now }: { readonly rows: readonly DeskRow[]; readonly desks: Desks; readonly dayHours: number; readonly now: number }) {
   const [past, setPast] = useState<readonly string[]>([]);
   const left = rows.filter((r) => !past.includes(r.id));
   const first = left[0] ?? rows[0];
   if (!first) return null;
   const then = [...left.filter((r) => r !== first), ...rows.filter((r) => r !== first && past.includes(r.id))];
-  const who = [first.kind === 'call' ? rowTime(first.since, dayOf(now)) : first.who ? nameOf(first.who) : undefined, first.priority, first.desk].filter(Boolean).join(', ');
+  const who = [first.kind === 'mail' ? `${first.from}, ${rowTime(first.since, dayOf(now))}` : first.kind === 'call' ? rowTime(first.since, dayOf(now)) : first.who ? nameOf(first.who) : undefined, first.priority, first.desk].filter(Boolean).join(', ');
   return (
     <>
       <section className="qd-first" aria-label="First">
@@ -120,7 +125,7 @@ function PhoneRows({ rows, dayHours, now }: { readonly rows: readonly DeskRow[];
         <h2>{first.title}</h2>
         {first.says ? <p>{first.says}</p> : null}
         <div className="acts">
-          <RowAct r={first} primary />
+          <RowAct r={first} desks={desks} primary />
           {left.length > 1 ? (
             <button type="button" className="btn sm" onClick={() => setPast([...past, first.id])}>
               Not now
@@ -136,9 +141,13 @@ function PhoneRows({ rows, dayHours, now }: { readonly rows: readonly DeskRow[];
               <li key={r.id}>
                 <RowIcon r={r} />
                 <span className="qd-t">
-                  <a {...(r.href ? { href: r.href } : r.number ? { href: dialHref(r.number), target: '_blank', rel: 'noreferrer' } : {})}>{r.title}</a>
-                  <span>{timeOf(r, dayHours, now).text}</span>
+                  {r.kind === 'mail' ? <b>{r.title}</b> : <a {...(r.href ? { href: r.href } : r.number ? { href: dialHref(r.number), target: '_blank', rel: 'noreferrer' } : {})}>{r.title}</a>}
+                  <span>
+                    {r.from ? `${r.from}. ` : ''}
+                    {timeOf(r, dayHours, now).text}
+                  </span>
                 </span>
+                {r.kind === 'mail' ? <RowAct r={r} desks={desks} /> : null}
               </li>
             ))}
           </ul>
@@ -166,10 +175,13 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
   const [cut, setCut] = useState<Cut>('mine');
   const [busy, setBusy] = useState(false);
   const calls = useQuery({ queryKey: ['desk-calls'], queryFn: ({ signal }) => get<{ calls: readonly DeskRow[] }>('/api/v1/service-desk/calls', signal), enabled: m.calls === true, refetchInterval: MINUTE, retry: false });
-  const rows = [...m.tickets, ...(calls.data?.calls ?? [])].sort(byOwed(now));
+  const mail = useDeskMail(m.mail === true);
+  const rows = [...m.tickets, ...(calls.data?.calls ?? []), ...(mail.data?.mail ?? [])].sort(byOwed(now));
   const count = (c: Cut): number => rows.filter((r) => inCut(r, c)).length;
   const shown = rows.filter((r) => inCut(r, cut));
   const next = rows.find((r) => inCut(r, 'mine'));
+  const reading = [...(m.calls && calls.isPending ? ['missed calls'] : []), ...(m.mail && mail.isPending ? ['customer mail'] : [])];
+  const missing = [...(calls.isError ? ['missed calls'] : []), ...(mail.isError ? ['customer mail'] : [])];
 
   const take = async (): Promise<void> => {
     if (!next) return;
@@ -177,6 +189,7 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
     if (next.mine && next.href) return navigate(next.href);
     setBusy(true);
     try {
+      if (canBring(next)) return await bringToDesk(next);
       const got = await send<{ href: string | null }>('POST', '/api/v1/service-desk/take', { ticket: next.id });
       if (got.href) return navigate(got.href);
       say('Somebody took the last one.');
@@ -219,8 +232,9 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
           ))}
         </div>
       )}
-      {calls.isError ? <p className="qd-miss">The missed calls could not be read. They are asked for again each minute.</p> : null}
-      {!shown.length ? <p className="qd-none">{m.calls && calls.isPending ? 'Reading the missed calls.' : NONE[cut]}</p> : phone ? <PhoneRows rows={shown} dayHours={m.dayHours} now={now} /> : <Rows rows={shown} dayHours={m.dayHours} now={now} />}
+      {missing.length ? <p className="qd-miss">The {missing.join(' and the ')} could not be read. The page asks again by itself.</p> : null}
+      {!shown.length ? <p className="qd-none">{reading.length ? `Reading the ${reading.join(' and the ')}.` : NONE[cut]}</p> : phone ? <PhoneRows rows={shown} desks={m.desks} dayHours={m.dayHours} now={now} /> : <Rows rows={shown} desks={m.desks} dayHours={m.dayHours} now={now} />}
+      {mail.data ? <OwnMail own={mail.data.own} desks={m.desks} /> : null}
       <DeskNews news={m.news} />
       {phone ? (
         <p className="qd-more">

@@ -5678,6 +5678,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   act that opens the page, and hands the second of two who press at once
   the next one. It is where a desk's people start, until they pick
   another start page.
+- **Customer mail on a desk** (VAN-3224, `service-desk/mail.ts`). Where
+  the estate's catalog holds the mail of its people with customers
+  (`DESK_MAIL`), a mail a customer sent to someone on the desk stands in
+  that person's queue until anyone on the desk writes back to the
+  customer, its reader says it needs no answer, or ten days pass. It is
+  read as the person who looks and kept nowhere: a teammate sees who
+  wrote, when, and the subject, never the words. Its reader brings it to
+  the desk in one press (`POST /service-desk/mail/bring`,
+  `service-desk/mail-bring.ts`): its words and files are read once from
+  their own mailbox, as them, and it is a ticket of the customer's whose
+  clock runs from when the mail arrived, or a note on the ticket its
+  thread already has. Mail that reached the desk's shared address alone,
+  and that no ticket took, is everybody's on the desk. A person may have
+  theirs brought by itself from then on (`PUT /service-desk/mail/own`).
+  The customer is a person known by their address (`users.outside`), on
+  no list of the organization's people, and every notice on their
+  requests goes out with the desk's own address to answer to, so their
+  next mail joins the ticket.
 - **A list that is finished.** A kind with `closed: true` takes no new
   item and is offered nowhere one is filed, accepting a request among
   them; its items keep their states and their history, and one moved or

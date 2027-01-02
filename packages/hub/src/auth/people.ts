@@ -179,6 +179,24 @@ export async function personVouched(db: Db, orgId: string, raw: string | null | 
   return held ?? { userId: await db.transaction((tx) => pendingTrackerPerson(tx, orgId, { address: email, email })), disabled: false };
 }
 
+/**
+ * Someone outside the organization who wrote to one of its people or spaces
+ * (VAN-3224): whoever holds the address, else a pending person marked
+ * outside, under the name the mail gave. They hear by mail, they are on no
+ * list of the organization's people, and signing in ends the mark.
+ */
+export async function outsidePerson(db: Db, orgId: string, address: string, name?: string): Promise<{ readonly userId: string; readonly disabled: boolean } | undefined> {
+  const email = normalAddress(address);
+  if (!email) return undefined;
+  const held = (await holdersOf(db, orgId, [email])).get(email);
+  if (held) return held;
+  return db.transaction(async (tx) => {
+    const userId = await pendingTrackerPerson(tx, orgId, { address: email, email, name });
+    await tx.query('update users set outside = true where id = $1 and pending_since is not null', [userId]);
+    return { userId, disabled: false };
+  });
+}
+
 /** Each person by id as a page names them: their address, else their name, else their sign-in subject; one of another organization is read with the request's other asks (VAN-3123). */
 export async function personLabels(db: Db, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
   const want = ids.filter((x): x is string => !!x);

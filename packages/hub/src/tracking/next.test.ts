@@ -61,9 +61,9 @@ async function seeded() {
     await put(t.ctx, p, { item: key, plan: into ? sprint : null }, `in-${key}-${into}`);
   };
   /** A roadmap item in the program, last in its place, under an outcome when one is named; one marked near is in the draft plan, or for an epic, its work is. */
-  const plan = async (title: string, opts: { parent?: string; near?: boolean } = {}): Promise<string> => {
+  const plan = async (title: string, opts: { parent?: string; near?: boolean; type?: string } = {}): Promise<string> => {
     if (opts.parent && near.has(opts.parent) && (await findItem(t.ctx, p, opts.parent)).item.plan) await inSprint(opts.parent, false);
-    const key = (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', body: '## Seen in use\n\nA buyer waited on the prices.\n', ...(opts.parent ? { parent: opts.parent } : {}) }, `p${++n}`)).key;
+    const key = (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', body: '## Seen in use\n\nA buyer waited on the prices.\n', ...(opts.parent ? { parent: opts.parent } : {}), ...(opts.type ? { labels: { type: opts.type } } : {}) }, `p${++n}`)).key;
     if (opts.near || (opts.parent && near.has(opts.parent))) {
       near.add(key);
       await inSprint(key, true);
@@ -127,7 +127,7 @@ describe('the one lineup', () => {
     await w.plan('Remove the old routes', { parent: later });
     const now = await w.plan('Prices answer from a cache', { near: true });
     const cache = await w.plan('Cache the price list', { parent: now });
-    const warm = await w.plan('Warm the cache at open', { parent: cache });
+    const warm = await w.plan('Warm the cache at open', { parent: cache, type: 'task' });
     const shut = await w.plan('Count the stock', { near: true });
     const under = await w.plan('Count the back room', { parent: shut });
     const bare = await w.plan('Print the shelf labels');

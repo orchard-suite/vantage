@@ -2180,8 +2180,8 @@ Starts by itself later (each names the part it waits for), and Yours to
 do; the ones set aside, shipped, and dropped fold under them. A ready
 part has its own Start. A part that waits on other parts offers Start
 both, or Start all 3: each of them gets a go of its own, in order. An
-item with parts and no parent is an epic: its page says Epic above the
-title and what it is for under it, in the first sentence of its body, so
+item with parts is an epic, and it sits under nothing: its page says
+Epic above the title and what it is for under it, in the first sentence of its body, so
 write that sentence for a person who lands there blind. Its card says how
 many parts can start now, and Start on it gives each open part a go of its
 own, but for one that is set aside. The card draws the epic's route: the
@@ -5009,6 +5009,15 @@ views: []
 - A type built on `roadmap-item` takes its own items as parts whether
   or not `parts` names it: an epic is a roadmap item with parts of the
   same type (VAN-3211). `parts` adds the other types it takes.
+- An epic never sits inside another epic (VAN-3211). A part of an epic
+  takes small steps, work of type `task`, and nothing else: a story or a
+  bug filed under it is refused, and so is moving an item that holds such
+  work under another one. Do what the refusal says: file it under the
+  epic it names, or take its parent out of its epic first, so it is an
+  epic of its own (`unlink` its `part-of`). Where one epic needs another,
+  link it `waits-on` the other, and the hub does not finish it first. A
+  goal still sits under a goal, and what a tracker mirrors or an import brings
+  stands as it came.
 
 - A label is `text`, `number`, `money`, `date`, or `choice`. A number
   may name a `min` and a `max`, and a value outside them is refused. Labels are
@@ -6487,7 +6496,8 @@ the item that replaced it.
   the hub makes the item's finish move: its report-done move, or the move
   that asks for the check. The check itself it makes only where proof
   makes it (guide#who-does-each-step). An item with no Done when is never
-  finished this way, and none is while it waits on a run or a ruling.
+  finished this way, and none is while it waits on a run or a ruling, nor
+  is an epic while an item it waits on is open.
   Nor is one before its code is merged, whatever ticked its lines: the
   hub waits while a commit a session made for it is not merged, and its
   next turn names that commit. A commit made after it that names the
@@ -11170,6 +11180,11 @@ desk's. The space's owner and Platform admins change it.
   owner: it waits in the queue until someone takes it. `POST
   /api/v1/service-desk/take` puts the person's name on the first one
   nobody has. Two people who press at once never get the same one.
+- **Customer mail to one person** stands in their queue where the hub
+  reads it (`GET /api/v1/service-desk/mail`): who wrote, when, and the
+  subject. `POST /api/v1/service-desk/mail/bring` makes it a ticket with
+  its words and its files, and only the person it came to may. A customer's
+  later mail on that thread joins the ticket.
 
 ### How a desk works
 
@@ -11917,7 +11932,7 @@ it, and you do not watch it.
   says how many start now. They run as a plan, so the epic ends in a
   review (guide#plans). Parts filed under the epic later have no
   go: they show as free in the lineup until someone starts them. A part with
-  parts of its own is one item, taken whole by its builder.
+  small steps of its own is one item, taken whole by its builder.
 - A start with a warning open (it waits on work outside its plan, a
   builder is on another part of its parent, or its plan no longer fits)
   is refused once with each warning and its fixes (guide#plans). Tell

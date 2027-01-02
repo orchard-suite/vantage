@@ -9,6 +9,7 @@ import type { AppContext } from '../context.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { dayCalls } from '../day/calls/setting.ts';
 import { catalogAsk } from '../catalog/setting.ts';
+import { deskMail } from '../service-desk/mail-setting.ts';
 import { ticketsOf, worked } from '../service-desk/queue.ts';
 import { unread } from '../service-desk/playbook/news.ts';
 import type { DeskRow } from '../service-desk/rows.ts';
@@ -30,6 +31,8 @@ export interface ServiceDeskPage {
   readonly at: string;
   /** The estate's catalog holds calls, so the page asks for the ones owed. */
   readonly calls?: true;
+  /** It holds the mail of its people with customers too, so the page asks for what waits. */
+  readonly mail?: true;
 }
 
 export function serviceDeskRoutes(ctx: AppContext): Hono<HubEnv> {
@@ -50,6 +53,7 @@ export function serviceDeskRoutes(ctx: AppContext): Hono<HubEnv> {
       dayHours,
       at: new Date(now).toISOString(),
       ...(dayCalls(ctx.config) && catalogAsk(ctx.config) ? { calls: true as const } : {}),
+      ...(deskMail(ctx.config) ? { mail: true as const } : {}),
     };
     return sendPage(ctx, c, { title: 'Desk', place: { kind: 'service-desk' }, crumbs: [{ label: 'Desk' }], view: { kind: 'service-desk', ...view } });
   });
@@ -64,7 +68,10 @@ export const SERVICE_DESK_CSS = `
 .qd-cuts button{padding:3px 10px;border:0;border-radius:var(--r-pill);background:var(--well);color:var(--ink2);font:var(--w-medium) var(--fs-s)/18px var(--font);cursor:pointer}
 .qd-cuts button:hover{color:var(--ink)}
 .qd-cuts button[aria-pressed=true],.qd-need{background:var(--accent-soft);color:var(--accent-ink)}
-.qd-list{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel);overflow:hidden}
+.qd-list{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}
+.qd-list li:first-child{border-radius:var(--r-card) var(--r-card) 0 0}
+.qd-list li:last-child{border-radius:0 0 var(--r-card) var(--r-card)}
+.qd-list li:only-child{border-radius:var(--r-card)}
 .qd-list li{position:relative;display:flex;align-items:center;gap:12px;padding:12px 16px}
 .qd-list li+li{border-top:1px solid var(--line)}
 .qd-list li:hover{background:var(--hover)}
@@ -77,6 +84,9 @@ export const SERVICE_DESK_CSS = `
 .qd-who{white-space:nowrap}
 .qd-miss{margin:0}
 .qd-list .btn{position:relative}
+.qd-acts{flex:none;display:flex;align-items:center;gap:6px}
+@media (max-width:640px){.qd-list li:has(.qd-acts){flex-wrap:wrap}.qd-list .qd-t{flex-basis:200px}.qd-list .qd-acts{flex-basis:100%;padding-left:42px}}
+.qd-own{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--ink2);font-size:var(--fs-m)}
 .qd-due,.qd-need{flex:none;padding:2px 9px;border-radius:var(--r-pill);font:var(--w-medium) var(--fs-s)/18px var(--font);white-space:nowrap}
 .qd-due.plain{background:var(--well);color:var(--ink2)}
 .qd-due.warn{background:var(--warn-bg);color:var(--warn-ink)}
