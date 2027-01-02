@@ -844,6 +844,7 @@
     "body": [
       "text",
       "audience",
+      "draft",
       "files",
       "answerFrom",
       "sendTo",
@@ -877,6 +878,19 @@
     "query": [],
     "body": [
       "reason"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/notes/:note/send",
+    "params": [
+      "item",
+      "note"
+    ],
+    "query": [],
+    "body": [
+      "text",
+      "then"
     ]
   },
   {

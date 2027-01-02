@@ -171,6 +171,7 @@ async function answerGoes(ctx: AppContext, f: Found, word: string): Promise<Outc
   // A yes starts the work, and Not now takes the start back (tracking/start-asks.ts).
   if (q.gate) return { reach: 'queue', before: `Yes starts ${q.gate.items.length === 1 ? 'this work' : `this and ${q.gate.items.length - 1} more`} in your name. A builder takes ${q.gate.items.length === 1 ? 'it' : 'each'} as soon as one is free.`, after: `Answered. If you said yes, a builder takes ${q.gate.items.length === 1 ? 'it' : 'each'} as soon as one is free.` };
   // An approver's yes is read by the accept, and their no declines the request (tracking/approvals.ts).
+  if (q.approval?.draft !== undefined) return { reach: 'queue', before: 'Approve lets the team send this reply once every approver has said yes. Decline keeps it a draft, and the team reads your reason.', after: 'Answered. The team can read it.' };
   if (q.approval) return { reach: 'queue', before: `Approve lets the team accept this request once every approver has said yes. Decline turns it down now, and whoever asked reads your reason.`, after: 'Answered. The team and whoever asked can read it.' };
   // The Sprout conversation that asked hears it as its next message (sprout/answer-back.ts).
   const chat = await chatThatAsked(ctx.dbRead, s, q);

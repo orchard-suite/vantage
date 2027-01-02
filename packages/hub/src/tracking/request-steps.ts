@@ -126,6 +126,8 @@ export interface FollowedRequest {
   readonly watchers: readonly string[];
   /** It still waits on more of its work. */
   readonly waits: boolean;
+  /** Someone outside the organization asked for it, so the work's own title stays with the team. */
+  readonly quiet?: true;
 }
 
 /** The work a request became is done: each request's followers are told, by the work's title alone, and never what it is when the work is in a restricted space or a person's own. Its last piece is told by the resolve it makes. */
@@ -134,7 +136,7 @@ export const shippedNotices = (work: Pick<ItemState, 'id' | 'title'>, requests: 
     kind: 'request' as const,
     to: r.watchers,
     title: `Work for ${r.key} is done: ${clip(r.title, 120)}`,
-    text: clip(`${quiet ? 'Work in a space of its own' : work.title}. ${r.waits ? 'More of the work this request became is still open.' : 'It is work this request became.'}`),
+    text: clip(`${quiet || r.quiet ? 'Work in a space of its own' : work.title}. ${r.waits ? 'More of the work this request became is still open.' : 'It is work this request became.'}`),
     once: `asked-done:${r.key}:${work.id}`,
     follows: r.id,
     about: { key: r.key, workspaceId: r.workspaceId },

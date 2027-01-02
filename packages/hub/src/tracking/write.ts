@@ -80,6 +80,7 @@ import { shapeLines } from './roadmap-shape.ts';
 import { stillAsked } from './still-asked.ts';
 import { indexItem } from '../decisions/citations.ts';
 import { refuseOverSeen } from './seen.ts';
+import { heldEvents } from './reply-hold.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -123,6 +124,7 @@ export interface Commit {
   /** Its writer reads the item's public view alone (VAN-3155), so the answer is the act's own line and names nothing else it moved. */ readonly plain?: true;
   /** Tries the write whole, every check of it, and keeps none of it: what refuses it does so before anything outside the hub is asked for. */ readonly rehearse?: true;
   /** It takes changes back (an undo): a move it makes sets nothing of its own. */ readonly takesBack?: true;
+  /** A person's own words, by a mail they answered. */ readonly byMail?: true;
 }
 
 /** A rehearsed write that would have gone through, thrown so its transaction keeps nothing. */
@@ -138,7 +140,7 @@ export interface Pending {
   readonly data: EventData;
   /** The proposal whose accepted change this is (VAN-3028). */
   readonly proposal?: string;
-  /** For a move: the one the gate let through. */ readonly move?: LifecycleMove;
+  /** For a move: the one the gate let through. */ readonly move?: LifecycleMove; /** The hub's own fixed words, which wait for nobody's Send. */ readonly fixed?: true;
   /** Who the item names after it, when it is not of the write's own kind. */
   readonly named?: (s: ItemState) => ReturnType<typeof namedBy>;
 }
@@ -186,7 +188,9 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     // A locked workspace refuses before any other rule speaks, so the refusal says why and where to change it (VAN-3076).
     const locks = new Map<string, LockedWorkspace | undefined>();
     await refuseLocked(tx, c.p, before?.workspaceId, before, locks);
-    const out = await act(tx, before);
+    const made = await act(tx, before);
+    const kept = await heldEvents(tx, c, before, made.events);
+    const out = { ...made, events: kept.events, line: `${made.line}${kept.said}` };
     await fence(tx, c.p, before, out.events);
     // A press on a page that is behind is refused when what it rests on changed since that page was read.
     await refuseOverSeen(tx, c.p, actorOf(c.p), before, out.events);

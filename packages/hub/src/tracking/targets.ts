@@ -130,7 +130,7 @@ function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[],
     if (d.type === 'noted' || (d.type === 'moved' && d.note)) {
       if (teamsWord && !gone.has(e.position)) words.add(e.position);
       answers = d.audience === 'public' && words.has(e.position);
-    } else if (d.type === 'note-audience') answers = d.audience === 'public' && words.has(d.note);
+    } else if (d.type === 'note-audience') answers = d.audience === 'public' && (words.has(d.note) || (!!d.sent && teamsWord));
     if (d.type === 'moved' && e.actorId !== askerId && (movesStep(def, d, cls) || (d.audience === 'public' && !!d.note && e.actorKind !== 'system'))) answers = true;
     if (d.type === 'asked' && d.to.some((o) => o.kind === 'user' && o.id === askerId)) {
       // The hub's own answer is not a wait on its asker: until they say it solved it, the team still owes one.

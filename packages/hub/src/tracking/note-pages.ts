@@ -40,7 +40,7 @@ async function publicNames(ctx: AppContext, f: Found, events: readonly PublicEve
   return {
     who: (e) => {
       const x = by.get(e.position)!;
-      if (x.data.type === 'noted' && x.data.answer) return 'the hub, from the help pages';
+      if (x.data.type === 'noted' && x.data.answer && x.actorId === null) return 'the hub, from the help pages';
       return actingText(actor(x) ?? 'the hub', x.agent ? 'an agent' : undefined);
     },
     waits: (t) => (t.waits?.on === 'people' || t.waits?.on === 'answer' ? 'you' : t.waits?.on === 'agent' ? 'an agent' : 'an answer'),
@@ -69,7 +69,7 @@ async function teamNames(ctx: AppContext, threads: readonly Thread[]): Promise<N
       const w = t.waits;
       if (w?.on === 'answer') return w.to.map((o) => owners.get(ownerKey(o)) ?? 'someone').join(', ');
       if (w?.on === 'people') return w.ids.map((id) => names.get(id) ?? 'a person').join(', ');
-      return w?.on === 'agent' ? 'its next run' : 'an answer';
+      return w?.on === 'agent' ? 'its next run' : w?.on === 'send' ? 'a person, to press Send' : 'an answer';
     },
     mailed: ({ event: { data: d } }) => (d.type === 'noted' && d.sent ? `\n\nSent by email to ${d.sent.map((m) => `${m.to}${MAIL_SAYS[mails.get(m.mail) ?? 'sent']}`).join(', ')}` : ''),
   };
@@ -103,6 +103,9 @@ function wordsOf(s: Saying, publicly: boolean): string {
   }
 }
 
+/** Who reads it, as an agent is told. */
+const audience = (s: Saying): string => (s.draft ? 'a draft reply, which its asker has not seen' : s.sent ? `public, sent ${clockOf(new Date(s.sent.at))}` : s.audience);
+
 /** A thread as text: its first words under a head that says who, when, its id, and where it stands; its answers; and what came of it. */
 function threadText(t: Thread, n: Names, request: boolean, publicly: boolean): string {
   const [first, ...rest] = t.said;
@@ -111,8 +114,8 @@ function threadText(t: Thread, n: Names, request: boolean, publicly: boolean): s
   const stands = group === 'open' ? `, open: waits on ${n.waits(t)}` : group === 'settled' ? ', settled' : group === 'work' ? ', for whoever works it next' : '';
   const outcome = t.settled?.outcome;
   return [
-    `### ${clockOf(timeOf(first!.event))} ${n.who(first!.event)} ${id(first!)}${request && !publicly ? `, ${first!.audience}` : ''}${stands})\n\n${wordsOf(first!, publicly)}${n.mailed(first!)}`,
-    ...(rest.length ? [rest.map((s) => `- ${clockOf(timeOf(s.event))} ${n.who(s.event)} ${id(s)}): ${wordsOf(s, publicly)}${n.mailed(s)}`).join('\n')] : []),
+    `### ${clockOf(timeOf(first!.event))} ${n.who(first!.event)} ${id(first!)}${request && !publicly ? `, ${audience(first!)}` : ''}${stands})\n\n${wordsOf(first!, publicly)}${n.mailed(first!)}`,
+    ...(rest.length ? [rest.map((s) => `- ${clockOf(timeOf(s.event))} ${n.who(s.event)} ${id(s)}${request && !publicly && (s.draft || s.sent) ? `, ${audience(s)}` : ''}): ${wordsOf(s, publicly)}${n.mailed(s)}`).join('\n')] : []),
     ...(t.settled && outcome !== undefined ? [`Settled ${clockOf(new Date(t.settled.by.at))} by ${n.who(t.settled.by)}: ${outcome}`] : []),
   ].join('\n\n');
 }

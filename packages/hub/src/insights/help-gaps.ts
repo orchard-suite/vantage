@@ -33,7 +33,8 @@ const alike = (a: readonly string[], b: readonly string[]): boolean => {
 
 /** SQL: an event in which a person, and not one who asked, tells the asker something. */
 const PERSON_SAID = `e.actor_kind in ('person', 'token') and e.agent_id is null and e.actor_id <> i.asker_id and not i.askers ? e.actor_id
-  and ((e.type = 'noted' and e.data ->> 'audience' = 'public') or (e.type = 'moved' and e.data ->> 'class' = 'done' and coalesce(e.data ->> 'note', '') <> ''))`;
+  and ((e.type = 'noted' and e.data ->> 'audience' = 'public') or (e.type = 'moved' and e.data ->> 'class' = 'done' and coalesce(e.data ->> 'note', '') <> '')
+    or (e.type = 'note-audience' and e.data ? 'sent' and not e.data ? 'helped'))`;
 
 export async function helpGaps(db: Db, orgId: string, now: Date): Promise<HelpGap[]> {
   const rows = await db.query<{ workspace_id: string; slug: string; scope: string | null; help: string | null; key: string; title: string; stems: string[] }>(

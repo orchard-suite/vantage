@@ -82,6 +82,7 @@ const action = {
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
   audience: z.enum(['team', 'public']).optional().describe('With a note, or a move of a request that carries one: who reads it (VAN-3155). public: its asker and whoever reads the request read it as a reply; team, as it is when left out: its team alone. Never put a team fact in a public note'),
+  draft: z.literal(true).optional().describe('With a note alone on a request: the note is a reply to whoever asked, kept as a draft its team reads. A person changes it, sends it, or throws it away, on the page; no agent sends one (guide#draft-replies). Where someone outside the organization asked, a public note of yours becomes a draft by itself'),
   answer_from: z
     .array(z.object({ page: z.string().min(1).max(500).describe('The help page, by its address: shop/help/pages/keys.md'), quote: z.string().min(1).max(600).describe('The words on that page that answer it, exactly as they stand there') }).strict())
     .min(1)

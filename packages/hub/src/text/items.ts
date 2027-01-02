@@ -6,6 +6,7 @@
  * through the same put every other door calls.
  */
 import { queueWords, targetsLine, targetsPart } from '../tracking/request-queue.ts';
+import { draftsPart } from '../tracking/draft-count.ts';
 import { solvedPart } from '../tracking/solved.ts';
 import { beforeFiling, typeLine } from '../tracking/request-types.ts';
 import { isRequest } from '../tracking/risk.ts';
@@ -253,6 +254,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
   if (part === 'targets' && isRequest(def)) return targetsPart(ctx.dbRead, p.orgId, at, kind.id);
   if (part === 'solved' && isRequest(def)) return solvedPart(ctx.dbRead, p.orgId, at, def, kind.id);
+  if (part === 'drafts' && isRequest(def)) return draftsPart(ctx.dbRead, at, kind.id);
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
   if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels, await spaceTags(ctx.db, kind.workspace_id));
   if (part === 'next-up') return [`${at}#next-up: each item free to start, by running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
@@ -308,6 +310,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
           ...(isRequest(def) ? [`targets: ${at}#targets (first answers and resolves met and missed, by lane and type)`] : []),
           ...(isRequest(def) ? [`solved: ${at}#solved (resolved requests their askers say were solved, answered back, or never answered for, beside the declined, by lane and type)`] : []),
+          ...(isRequest(def) ? [`drafts: ${at}#drafts (draft replies: sent as written, sent changed, or thrown away, by type)`] : []),
           ...(def.states.some((st) => st.class === 'parked') ? [`declines: ${at}#declines (its declined items by the line each quotes, most hit first)`] : []),
         ]
       : []),

@@ -21,6 +21,7 @@ import { ownerKey } from './owner.ts';
 import { APPROVE, DECLINE } from './question-shape.ts';
 import type { Appended } from './notify-items.ts';
 import { askedEvent, asks } from './questions.ts';
+import { replyAnswered } from './reply-approvals.ts';
 import { typeNamed, typeTitle } from './request-types.ts';
 import type { EventData, ItemState, Owner, Question } from './state.ts';
 import { append, HUB } from './store.ts';
@@ -32,7 +33,7 @@ const samePeople = (a: readonly Owner[], b: readonly Owner[]): boolean => a.leng
 
 /** Asks each approver a request still waits on, and takes back each question it no longer needs. `told` takes each question, so whoever it asks hears of it once the write is in. Answers the state after. */
 export async function syncApprovals(tx: Db, orgId: string, def: KindDef, s: ItemState, namer: Namer, told: Appended[]): Promise<ItemState> {
-  const open = s.questions.filter((q) => q.approval);
+  const open = s.questions.filter((q) => q.approval && q.approval.draft === undefined);
   if (rootOf(def) !== 'request' || s.discarded || (!open.length && !def.types?.some((t) => t.approvers))) return s;
   const now = await approvalOf(tx, def, s);
   const waits = now?.waits.filter((w) => w.to.length) ?? [];
@@ -63,6 +64,7 @@ export async function syncApprovals(tx: Db, orgId: string, def: KindDef, s: Item
  * approver keeps the public view they answered from, as a watcher.
  */
 export function approvalAnswered(def: KindDef, s: ItemState, q: Question, p: Principal, picked: string | undefined, words: string | undefined): { readonly marks: Partial<Extract<EventData, { type: 'answered' }>>; readonly events: Pending[]; readonly line: string } {
+  if (q.approval!.draft !== undefined) return replyAnswered(s, q, p, picked, words);
   if (!asks(q, p)) throw forbidden(`${s.key} asks its approvers for this, and only they answer it`);
   if (p.userId === s.askerId) throw forbidden(`you asked for ${s.key}, and nobody approves their own request`);
   if (picked !== APPROVE && picked !== DECLINE) throw badRequest(`answer ${s.key} with ${APPROVE}, or ${DECLINE} with a note that says why; words alone decide nothing`);

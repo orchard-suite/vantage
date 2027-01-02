@@ -67,7 +67,7 @@ export const askedOfPublic = (q: { readonly to: readonly Owner[]; readonly by: s
 
 /** What the whole log says of each note, file, and question now: an old event is shown by what holds today. */
 interface Now {
-  readonly notes: ReadonlyMap<number, { readonly audience: Audience; readonly text: string; readonly edited: boolean; readonly retracted: boolean; readonly files: readonly NoteFile[] }>;
+  readonly notes: ReadonlyMap<number, { readonly audience: Audience; readonly text: string; readonly edited: boolean; readonly retracted: boolean; readonly files: readonly NoteFile[]; /** Who sent it, when it waited as a draft, and when. */ readonly sent?: Pick<PublicEvent, 'at' | 'actorId'> }>;
   /** The settlings said while their thread was public, by position: one said for the team keeps its words with the team. */
   readonly said: ReadonlySet<number>;
   readonly files: ReadonlySet<string>;
@@ -77,18 +77,18 @@ interface Now {
 }
 
 function nowOf(rows: readonly Logged[], s: Pick<ItemState, 'askerId' | 'askers'>, r: PublicReader): Now {
-  const notes = new Map<number, { audience: Audience; text: string; edited: boolean; retracted: boolean; files: readonly NoteFile[] }>();
+  const notes = new Map<number, { audience: Audience; text: string; edited: boolean; retracted: boolean; files: readonly NoteFile[]; sent?: Pick<PublicEvent, 'at' | 'actorId'> }>();
   const files = new Set<string>();
   const questions = new Set<string>();
   const asks = new Set<number>();
   const said = new Set<number>();
-  for (const { position, data: d } of rows) {
+  for (const { position, at, actor_id, data: d } of rows) {
     const words = noteText(d);
     if ((d.type === 'noted' || d.type === 'moved') && words !== undefined) notes.set(Number(position), { audience: d.audience ?? 'team', text: words, edited: false, retracted: false, files: d.type === 'noted' ? (d.files ?? []) : [] });
     const note = d.type === 'note-edited' || d.type === 'note-retracted' || d.type === 'note-audience' ? notes.get(d.note) : undefined;
     if (note && d.type === 'note-edited') Object.assign(note, { text: d.text, edited: true, ...(d.files ? { files: d.files } : {}) });
     if (note && d.type === 'note-retracted') note.retracted = true;
-    if (note && d.type === 'note-audience') note.audience = d.audience;
+    if (note && d.type === 'note-audience') Object.assign(note, { audience: d.audience, ...(d.sent ? { sent: { at: new Date(at).toISOString(), actorId: actor_id } } : {}) });
     if (d.type === 'asked' && askedOfPublic(d, s, r)) questions.add(d.id), asks.add(Number(position));
     if (d.type === 'note-settled' && (asks.has(d.note) || notes.get(d.note)?.audience === 'public')) said.add(Number(position));
     if (d.type === 'attached' && d.note !== undefined) {
@@ -212,7 +212,7 @@ export async function publicLogs(db: Db, items: readonly Logs[], r: PublicReader
       if (x.words !== null) words = x.words;
       const data = shown(x, now, def, i.labels['type'], moved, r);
       const position = Number(x.position);
-      return data ? [{ position, at: new Date(x.at).toISOString(), actorId: x.actor_id, agent: x.agent_id !== null, ...broughtBy(x.data), data, ...(now.notes.get(position)?.edited ? { edited: true as const } : {}) }] : [];
+      return data ? [{ position, at: new Date(x.at).toISOString(), actorId: x.actor_id, agent: x.agent_id !== null, ...broughtBy(x.data), ...(now.notes.get(position)?.sent ? { ...now.notes.get(position)!.sent, agent: false } : {}), data, ...(now.notes.get(position)?.edited ? { edited: true as const } : {}) }] : [];
     });
     out.set(i.id, { events, files: now.files });
   }

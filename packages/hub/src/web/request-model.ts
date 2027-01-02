@@ -33,6 +33,8 @@ export interface AskedField {
   readonly required?: true;
   /** It names a person who approves the request, by email. */
   readonly person?: true;
+  /** That person approves the request itself, and not its replies alone. */
+  readonly approves?: true;
 }
 
 /** One type in the space's catalog. */
@@ -77,7 +79,7 @@ export interface RequestModel {
 }
 
 /** A kind's label as a field someone who asks fills in. */
-function fieldOf(l: KindLabel, person = false): AskedField {
+function fieldOf(l: KindLabel, person = false, approves = false): AskedField {
   return {
     name: l.name,
     title: labelTitle(l),
@@ -89,6 +91,7 @@ function fieldOf(l: KindLabel, person = false): AskedField {
     ...(l.type === 'text' ? { length: LABEL_TEXT_MAX } : {}),
     ...(l.required || person ? { required: true as const } : {}),
     ...(person ? { person: true as const } : {}),
+    ...(approves ? { approves: true as const } : {}),
   };
 }
 
@@ -100,7 +103,7 @@ const approvedBy = (t: Pick<RequestType, 'approvers'>): Pick<AskedType, 'approve
 
 /** The catalog a request kind's page shows: each type, and the fields it asks. A request to a person is never open, whatever its type says. */
 export const askedTypes = (def: Pick<KindDef, 'types' | 'labels'>, toPerson = false): AskedType[] =>
-  (def.types ?? []).map((t) => ({ name: t.name, title: typeTitle(t), ...(t.hint ? { hint: t.hint } : {}), ...(t.open && !toPerson ? { open: true as const } : {}), asks: t.asks.flatMap((n) => def.labels.filter((l) => l.name === n).map((l) => fieldOf(l, approverLabels(t).includes(n)))), ...approvedBy(t) }));
+  (def.types ?? []).map((t) => ({ name: t.name, title: typeTitle(t), ...(t.hint ? { hint: t.hint } : {}), ...(t.open && !toPerson ? { open: true as const } : {}), asks: t.asks.flatMap((n) => def.labels.filter((l) => l.name === n).map((l) => fieldOf(l, approverLabels(t).includes(n), approverLabels({ approvers: t.approvers ?? [] }).includes(n)))), ...approvedBy(t) }));
 
 /** What the space behind a door asks of a request, for a reader who may file there. */
 export async function requestForm(ctx: AppContext, p: Principal, { kind, mine }: RequestDoor): Promise<RequestForm> {

@@ -31,6 +31,11 @@ const RequestTypeSchema = z
       .min(1)
       .optional()
       .describe('Who approves each request of the type before it may be accepted: people by email, teams as team:<slug>, and label:<name> for the person the asker names in that text label, one the type asks. Each is asked once, approve or decline, and a decline declines the request. The person who asked never approves their own'),
+    reply_approvers: z
+      .array(z.string().refine((w) => namesOne(w) || /^label:[a-z][a-z0-9_-]*$/.test(w), 'a person by email, a team as team:<slug>, or label:<name> for the person the asker names in that label'))
+      .min(1)
+      .optional()
+      .describe('Who approves each public reply to a request of the type before it is sent, named as approvers are. Every public reply waits as a draft, each of them is asked about its words, and Send goes through once every one said yes. A no holds the draft until its words change, and never declines the request'),
     open: z.boolean().optional().describe('Whether its requests are open for others to see. They are private when it does not say'),
     answers: z.boolean().optional().describe('Whether the triage job answers a new request of the type at once from the space\'s help pages (VAN-3155). Only a question takes it. What no help page answers waits for the team, as it does without it'),
     fulfilled_by: z.enum(['action']).optional().describe('What fulfils its requests: action when accepting one starts an action in the catalog. Which action is chosen on the type\'s page and kept in the catalog, never here. Without it, a person names the work a request becomes'),

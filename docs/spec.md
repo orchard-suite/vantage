@@ -5775,6 +5775,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`tracking/rating.ts`, a `rated` event): the team reads it, and the
   public log does not show it. A kind's `#solved` part counts each
   resolved request by how it ended with its askers.
+- **A reply that waits for a Send** (VAN-3163 point 4). A note on a
+  request becomes public in one place, a write's events, and
+  `tracking/reply-hold.ts` stands there. Where someone outside the
+  organization asked, a reply no person wrote by hand is kept as a draft:
+  a note for the team with a `draft` mark. That holds for a tool, a key,
+  a job, a rule, and the answer from the help pages alike, since none of
+  them is asked what it is for. Whatever else would bring an agent's words
+  to that person is refused, and the hub's own fixed lines go out. Send
+  (`tracking/reply-send.ts`) is a person's press at their own browser and
+  has no tool. It is one event that makes the note public, mails it, and
+  says if its words went out as an agent wrote them. A type's
+  `reply_approvers` hold every public reply the same way until each said
+  yes to its words (`tracking/reply-approvals.ts`). A draft thrown away
+  keeps its words in the history, and a kind's `#drafts` part counts what
+  became of each (`tracking/draft-count.ts`).
 - **A customer who goes quiet** (`service-desk/quiet.ts`). The desk asks
   as often as its Playbook says, then the ticket closes by itself, with a
   word to the customer, and their next word opens it again for as long as
@@ -7733,7 +7748,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   accept needs every yes (the `approved` need, worked out from the type
   and the answers in `tracking/approval-read.ts`, never a state), for the
   words they read; a decline declines the request with its reason as the
-  public note; and nobody approves their own. Triage names its scope,
+  public note; and nobody approves their own. `reply_approvers` names, the
+  same way, who approves each public reply before it is sent
+  (VAN-3163 point 4). Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,

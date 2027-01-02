@@ -235,7 +235,7 @@ const staysWithTeam = (f: Found, sender: Principal, on: { readonly team: boolean
 
 /** The words as a note: in the talk the notice was about, or on its own once the note that began it was taken back. Words on a note only the team reads stay with the team, unless the asker says them: an asker's words are always public. */
 async function asNote(ctx: AppContext, sender: Principal, f: Found, on: { readonly id: number; readonly team: boolean } | undefined, theirs: boolean, text: string, key: string): Promise<WriteAnswer> {
-  const input = { audience: staysWithTeam(f, sender, on) ? 'team' : 'public', ...(theirs ? { replied: true as const } : {}) } as const;
+  const input = { byMail: true, audience: staysWithTeam(f, sender, on) ? 'team' : 'public', ...(theirs ? { replied: true as const } : {}) } as const;
   if (on && (await maybe(ctx.db, `select 1 from item_events e where e.item_id = $1 and e.position = $2 and ${UNRETRACTED('e')}`, [f.item.id, on.id]))) return note(ctx, sender, f.item.key, text, key, { ...input, replyTo: on.id });
   return note(ctx, sender, f.item.key, text, key, input);
 }
@@ -246,7 +246,7 @@ export const BODY_MAX = 20_000;
 /** What someone on a request's mail thread wrote, as a public note of theirs, whether they read the request or not. */
 export async function theirNote(ctx: AppContext, sender: Principal, item: string, text: string, key: string): Promise<WriteAnswer> {
   const f = await readable(ctx, sender, item);
-  return f ? note(ctx, sender, f.item.key, text, key, { audience: 'public', replied: true }) : noteFromThread(ctx, sender, item, text, key);
+  return f ? note(ctx, sender, f.item.key, text, key, { audience: 'public', replied: true, byMail: true }) : noteFromThread(ctx, sender, item, text, key);
 }
 
 /** Mail on the thread of a request the hub holds: its new words, as its sender's public note. */

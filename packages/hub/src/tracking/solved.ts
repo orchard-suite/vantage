@@ -21,6 +21,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { isSolvedAsk, NOT_SOLVED, SOLVED, SOLVED_HEAD, solvedQuestion } from './hub-questions.ts';
 import { classOf, kindById, rootOf, type KindDef } from './kinds.ts';
 import { itemLanes } from './lanes.ts';
+import { EDITED } from './note-sql.ts';
 import type { Appended } from './notify-items.ts';
 import { askedEvent, asks } from './questions.ts';
 import type { EventData, ItemState, Question } from './state.ts';
@@ -33,8 +34,15 @@ const DAY_MS = 86_400_000;
 /** SQL: an ask whether it is solved is about what the desk did, and not about the hub's own answer. */
 const OF_DESK = (e: string): string => `not ${e}.data ? 'helped'`;
 
-/** Whether a write's event is the hub's own answer, from the help pages. */
-export const answersItself = (a: Pick<Appended, 'data'>): boolean => a.data.type === 'noted' && a.data.answer !== undefined;
+/** Whether a write's event brings whoever asked the hub's own answer, from the help pages: as it is written, or as a person sends the draft it waited as. */
+export const answersItself = (a: Pick<Appended, 'data'>): boolean => (a.data.type === 'noted' ? a.data.answer !== undefined && !a.data.draft : a.data.type === 'note-audience' && a.data.helped === true);
+
+/** The words of the hub's own answer, as they went out. */
+async function answerText(tx: Db, a: Appended): Promise<string | undefined> {
+  if (a.data.type === 'noted') return a.data.text;
+  if (a.data.type !== 'note-audience') return undefined;
+  return (await maybe<{ text: string }>(tx, `select coalesce(${EDITED('e')}, e.data ->> 'text') as text from item_events e where e.item_id = $1 and e.position = $2`, [a.after.id, a.data.note]))?.text;
+}
 
 const isClosed = (s: Pick<ItemState, 'class'> | undefined): boolean => s?.class === 'done' || s?.class === 'parked';
 
@@ -89,7 +97,7 @@ export async function askAfter(tx: Db, by: string | null, appended: Appended[]):
     const now = last.get(a.after.id)!.after;
     const helped = answersItself(a);
     const def = helped !== (now.class === 'done') ? (await kindById(tx, now.kindId))?.definition : undefined;
-    if (def) await askSolved(tx, def, now, helped ? null : by, appended, a.data.type === 'noted' && helped ? a.data.text : undefined);
+    if (def) await askSolved(tx, def, now, helped ? null : by, appended, helped ? await answerText(tx, a) : undefined);
   }
 }
 
@@ -203,7 +211,7 @@ async function helpedSince(db: Db, kindId: string, since: Date): Promise<string>
   const row = await maybe<{ readonly n: number; readonly yes: number; readonly no: number }>(
     db,
     `select count(*)::int as n, count(*) filter (where w.yes)::int as yes, count(*) filter (where w.no and not w.yes)::int as no
-       from items i join item_events e on e.item_id = i.id and e.type = 'noted' and e.data ? 'answer' and e.at > $2
+       from items i join item_events e on e.item_id = i.id and e.type = 'noted' and e.data ? 'answer' and e.at > $2 and (not e.data ? 'draft' or exists (select 1 from item_events o where o.item_id = e.item_id and o.type = 'note-audience' and o.data ? 'sent' and (o.data ->> 'note')::bigint = e.position))
        cross join lateral (select coalesce(bool_or(a.data ->> 'answer' = $3), false) as yes, coalesce(bool_or(a.data ->> 'answer' = $4), false) as no
                              from item_events q join item_events a on a.item_id = q.item_id and a.type = 'answered' and a.data ->> 'asked' = q.data ->> 'id'
                             where q.item_id = i.id and q.type = 'asked' and q.data ? 'helped') w
