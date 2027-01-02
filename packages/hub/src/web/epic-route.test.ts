@@ -7,6 +7,7 @@ import { link } from '../tracking/link-write.ts';
 import { put } from '../tracking/write.ts';
 import { epicRoute, epicsAround } from './epic-route.ts';
 import { itemHref } from './item-href.ts';
+import { parentTurn } from './item-parent.ts';
 
 const WORK = (prefix: string): string => `title: Built work\nkind: { prefix: ${prefix}, name: Built work, base: agentic-work, parts: [${prefix}] }\nviews: []\n`;
 
@@ -78,4 +79,13 @@ test('a wait on an epic is over when the part it named ships, and what the reade
     expect(told!.nodes.map((n) => n.key).sort()).toEqual([signs[0], tags[0]].sort());
     expect(JSON.stringify(told)).not.toMatch(/crates|dock|DW-/i);
   }
+});
+
+test('a part that holds parts of its own is never called an epic on their pages', async () => {
+  const t = await shop();
+  const { ada, tags } = t.made;
+  const word = async (key: string) => (await parentTurn(t.ctx, ada, (await findReadable(t.ctx, ada, key)).item.id))?.word;
+  await put(t.ctx, ada, { kind: 'SW', title: 'Cut the paper', parent: tags[1] }, 'f-cut');
+  expect(await word(tags[0])).toBe('Epic');
+  expect(await word(tags[1])).toBe('Work');
 });

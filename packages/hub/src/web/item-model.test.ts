@@ -248,7 +248,7 @@ describe("an item's place among the others (VAN-5011)", () => {
   test('it names its parent with its state, and says when the move the parent waits on is the reader\'s', () => {
     const m = page(card({ related: TREE }), WS);
     expect(m.partOf).toEqual({ above: [], parent: { key: 'SHOP-1', url: 'https://hub.example.com/w/shop/work/SHOP-1', title: 'Ship the shop', state: { text: 'Triage', cls: 'not-started' } } });
-    const asked = itemModel(WS, { ...base(card({ related: TREE }), { moves: [] }), parent: { around: { parts: [], partsSealed: [], partsHidden: 0 }, parts: { done: 0, total: 1 }, asks: 'answer its question' } });
+    const asked = itemModel(WS, { ...base(card({ related: TREE }), { moves: [] }), parent: { word: 'Epic', around: { parts: [], partsSealed: [], partsHidden: 0 }, parts: { done: 0, total: 1 }, asks: 'answer its question' } });
     expect(asked.partOf?.parent).toMatchObject({ parts: { done: 0, total: 1 }, asks: 'answer its question' });
     // A parent that only waits to be started never takes a part's card over: the part keeps its own start.
     expect(parentAsk('not-started', 'Ada Example, to start it or hand it to agents: nobody holds it and it is not delegated')).toBeUndefined();
