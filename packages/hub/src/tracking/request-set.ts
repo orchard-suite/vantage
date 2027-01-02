@@ -13,6 +13,7 @@ import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import type { ItemState } from './state.ts';
+import { takesNew, type KindRow } from './kinds.ts';
 import { NEW_WORK, type RequestSet } from './request-set-shape.ts';
 
 /** The need, said once for all of them. */
@@ -56,10 +57,16 @@ export async function othersIn(db: Db, item: On & Pick<ItemState, 'state'>, set:
   return rows.map((r) => r.key);
 }
 
+/** The lists of a space that a request may become new work in: work lists that still take new items, by address. */
+export async function workLists(db: Db, workspaceId: string): Promise<readonly { readonly address: string; readonly name: string }[]> {
+  const rows = await db.query<Pick<KindRow, 'address' | 'name' | 'definition'>>('select address, name, definition from item_kinds where workspace_id = $1 and root = any($2::text[]) order by address', [workspaceId, WORK_ROOTS]);
+  return rows.filter((r) => takesNew(r.definition)).map((r) => ({ address: r.address, name: r.name }));
+}
+
 /** The type of new work, by its address, among those the request's space keeps. */
 async function workType(db: Db, workspaceId: string, kind: string): Promise<string> {
-  const rows = await db.query<{ address: string }>('select address from item_kinds where workspace_id = $1 and root = any($2::text[]) order by address', [workspaceId, WORK_ROOTS]);
-  if (!rows.some((r) => r.address === kind)) throw badRequest(`set.new.kind is a type of work this space keeps, by its address: ${rows.map((r) => r.address).join(', ') || 'it keeps none'}`);
+  const rows = await workLists(db, workspaceId);
+  if (!rows.some((r) => r.address === kind)) throw badRequest(`set.new.kind is a list of work in this space that takes new items, by its address: ${rows.map((r) => r.address).join(', ') || 'it keeps none'}`);
   return kind;
 }
 

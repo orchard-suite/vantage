@@ -467,9 +467,9 @@
     "height": 620
   },
   "pictures/desk-check.webp": {
-    "look": "02865264a26a6c6e",
+    "look": "03821666246a6c6c",
     "width": 956,
-    "height": 489
+    "height": 452
   },
   "pictures/desk-decline.webp": {
     "look": "0300808ed2324f04",
@@ -487,9 +487,9 @@
     "height": 654
   },
   "pictures/desk-found.webp": {
-    "look": "0206064606404000",
+    "look": "03040c0246444000",
     "width": 956,
-    "height": 504
+    "height": 570
   },
   "pictures/desk-group.webp": {
     "look": "0d0c0c8484848d0b",
@@ -570,12 +570,12 @@
     "height": 900
   },
   "pictures/desk-take.webp": {
-    "look": "0380964e03820606",
+    "look": "0380964e02820606",
     "width": 956,
     "height": 400
   },
   "pictures/desk-team.webp": {
-    "look": "0286820a1e9c9888",
+    "look": "0286820a1e888898",
     "width": 956,
     "height": 860,
     "marks": [
@@ -2388,7 +2388,7 @@
     "height": 119
   },
   "pictures/request-job-answer.webp": {
-    "look": "8a80c8c008805020",
+    "look": "8a81c1c880080050",
     "width": 435,
     "height": 690
   },
@@ -2413,19 +2413,19 @@
     "height": 657
   },
   "pictures/request-note.webp": {
-    "look": "0380828042c2e242",
+    "look": "036a820042c2e242",
     "width": 642,
-    "height": 547
+    "height": 583
   },
   "pictures/request-page.webp": {
-    "look": "888290989c4050a0",
+    "look": "8890c1909c984050",
     "width": 435,
     "height": 640
   },
   "pictures/request-person-answer.webp": {
-    "look": "03840c4c22060406",
+    "look": "03808c4c06620404",
     "width": 956,
-    "height": 449
+    "height": 412
   },
   "pictures/request-person-asked.webp": {
     "look": "800c060680c00098",
@@ -2443,9 +2443,9 @@
     "height": 700
   },
   "pictures/request-run.webp": {
-    "look": "02840e0626040406",
+    "look": "03848e04a6040404",
     "width": 956,
-    "height": 524
+    "height": 487
   },
   "pictures/request-send-on.webp": {
     "look": "0080800080802000",
@@ -2456,6 +2456,11 @@
     "look": "8684c2e0cce0c086",
     "width": 419,
     "height": 1077
+  },
+  "pictures/request-waits.webp": {
+    "look": "038286860c060c0c",
+    "width": 956,
+    "height": 452
   },
   "pictures/request-where.webp": {
     "look": "8000040020368000",

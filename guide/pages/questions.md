@@ -70,7 +70,7 @@ Open the item and look under **Notes**, in **Settled**. If work has already star
 
 If your own item cannot go on until someone decides:
 
-1. Press **+ Add a question that blocks it**, under the facts.
+1. Press **+ Add a question that blocks it**, under the facts. A [request](view:work-the-desk#ask-the-asker) does not have this: there you ask the person who asked for it.
 
    ![The box for a question that holds an item up](pictures/question-block.webp)
 

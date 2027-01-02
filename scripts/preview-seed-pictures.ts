@@ -221,6 +221,8 @@ export async function seedRequestList(call: Call, sam: Person, bob: Person, eve:
   await call(bob.headers, 'POST', '/items/STO-4/askers', {});
   const mine = (await call(eve.headers, 'PUT', '/items', { kind: 'STO', title: 'A bell at the back door', labels: { type: 'change' }, body: 'Drivers wait in the rain.' })) as { key: string };
   await call(sam.headers, 'POST', `/items/${mine.key}/notes`, { text: 'We fit it with the new lock next week.', audience: 'public' });
+  await call(sam.headers, 'PUT', '/items', { item: mine.key, owner: sam.email });
+  await call(sam.headers, 'POST', `/items/${mine.key}/move`, { ask: 'Your store has two back doors. Which one do the drivers use?' });
 }
 
 /** The Everyone area of the stores team (VAN-2033 point 11): Sam opens it and moves two documents in, so Eve, who is not in Stores, reads them and nothing else of it. */
