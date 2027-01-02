@@ -152,6 +152,11 @@ function Told({ m }: { readonly m: DeskModel }) {
             <span className="dq-told-t">{t.outcome}</span>
             <span className="dq-told-w">{t.line}</span>
             <Ago at={t.at} />
+            {t.plan ? (
+              <a className="btn sm" href={t.plan}>
+                Open plan
+              </a>
+            ) : null}
             <AskChief ask={`About this update: "${t.outcome}: ${t.line}"`} className="ib" label={`Ask my chief of staff about: ${t.outcome}`} says="Ask my chief of staff about this update" size={13}>
               {null}
             </AskChief>

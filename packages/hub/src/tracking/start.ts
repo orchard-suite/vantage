@@ -28,7 +28,8 @@
  * builder holds, and its go is the plan's. A start of an epic gives each
  * open part its go in its place, and runs them as a plan (epic-plan.ts).
  * A person's abort pauses its go. A start of a running sprint is its
- * Start again: every open item of it gets a fresh go (plan-stop.ts).
+ * Start again: every open item of it gets a fresh go (plan-stop.ts). A
+ * start with a day starts nothing now (plan-day.ts).
  */
 import { startingWords, type Starting } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
@@ -60,6 +61,7 @@ import { askTitle } from './question-shape.ts';
 import { refuseStart } from './seen.ts';
 import { startChain, startFirst, type StartFirst } from './start-first.ts';
 import { workOutAgain } from './plan-graph.ts';
+import { putOff, type DayPick } from './plan-day.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { landedAhead, landedShort } from './landed.ts';
 import { startingOf } from './starting.ts';
@@ -463,7 +465,7 @@ export async function pauseGo(ctx: AppContext, p: Principal, s: ItemState): Prom
 }
 
 /** A put that may carry a start, or a plan's Work it out again: the fields it changes first, then the act on the item it names. */
-export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | 'now' | 'after' | undefined; readonly workout?: true | undefined; readonly words?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | 'now' | 'after' | DayPick | undefined; readonly workout?: true | undefined; readonly words?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const { start, workout, words, ...rest } = input;
   if (workout) {
     if (!rest.item || start !== undefined || words !== undefined || Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) throw badRequest('workout stands alone: it names the plan to work out again, as item');
@@ -475,6 +477,8 @@ export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput 
   }
   if (!rest.item) throw badRequest('a start names the item it starts, as item');
   if (Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) await put(ctx, p, rest, key ? `${key}:put` : undefined);
+  // A start with a day puts it off to that day, in a plan that starts then (plan-day.ts).
+  if (typeof start === 'object') return putOff(ctx, p, rest.item, start, key);
   return startItem(ctx, p, rest.item, start === 'now' || start === 'after' ? start : start === 'anyway', key, words);
 }
 

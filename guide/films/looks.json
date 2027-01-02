@@ -221,7 +221,7 @@
     "height": 818
   },
   "pictures/chief-updates.webp": {
-    "look": "8630a0c0818081c1",
+    "look": "8630a0c080a0a181",
     "width": 656,
     "height": 560
   },
@@ -3635,6 +3635,21 @@
     "look": "282928682a680a60",
     "width": 1032,
     "height": 520
+  },
+  "pictures/start-day-card.webp": {
+    "look": "9080801484000080",
+    "width": 624,
+    "height": 310
+  },
+  "pictures/start-day-changes.webp": {
+    "look": "8484c1c09080d0c0",
+    "width": 506,
+    "height": 624
+  },
+  "pictures/start-day-pick.webp": {
+    "look": "008808c9c0c8c8c8",
+    "width": 598,
+    "height": 416
   },
   "pictures/start-epic.webp": {
     "look": "0286e6a68c8c8040",

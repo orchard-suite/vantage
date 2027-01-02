@@ -134,6 +134,15 @@ export interface About {
  */
 export type AboutRef = { readonly item: string; readonly step?: true | undefined; readonly start?: true | undefined; readonly refresh?: true | undefined } | { readonly run: string } | { readonly thing: string };
 
+/** What the hub sends a quiet conversation to have it summed up (quiet.ts). */
+export const COMPACT = '/compact';
+
+/** What a conversation's session holds, in tokens, and how long the model keeps it cached. */
+export interface TurnContext {
+  readonly tokens: number;
+  readonly cacheMs: number;
+}
+
 /** One fact about a conversation, in the order it happened. */
 export type EventBody =
   /** The conversation was opened from a thing, with what its card showed. */
@@ -173,6 +182,8 @@ export type EventBody =
   /** Work Sprout offers to hand to an agent of its own, on a card its person starts or puts away (ORC-0069), and how that ended. */
   | { readonly kind: 'offer'; readonly offer: string; readonly turn: string; readonly card: OfferCard }
   | { readonly kind: 'offer.settled'; readonly offer: string; readonly end: OfferEnd }
+  /** News the chat shows with no turn of its own (VAN-5041 point 15): what shipped. The agent hears it with its next message (shipped.ts). */
+  | { readonly kind: 'news'; readonly id: string; readonly news: readonly NewsLine[] }
   /** What an admin has Sprout tell its person, with no turn of its own (VAN-5021 point 19). */
   | { readonly kind: 'note'; readonly id: string; readonly text: string; readonly link?: { readonly label: string; readonly href: string } }
   /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096): the lines it added and took away, and the version Undo goes back from. */
@@ -208,6 +219,10 @@ export type EventBody =
       readonly resumable?: true;
       /** Where Claude Code's session stood at the turn's end, so a person can go back to it. */
       readonly point?: string;
+      /** What the session held when the turn ended, and how long the model keeps it cached, where its host said (quiet.ts). */
+      readonly context?: TurnContext;
+      /** It was the hub's own work on a quiet conversation, which its person never asked for (quiet.ts). */
+      readonly upkeep?: true;
     }
   /** The thumb the person pressed under the turn's answer, or took back (null). Nothing answers it, and Sprout never reads it. */
   | { readonly kind: 'rated'; readonly turn: string; readonly rating: Rating | null }
@@ -262,7 +277,7 @@ export type Send =
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
   /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */
   | { readonly type: 'act'; readonly act: string; readonly send: boolean }
-  /** The person's click on a card of work (ORC-0069): Start with each line as they left it, or Not now. */
+  /** The person's click on a card of work (ORC-0069): Start with each line as they left it, or the press that puts it away. */
   | { readonly type: 'offer'; readonly offer: string; readonly start: OfferPress | null }
   /** The person picked another voice on a held draft (VAN-5097): its reader moves to that group, the draft is dropped, and Sprout is asked to write it again. */
   | { readonly type: 'voice'; readonly act: string; readonly to: string }
@@ -366,6 +381,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'act.held',
   'act.settled',
   'note',
+  'news',
   'offer',
   'offer.settled',
   'tuned',
@@ -429,6 +445,8 @@ function isAnswer(v: unknown): boolean {
   return answersOk && (v['allow'] === undefined || typeof v['allow'] === 'boolean') && (v['saved'] === undefined || typeof v['saved'] === 'boolean') && optStr(v, 'note');
 }
 
+const isContext = (v: unknown): boolean => v === undefined || (isObject(v) && num(v, 'tokens') && num(v, 'cacheMs'));
+
 /** Whether each field an event of its kind needs is there with its type. */
 function bodyFits(o: Fields): boolean {
   switch (o['kind']) {
@@ -461,6 +479,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'act') && str(o, 'turn') && str(o, 'tool') && isHeld(o['body']);
     case 'act.settled':
       return str(o, 'act') && str(o, 'text') && ['sent', 'cancelled', 'failed'].includes(String(o['outcome']));
+    case 'news':
+      return str(o, 'id') && isNews(o['news']);
     case 'note':
       return str(o, 'id') && str(o, 'text') && (o['link'] === undefined || (isObject(o['link']) && str(o['link'], 'label') && str(o['link'], 'href')));
     case 'offer':
@@ -486,7 +506,7 @@ function bodyFits(o: Fields): boolean {
     case 'turn.grew':
       return str(o, 'turn') && num(o, 'usd') && num(o, 'steps') && (o['costUsd'] === undefined || num(o, 'costUsd'));
     case 'turn.ended':
-      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance', 'budget'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point') && optStr(o, 'resetsAt') && (o['mayAsk'] === undefined || o['mayAsk'] === true);
+      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance', 'budget'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point') && optStr(o, 'resetsAt') && (o['mayAsk'] === undefined || o['mayAsk'] === true) && isContext(o['context']) && (o['upkeep'] === undefined || o['upkeep'] === true);
     case 'rated':
       return str(o, 'turn') && (o['rating'] === null || RATINGS.includes(o['rating'] as Rating));
     case 'resume.set':

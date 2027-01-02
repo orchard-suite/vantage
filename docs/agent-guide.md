@@ -4074,7 +4074,7 @@ What the person wrote decides which:
   Never ask whether to start what they ordered.
 - **A question** gets its answer, and `answered`. When your answer needs
   something built, write the work line and set `needs-you`: the comment
-  shows the work with Start and Not now, and Start files and starts it.
+  shows the work with Start, which files and starts it.
 - **Something only they can say**: set `needs-you`, and the answer is the
   question.
 
@@ -5899,7 +5899,8 @@ the least friction to the most (VAN-3134, VAN-3135):
   for it is approved by the agent that starts the work. A follow-up
   someone else owes waits on them until its due date. A draft plan with
   no start day asks nobody to start it; one with a start day asks its
-  owner when that day comes. A proposal an
+  owner when that day comes, or starts by itself when its person picked
+  the day for that (guide#plans-that-start-by-themselves). A proposal an
   agent files only to set labels, order, or links is applied by the
   hub within minutes; one that puts work in a plan waits on its owner.
   The hub
@@ -7726,8 +7727,9 @@ also says who reads it (guide#who-reads-a-request).
   only the person holds, answered in words, or in `fields` when the
   fact is values you will write somewhere; `"yes"`, an act you can do
   that a rule keeps the choice of for your person, when no Orrery action
-  does it: name the act, what it changes, and its undo, send two
-  choices, and do it yourself on their yes. With an action that does
+  does it: name the act, what it changes, and its undo, send the act as
+  the one choice and, in `stuck`, what goes on until they say yes, and do
+  it yourself on their yes. With an action that does
   it, ask for the action's run instead, and its approval goes to them
   (guide#the-four-kinds-of-need). A presence only the person can give,
   their body, their own sign-in or secret, or another human, is never a
@@ -7785,10 +7787,16 @@ also says who reads it (guide#who-reads-a-request).
     in a few words, the line what it does and costs. Mark the one you
     would pick with `"pick": true` and say why in one line, `"because"`.
     A question with one answer marks exactly one pick; `"multi": true`
-    lets the person pick several, each pick with its because.
-  - `stuck`: what stays stuck with no answer, in one line, such as
-    `With no answer, this work waits and shoppers see old prices.` Left
-    out, the card says this work waits.
+    lets the person pick several, each pick with its because. Never send
+    a choice that only says nothing happens, such as `Not now` or `Leave
+    it`: the hub refuses it. A person who wants nothing answers nothing,
+    or snoozes the card. What doing nothing means goes in `stuck`. When
+    not doing it is a real answer with an effect of its own, its label
+    says the effect: `Keep the old price`, never `Leave it`.
+  - `stuck`: what stays broken or blocked with no answer, in one line,
+    such as `Shoppers keep seeing old prices.` The card shows it as a
+    notice, never as a button. A yes and a Start card need it. Left out
+    elsewhere, the card says this work waits.
   - `detail`: what only whoever works it next needs, such as the file,
     the command, and how it gets checked. The card keeps it folded under
     "For the agent".
@@ -8231,8 +8239,8 @@ Start card on the item it blocks, and the person decides with one press
 {"item": "SW-12", "header": "The price service needs a change first",
  "why": "Shoppers still see yesterday's price after a sale starts. The price service, which another team's repository holds, never says that a price changed.",
  "ask": "The checkout side is built and waits. The price service has to send word when a price changes.",
- "choices": [{"label": "Start the price service change", "line": "An agent builds and releases it. Then this work finishes by itself. You do nothing else.", "pick": true, "because": "shoppers see old prices until it is in."},
-             {"label": "Not now", "line": "Nothing changes. Shoppers keep seeing old prices for up to a day."}],
+ "stuck": "Shoppers keep seeing old prices for up to a day after a sale starts.",
+ "choices": [{"label": "Start the price service change", "line": "An agent builds and releases it. Then this work finishes by itself. You do nothing else.", "pick": true, "because": "shoppers see old prices until it is in."}],
  "detail": "The event is PriceChanged, on the prices topic. Checkout reads it in cart/prices.ts.",
  "work": {"title": "The price service says when a price changes", "done": ["A changed price sends word within a minute."], "template": "service-builder"}}
 ```
@@ -8240,18 +8248,23 @@ Start card on the item it blocks, and the person decides with one press
 - The card files nothing. Write it as any question
   (guide#agents-on-items): `header`, `why`, and `ask` are its person's
   words, and `detail` goes to whoever builds the new work. Send no
-  `asks`. `choices` are your words for the same two answers on every
-  Start card: the first starts the work and is your pick, the second
-  leaves it. With none, the hub writes both. `done` is 1 to 12 lines,
+  `asks`. `choices` is one: your words for what starting does, and your
+  pick. With none, the hub writes it. `done` is 1 to 12 lines,
   each at most 200 characters; `template` is optional, and with none the
   work starts where its person runs new work.
+- `stuck` is required: one line that says what stays broken or blocked
+  until the work starts. The card shows it as **Until you start it**.
+  Leaving the work is never a choice on the card: a person who does not
+  want it now snoozes the card or picks a day, and one who never wants
+  it drops the item the card sits on.
 - A change another agent can make is a Start card, never a step. A step
   that asks a person to land, apply, or run something is refused.
 - Its person may change the title, the lines, and the template on the
   card, then press Start. That one press files the item in the list of
   the item the card sits on (or in their own tasks, where that list takes
   no new item from them), with your lines as its Done when, makes your
-  item wait on it, and starts it. Not now files nothing.
+  item wait on it, and starts it. **Start on a day** does the same and
+  starts it on the day they pick (guide#plans-that-start-by-themselves).
 - An agent working alone may raise one, as well as a note or a
   proposal: the press is the person's act, so the filing is theirs.
 - Claim your item before you ask, so your session is its waiter. It then
@@ -11956,6 +11969,44 @@ item started, closed, or was written again since you read it, or whose
 move its person may not make, and says which. The rest land. Applying it, or leaving the plan as it is, marks the plan checked
 that day.
 
+### Plans that start by themselves {#plans-that-start-by-themselves}
+
+A person may put work off to a day in place of starting it now
+(VAN-3211). The day they pick is their yes. The work goes in a plan, the
+plan is checked early that morning, and then it starts with no further
+question.
+
+- Your person says "start this on Monday": `{"item": "SW-12", "start":
+  {"on": "2027-01-04"}}` on `vantage_item`. Send a day ahead of today,
+  and only on their word. An agent working by itself never picks one.
+- The work goes in their own plan for that day, which is named for it
+  (`Monday, Jan 4`) and holds everything they put off to it. To use
+  another plan that starts that day, name it: `{"on": "2027-01-04",
+  "plan": "PLAN-4"}`, or `"plan": "new"` for a plan of its own. Name one
+  only when they picked it.
+- Work in another plan already stays there, and the call is refused:
+  that plan says when it starts.
+- To change the day, send the new one. To start it now, send
+  `"start": true`.
+- A plan whose person only set its dates does not start by itself. It
+  asks them when its day comes.
+
+The check is a refresh (guide#refreshing-a-plan), run as the person who
+picked the day. You do it as you do any refresh, and your answer decides
+what starts:
+
+| You answer | What the hub does |
+|---|---|
+| The plan stands (you set `checked`) | Starts all of it, and tells the person once |
+| A proposal | Starts every item the proposal leaves alone. The rest wait for the person, with what comes after them |
+| Nothing, or you stop early | Starts nothing, and asks the person whether to check it again or start it without the check |
+
+So read for what changed since the day was picked: work that shipped
+since, a record written since, an item its code has moved past. Propose a
+change only for what you can show is wrong now, since each item you touch
+waits for a person. Write each change's `why` for the person who picked
+the day and has not looked since.
+
 ### Locked work {#locked-work}
 
 While an agent the hub itself started may change work it was handed, the
@@ -12072,9 +12123,12 @@ it, and you do not watch it.
   (guide#plans).
 - Each step the hub takes is a line in the item's history (a `told`
   event, marked `quiet` when nobody was told). The hub wakes the
-  conversation the work was started from on four events: an item
-  shipped, a run stopped for good, a question waits on the person, or
-  the started work is done. The message opens `Vantage: the work you
+  conversation the work was started from on three events: a run
+  stopped for good, a question waits on the person, or the started
+  work is done. An item that shipped while others go on wakes nobody:
+  a Sprout conversation shows its line at once, with whether the change
+  is live yet, and your next message there, or the next wake on a
+  machine, names it. The message opens `Vantage: the work you
   started` and names what moved in three parts, `Shipped:`, `Next:`,
   and `Waits on you:`, each said even when empty. Every open item says
   where it stands: who moves it next, or, for an item that waits on

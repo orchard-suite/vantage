@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.206.0](https://github.com/orchard-suite/vantage/compare/v11.205.0...v11.206.0) (2027-01-02)
+
+### Features
+
+* **vantage:** start asked work now or on a day ([f349886](https://github.com/orchard-suite/vantage/commit/f349886e055d4a329b150f729a4ab2849c02b80b))
+
+## [11.205.0](https://github.com/orchard-suite/vantage/compare/v11.204.0...v11.205.0) (2027-01-02)
+
+### Features
+
+* **vantage:** hear how full a session is ([74b0632](https://github.com/orchard-suite/vantage/commit/74b06329c707d8989f438c40f0a4509328660edf))
+* **vantage:** show shipped work without a turn ([5e45964](https://github.com/orchard-suite/vantage/commit/5e459640bbf82f753ff71e5ee4623be1b8e5db57))
+* **vantage:** draw shipped work and if it is live ([1ee60b8](https://github.com/orchard-suite/vantage/commit/1ee60b819caa2afa2491dfdf13049cec92dcd3d7))
+
+### Bug Fixes
+
+* **vantage:** know a turn that grew its limit ([1e384bd](https://github.com/orchard-suite/vantage/commit/1e384bd18524fb792b6dd752de7f3106e0d38103))
+* **vantage:** hold the port for the whole run ([6024a72](https://github.com/orchard-suite/vantage/commit/6024a726fdc124da695073c1f96f424e0080f300))
+
+## [11.204.0](https://github.com/orchard-suite/vantage/compare/v11.203.0...v11.204.0) (2027-01-02)
+
+### Features
+
+* **vantage:** show how a desk is doing, and why ([99bd7ef](https://github.com/orchard-suite/vantage/commit/99bd7efb46643268a8e05e5b27625060edb83692))
+* **vantage:** teach the numbers of a desk ([3bf988e](https://github.com/orchard-suite/vantage/commit/3bf988e8dfaec8c0881aa350fa5e7d37103315f2))
+
 ## [11.203.0](https://github.com/orchard-suite/vantage/compare/v11.202.0...v11.203.0) (2027-01-02)
 
 ### Features

@@ -16,7 +16,7 @@ import type { Reached } from './reached-shape.ts';
 import type { RunRecord } from './run-record.ts';
 import { RESUME_MINUTES, UNFINISHED, type Claim, type ReleaseHow, type Resume } from './claim-shape.ts';
 import { spentGo, type AnswerFor, type WaitBy, type Waiter, type WakeAfter, type Woke } from './wake-shape.ts';
-import { shapeIn, type ApprovalAsk, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
+import { shapeIn, withoutIdle, type ApprovalAsk, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import { goGiven, goKept, type Go, type GoGiven, type GoKept, type GoNews } from './go.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
@@ -26,7 +26,7 @@ import type { RequestSet } from './request-set-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
 import { stepAfter, type NextEvent, type StandingStep } from './next-step.ts';
-import { playAfter, type PlayEvent, type TicketPlay } from './ticket-play.ts';
+import { playAfter, type PlayEvent, type TicketPlay } from './ticket-play.ts'; import { selfStartAfter, type SelfStart, type SelfStartEvent } from './plan-auto.ts';
 import type { RatedEvent } from './rating-shape.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
@@ -126,7 +126,7 @@ export interface ItemState {
   /** The criteria of its Done when someone ticked, each by its words, with what met it (VAN-0007). */
   readonly ticks: readonly Tick[];
   /** On a ticket: what its team said they do next, until someone outside the team writes (VAN-3094). */ readonly next: StandingStep | null;
-  /** On a ticket: the steps of its desk's Playbook it follows, and the ones done (VAN-3223). */ readonly play: TicketPlay | null;
+  /** On a ticket: the steps of its desk's Playbook it follows, and the ones done (VAN-3223). */ readonly play: TicketPlay | null; /** On a plan: it starts by itself on its day, on its person's word (plan-auto.ts). */ readonly auto: SelfStart | null;
   /** The questions asked on it that nobody has answered yet, oldest first (VAN-3137): a fact beside its state, never a state. */
   readonly questions: readonly Question[];
   /** When it was filed: its first event's time, or for an imported ticket the time it opened in its tracker (VAN-3038). */
@@ -229,7 +229,7 @@ export type EventData =
   | { readonly type: 'watched'; readonly userId: string; readonly asked?: true }
   | { readonly type: 'unwatched'; readonly userId: string }
   | NoteEvent
-  | AudienceEvent | JoinedEvent | NextEvent | PlayEvent
+  | AudienceEvent | JoinedEvent | NextEvent | PlayEvent | SelfStartEvent
   /** A runtime reports its run as it goes (VAN-3065), and a person retries, refines, or withdraws a run that ended asking for them. */
   | RunEvent
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
@@ -346,7 +346,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       title: d.title,
       state: d.state,
       class: d.class,
-      askerId: d.askerId, askers: [], next: null, play: null,
+      askerId: d.askerId, askers: [], next: null, play: null, auto: null,
       askerAgent: d.askerAgent ?? null,
       submitted: null,
       enteredFrom: null,
@@ -397,7 +397,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     };
   }
   if (!before) throw new Error(`event ${e.id} comes before item ${e.itemId} was created`);
-  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e), ...stepAfter(before, e), ...playAfter(before, e) };
+  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e), ...stepAfter(before, e), ...playAfter(before, e), ...selfStartAfter(before, e) };
   const keysOf = (userId: string, agentId?: string | null): string[] => [userId, ...(agentId ? [agentWorker(agentId)] : [])];
   const worked = (userId: string, agentId?: string | null): readonly string[] => [...before.workedBy, ...keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k))];
   const workedIn = (userId: string, agentId?: string | null): Readonly<Record<string, string>> => ({ ...Object.fromEntries(keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k)).map((k) => [k, before.state])), ...before.workedIn });
@@ -490,9 +490,9 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'note-reopened':
       return { ...s, notes: notesAfter(before.notes, d) };
     case 'asked':
-      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...shapeIn(d), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by && before.claim?.run === d.run ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
+      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...shapeIn(withoutIdle(d)), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by && before.claim?.run === d.run ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
     case 'reworded':
-      return { ...s, questions: before.questions.map((q) => (q.id === d.asked ? { id: q.id, text: d.text, ...shapeIn(d), to: q.to, by: q.by, agent: q.agent, run: q.run, at: q.at } : q)) };
+      return { ...s, questions: before.questions.map((q) => (q.id === d.asked ? { id: q.id, text: d.text, ...shapeIn(withoutIdle(d)), to: q.to, by: q.by, agent: q.agent, run: q.run, at: q.at } : q)) };
     case 'answered': {
       // An answer goes back to whoever asked (VAN-3146): the agent that asked, or, when the hub asked, the owner's agents; a person who asked is told.
       const q = before.questions.find((x) => x.id === d.asked);
@@ -584,7 +584,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next': case 'play': case 'rated':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next': case 'play': case 'self-start': case 'rated':
       return s;
   }
 }

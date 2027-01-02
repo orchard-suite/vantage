@@ -10,6 +10,6 @@ export async function untoldOffers(db: Db, conversationId: string): Promise<stri
   if (!rows.length) return undefined;
   const lines = rows
     .sort((a, b) => a.created_at.getTime() - b.created_at.getTime())
-    .map((r) => (r.state === 'dropped' ? `- "${r.title}": the person pressed Not now. Nothing was started. Do not show it again unless they ask.` : `- "${r.title}": the person pressed Start${r.key ? `, and it is ${r.key}` : ''}. ${r.result ?? ''}`.trim()));
+    .map((r) => (r.state === 'dropped' ? `- "${r.title}": the person put the card away. Nothing was started. Do not show it again unless they ask.` : `- "${r.title}": the person pressed Start${r.key ? `, and it is ${r.key}` : ''}. ${r.result ?? ''}`.trim()));
   return `[Since your last turn, of the cards for work:\n${lines.join('\n')}]`;
 }

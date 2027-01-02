@@ -11,6 +11,7 @@ import { COMMENTS_API, resultSays, slidePartName, type CommentItem, type PageCom
 import { ChatMarkdown } from '../../chat/markdown/chat-markdown.tsx';
 import { Button, InlineButton } from '../../chat/ui/button.tsx';
 import { cn } from '../../chat/ui/cn.ts';
+import { CloseIcon } from '../../chat/ui/icons.tsx';
 import { goTo, rowProps, sentKey, showChange, useLit } from './lit.ts';
 import { pictureUrl, useOffer } from './model.ts';
 
@@ -129,12 +130,12 @@ export function Came({ c, id, page }: { readonly c: SentComment; readonly id: st
       ) : null}
       {w ? <Items items={w.items} /> : null}
       {w?.offered ? (
-        <div className="mt-[7px] flex flex-wrap gap-[7px]">
+        <div className="mt-[7px] flex items-center gap-[7px]">
           <Button size="sm" disabled={busy} onClick={() => void press('start')}>
             Start
           </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void press('later')}>
-            Not now
+          <Button size="icon-xs" variant="ghost" aria-label="Put this offer away" disabled={busy} onClick={() => void press('later')}>
+            <CloseIcon />
           </Button>
         </div>
       ) : null}

@@ -13,7 +13,7 @@ import { FirstSaid } from '../kit/first-said.tsx';
 const TYPES = 'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="combobox"]';
 
 /** Has digits 1 to `count` press the choice in that place. */
-function useDigits(count: number, press: (at: number) => void): void {
+export function useDigits(count: number, press: (at: number) => void): void {
   const pressed = useEffectEvent(press);
   useEffect(() => {
     if (!count) return;

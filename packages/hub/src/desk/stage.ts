@@ -42,7 +42,9 @@ export type { ChangeCard };
 import { agentsShown } from '../auth/agents-shown.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
-import { recordAsk, recordCase, type RecordCase, type Rest } from './record-case.ts';
+import { recordCase, type RecordCase, type Rest } from './record-case.ts';
+import { askOf } from './stage-ask.ts';
+import { startsActs, startsCard, type StartsCard } from './starts-card.ts';
 import { conflictView } from '../web/conflict-view.ts';
 import { isChallenge } from '../conflicts/challenge.ts';
 import { BY_AGENT } from '../conflicts/settle.ts';
@@ -133,12 +135,12 @@ export type Stage = BareStage & {
   readonly ask: string;
 };
 
-type BareStage =
+export type BareStage =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly case: RecordCase; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[]; readonly revision?: RevisionChange; /** What it asks its person (VAN-0024): the card is the ruling, so it has no acts of its own. */ readonly card?: AskCard }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
   | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
-  | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; /** Why each change that can no longer be made is left out. */ readonly gone: readonly string[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
+  | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; /** Why each change that can no longer be made is left out. */ readonly gone: readonly string[]; readonly stale: readonly string[]; /** The plan it changes started by itself, and waits for the answer. */ readonly starts?: StartsCard; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemFacts | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[]; /** The item it may repeat, read side by side, for work nobody started. */ readonly repeat: Repeat | null; /** It sits in its kind's first state, not started: new work its reader takes on or turns down. */ readonly opening: boolean } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly approval: Approval; readonly acts: readonly Act[]; readonly elsewhere: boolean }
@@ -371,19 +373,20 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     return { form: 'question', row, card, by: q.by, at: q.at, item, note: await x.note(f), acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, q.by)) };
   }
   if (row.form === 'proposal') {
-    const v = await proposalView(ctx, p, f.item, await bodyOf(ctx, f.item), []);
+    const body = await bodyOf(ctx, f.item);
+    const [v, starts] = await Promise.all([proposalView(ctx, p, f.item, body, []), startsCard(ctx, p, body)]);
     const { cards, stale } = v;
     const gone = v.gone.map((g) => g.why);
     // With nothing left to approve, the worker's pass withdraws it (proposal-spent.ts); the card says so until it does.
     const reason = cards.length ? v.reason : 'Nothing in this roadmap change is left to approve.';
     const decline = moves.find((m) => classOf(f.kind.definition, m.to) === 'parked');
-    const acts: Act[] = [
+    const acts: Act[] = starts ? startsActs(move, decline?.to) : [
       // A stale one is approved as it reads now (VAN-3177): each card shows its change against the plan now.
       ...(cards.length && doneMove(f, moves) ? [{ label: stale.length ? 'Approve as it reads now' : 'Approve', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: {}, ticks: 'accept', primary: true, result: 'the roadmap changes' }] : []),
       ...(decline ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: decline.to }, note: 'note', needsNote: true }] : []),
       { label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true, result: 'moves nothing' },
     ];
-    return { form: 'proposal', row, reason, evidence: v.evidence, cards, gone, stale, item, acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, row.who)) };
+    return { form: 'proposal', row, reason, evidence: v.evidence, cards, gone, stale, ...(starts ? { starts } : {}), item, acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, row.who)) };
   }
   if (row.form === 'task') {
     // A step is finished in one act (VAN-3139): Done, with a note if the reader likes one. Nobody waits on an answer.
@@ -546,50 +549,6 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       return insightStage(ctx, p, row, x);
     default:
       return itemStage(ctx, p, row, m.waiting.why[row.key] ?? [], x);
-  }
-}
-
-/** What a check card says to its reader: what it is. Nobody asked them anything, so it asks nothing (VAN-3188). */
-const CHECK_SAYS: Partial<Record<DeskRow['form'], string>> = {
-  orphan: 'It shipped, and nobody marked it done.',
-  freed: 'What it waited on is done. It is free to start.',
-  stopped: 'The agent stopped before it finished.',
-  due: 'This is due soon.',
-  unasked: 'The hub took this off your Inbox.',
-};
-
-/** A card's headline: the question it asks, where someone asked one or the kind names a move that waits on the reader; else what the card is. The hub makes up no question (VAN-3188). */
-export function askOf(s: BareStage): string {
-  switch (s.form) {
-    case 'record':
-      return recordAsk(s.case.title, s.row.what);
-    case 'batch':
-      return `${s.rows.length} records drafted together wait on you. Accept them?`;
-    case 'conflict':
-      return s.row.title;
-    case 'question':
-      // The asker's own title is the headline, so the reader knows what it is about before they read on.
-      return titleOf(s.card) ?? (s.card.step ? 'This step is yours to do.' : 'Can you answer this?');
-    case 'proposal':
-      return 'Approve this roadmap change?';
-    case 'insight':
-      return 'Vantage noticed this.';
-    case 'move':
-      if (s.row.form === 'task') return 'This is yours to do.';
-      if (!s.acts.some((a) => a.primary)) return 'This waits on you.';
-      if (s.opening) return 'Do we take this on?';
-      if (s.row.lane === 'approve') return 'Approve it?';
-      return s.acts.length === 1 || !s.acts[1]?.primary ? `${s.acts[0]?.label ?? 'Move it'}?` : 'What happens next?';
-    case 'approval':
-      return 'Approve it?';
-    case 'gate':
-      return isRelease(s.gate) ? 'Approve the new version?' : 'Let it run?';
-    case 'review':
-      return s.row.title;
-    case 'mention':
-      return 'Can you reply?';
-    case 'check':
-      return CHECK_SAYS[s.row.form] ?? 'This needs a look.';
   }
 }
 

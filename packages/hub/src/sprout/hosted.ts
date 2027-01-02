@@ -17,7 +17,7 @@ import type { AppContext } from '../context.ts';
 import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
-import type { Answer, EventBody } from './contract.ts';
+import { COMPACT, type Answer, type EventBody } from './contract.ts';
 import { canAt, cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
 import { onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
@@ -29,7 +29,7 @@ import { isChatNews } from '../tracking/wake-words.ts';
 import { HANDED, handed, handedOf, type Handed } from './hosted-words.ts';
 import { firstTitle, nameOn, takeName } from './hosted-names.ts';
 import { ENDED } from './takeover.ts';
-import { recordHostedTurn, recordLostTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
+import { endedOf, recordHostedTurn, recordLostTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { hostHere, tellAway } from './hosted-away.ts';
@@ -76,7 +76,8 @@ interface Sending {
 
 /** A message as the conversation's host is handed it (hosted-words.ts): the first of a session new to the conversation carries what was said before. */
 async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof handed> {
-  const fresh = at.recall;
+  // A session that is summed up is told nothing: what it has yet to hear waits for the next message.
+  const fresh = at.recall && m.text !== COMPACT;
   const past = fresh ? await recallBefore(o.tx, at.id, m.id, await calledIn({ ...o.ctx, db: o.tx }, at)) : undefined;
   if (fresh) {
     await keep(o.tx, at, { recall: false });
@@ -149,13 +150,13 @@ async function steers(tx: Db, at: Hosted): Promise<boolean> {
  * reads between its steps, as on their own machine (ORC-0077 point 12).
  * So does one from another of the person's chats (chat-send.ts), so work
  * under way hears it in time. Any other the hub scheduled, one that begins again, and one the agent let go
- * unread wait for the next turn.
+ * unread wait for the next turn, and so does every one while the session is summed up (quiet.ts).
  */
 async function steer(o: Sending, at: Hosted, turn: string): Promise<void> {
   const { tx } = o;
   if (at.state !== 'open' || at.held !== null || !(await steers(tx, at))) return;
   const next = await maybe<Waiting>(tx, QUEUED, [at.id]);
-  if (!next || (next.scheduled && !isChatNews(next.news)) || next.fresh || next.resumes || next.steered !== null) return;
+  if (!next || (next.scheduled && !isChatNews(next.news)) || next.fresh || next.resumes || next.steered !== null || (await handedOf(tx, at.id, turn))?.text === COMPACT) return;
   const from = await goesOn(tx, at.id, next);
   await tx.query("update sprout_queue set state = 'taken', turn = $2, steered = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [sentOf(next)]);
@@ -462,8 +463,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
               if (end.limit && !e.running && (await holdsAt(tx, at))) rests = { why: `Its turn ${ENDED[end.limit]}` };
               // A message the hub took still waits to go when a turn of the agent's own ends: the conversation works on.
               bodies.push(
-                { kind: 'turn.ended', turn: e.turn, outcome: e.outcome, model: e.model, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error !== undefined ? { error: e.error } : {}), ...(end.limit ? { limit: end.limit } : {}), ...(end.resetsAt ? { resetsAt: end.resetsAt } : {}), ...(end.mayAsk ? { mayAsk: true as const } : {}), ...(e.resumable ? { resumable: true as const } : {}), ...(e.point ? { point: e.point } : {}) },
-                { kind: 'state', state: at.held !== null && at.held !== e.turn ? 'working' : e.outcome === 'failed' ? 'failed' : (await actsWaiting(tx, at.id)) > 0 ? 'waiting' : 'done' },
+                endedOf(e, end),
+                { kind: 'state', state: at.held !== null && at.held !== e.turn ? 'working' : e.outcome === 'failed' && !end.upkeep ? 'failed' : (await actsWaiting(tx, at.id)) > 0 ? 'waiting' : 'done' },
               );
             }
             await flush();

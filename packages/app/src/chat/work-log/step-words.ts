@@ -13,6 +13,9 @@ import { liveWorkEntryLabel } from './presentation.ts';
 /** Before its first step. */
 export const READY = 'Getting ready';
 
+/** The newest thing of its own work: a line of what shipped is none of it. */
+const newest = (c: Conversation): Conversation['entries'][number] | undefined => c.entries.findLast((e) => e.kind !== 'news');
+
 /** Its step now, in words. */
 export function stepNow(c: Conversation): string {
   const line = deriveThreadNow(c).line;
@@ -20,7 +23,7 @@ export function stepNow(c: Conversation): string {
   if (c.state !== 'working') return READY;
   const todo = c.todos.find((t) => t.status === 'in_progress');
   if (todo) return todo.activeForm || todo.content;
-  const last = c.entries.at(-1);
+  const last = newest(c);
   if (last?.kind === 'text') return 'Writing';
   if (last?.kind === 'thinking') return 'Thinking';
   const tool = c.entries.findLast((e): e is EntryOf<'tool'> => e.kind === 'tool');
@@ -45,7 +48,7 @@ export function nowOf(c: Conversation): { readonly text: string; readonly since?
   const tool = c.entries.findLast((e): e is EntryOf<'tool'> => e.kind === 'tool' && e.parent === undefined);
   const busy = c.state === 'working' && tool !== undefined && !tool.ended;
   const job = busy || deriveThreadNow(c).line ? undefined : c.tasks.findLast((t) => t.background && !t.ended);
-  if (job && (c.state !== 'working' || c.entries.at(-1)?.kind === 'tool')) return { text: doing(job.description), since: job.startedAt };
+  if (job && (c.state !== 'working' || newest(c)?.kind === 'tool')) return { text: doing(job.description), since: job.startedAt };
   return { text: doing(stepNow(c)), ...(busy ? { since: tool.at } : {}) };
 }
 

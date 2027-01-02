@@ -180,7 +180,7 @@ describe('a question withdrawn (VAN-3137)', () => {
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
   });
 
-  test('a Start card files nothing; Start files the work once, makes the item wait on it, and answers the card; Not now files nothing; no agent presses it', async () => {
+  test('a Start card files nothing; Start files the work once, makes the item wait on it, and answers the card; no agent presses it, and leaving it is never a choice', async () => {
     const { t, me, item } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
@@ -189,10 +189,13 @@ describe('a question withdrawn (VAN-3137)', () => {
     const work = { title: 'Price feed sends the region', done: ['- The feed names a region.', 'The cache reads it.'], template: 'feed-writer' };
     const count = async () => (await t.ctx.db.query<{ n: number }>('select count(*)::int as n from items'))[0]!.n;
     const before = await count();
-    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs the region from the price feed, which another repository holds.', 'a1', { header: 'The price feed needs a change', why: 'AUTH-1 cannot cache by region without it.', work });
+    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs the region from the price feed, which another repository holds.', 'a1', { header: 'The price feed needs a change', why: 'AUTH-1 cannot cache by region without it.', stuck: 'Prices stay the same for every region.', work });
     expect(await count()).toBe(before);
     expect((await item('AUTH-1')).questions[0]!.start).toEqual({ title: work.title, done: ['The feed names a region.', 'The cache reads it.'], template: 'feed-writer' });
-    expect((await refusal(ask(t.ctx, alone, 'AUTH-1', 'Again?', 'a2', { header: 'Again', why: 'It waits.', work, choices: [{ label: 'Yes', line: 'Do it.' }] }))).status).toBe(400);
+    const again = (extra: object) => refusal(ask(t.ctx, alone, 'AUTH-1', 'Again?', 'a2', { header: 'Again', why: 'It waits.', work, ...extra }));
+    const yes = { label: 'Start it', line: 'An agent does it.', pick: true, because: 'it is needed.' };
+    expect((await again({})).message).toContain('what stays broken or blocked');
+    expect((await again({ stuck: 'It waits.', choices: [yes, { label: 'Not now', line: 'Nothing changes.' }] })).message).toContain('has one choice');
     expect((await refusal(answerCard(t.ctx, alone, 'AUTH-1', { option: 'Start' }, 'q0'))).status).toBe(403);
     // The person's press files it with their changes, links the wait, and answers, even where no host can start it yet.
     const pressed = await answerCard(t.ctx, me.principal, 'AUTH-1', { option: 'Start', start: { title: 'Price feed names its region', done: ['The feed names a region.'] } }, 'q1');
@@ -205,9 +208,5 @@ describe('a question withdrawn (VAN-3137)', () => {
     const waiting = await item('AUTH-1');
     expect(waiting.links).toContainEqual({ rel: 'waits-on', target: made.id });
     expect(waiting.questions).toEqual([]);
-    // Not now answers the card and files nothing.
-    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs a second feed.', 'a3', { header: 'The price feed needs a change', why: 'AUTH-1 waits on it.', work });
-    await answerCard(t.ctx, me.principal, 'AUTH-1', { option: 'Not now' }, 'q2');
-    expect([await count(), (await item('AUTH-1')).questions]).toEqual([before + 1, []]);
   });
 });

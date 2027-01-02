@@ -20,6 +20,8 @@ After you press Start:
 3. When the work is done, Vantage ticks every line it can prove and closes the item.
 4. Anything that waited for it starts next.
 
+Do you want it done, but not today? A card that asks you to start work also has **Start on a day**. The work is checked that morning and starts by itself. [See how](view:plans#start-on-a-day).
+
 ## Start an epic {#start-an-epic}
 
 Open the epic and press **Start**. Its open parts start as one [plan](view:plans), with the same name as the epic. When all of them are done, you get a [review](view:plans#review-a-sprint-that-ended) with pictures of what changed.
