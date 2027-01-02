@@ -6,7 +6,10 @@ import { useDo, useReads } from '../sprout-console/do.ts';
 import { ConsoleForm } from '../sprout-console/form.tsx';
 import { Bar, Days, Mk, Quiet } from './bits.tsx';
 import { active, asks, changesOf, countedIn, cutOf, failing, lately, leftOut, money, nameOf, paceOf, pct, perDay, pl, scoped, sum, told, untold, used, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { appOf } from '../../../../hub/src/web/admin-pane/person-facts.ts';
+import { ToolLogo } from '../../kit/tool-logo.tsx';
 import type { Go } from './grid.tsx';
+import { Bars, Stand, TrendKey } from './trend.tsx';
 
 interface PanelProps {
   readonly x: Shown;
@@ -238,16 +241,35 @@ export function Fails({ x, go }: PanelProps) {
   const f = failing(x);
   const top = f.tools.slice(0, NAMED);
   return (
-    <Panel title="What fails" whole={x.m.whole.fails} side={<Cap>{x.m.everybody ? `by tool, ${x.m.team === undefined ? 'everyone' : 'the team'} together` : 'people hit, by tool'}</Cap>}>
+    <Panel title="What fails" whole={x.m.whole.fails} side={<Cap>{x.m.everybody ? `by tool, ${x.m.team === undefined ? 'everyone' : 'the team'} together` : 'by tool, trouble first'}</Cap>}>
       <p className="lead">
-        {pct(f.n ? f.fails / f.n : 0)} <Quiet>of {f.n.toLocaleString('en-US')} calls failed</Quiet>
+        {pct(f.n ? f.fails / f.n : 0)} <Quiet>of {f.n.toLocaleString('en-US')} calls failed in two weeks</Quiet>
       </p>
-      {top.map((t) => (
-        <button key={t.id} type="button" className="hbtn" aria-label={`Narrow to ${t.name}`} onClick={() => go({ tool: x.s.tool === t.id ? undefined : t.id })}>
-          <Bar name={t.name} v={t.fails} most={top[0]!.fails} says={`${pl(t.fails, 'call')}${t.hit === undefined ? '' : `, ${pl(t.hit, 'person', 'people')}`}`} bad />
-        </button>
-      ))}
-      {top.length ? null : <None>{f.n ? 'Nothing failed.' : 'No calls were counted.'}</None>}
+      {top.length ? (
+        <div className="trends">
+          <div className="tw hdx">
+            <span>Tool</span>
+            <span>Last 14 days</span>
+            <span>Now</span>
+          </div>
+          {top.map((t) => (
+            <button key={t.id} type="button" className="tw" aria-label={`Narrow to ${t.name}`} onClick={() => go({ tool: x.s.tool === t.id ? undefined : t.id })}>
+              <span className="nm">
+                <ToolLogo app={appOf(x.m, t.id)} size={20} />
+                <span>
+                  {t.name}
+                  {t.hit ? <small>{pl(t.hit, 'person', 'people')}</small> : null}
+                </span>
+              </span>
+              <Bars t={t.trend} days={x.m.lately} size="row" />
+              <Stand t={t.trend} days={x.m.lately} />
+            </button>
+          ))}
+          <TrendKey />
+        </div>
+      ) : (
+        <None>{f.n ? 'Nothing failed.' : 'No calls were counted.'}</None>
+      )}
     </Panel>
   );
 }

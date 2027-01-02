@@ -12,6 +12,8 @@ import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { mailOf, type People } from '../shared/facts.ts';
+import { askSites } from '../sites/linked.ts';
+import { HOST } from '../guard/outbound.ts';
 
 const FRESH_MS = 10 * 60_000;
 /** While something waits for a second yes, so a yes shows soon after it is given. */
@@ -51,6 +53,8 @@ const HoldingsSchema = z.object({
 type HeldRead = z.output<typeof HoldingsSchema>;
 const ShedSchema = z.object({
   tools: z.array(z.object({ name: z.string(), kind: z.string(), version: z.string().optional() })).nullish(),
+  /** What people read for a tool. A Toolshed that does not say has none. */
+  words: z.array(z.object({ tool: z.string(), title: z.string().optional(), about: z.string().optional(), app: z.string().optional() })).nullish(),
   packs: z
     .array(
       z.object({
@@ -87,6 +91,12 @@ export interface ShedTool {
   readonly shelf: boolean;
   /** Each kind's version. */
   readonly versions: readonly { readonly kind: string; readonly version: string }[];
+}
+/** What people read for a tool: its name, one plain sentence, and the app whose logo it wears, by the hub's own name for it or its web address. */
+export interface ToolWords {
+  readonly title?: string | undefined;
+  readonly about?: string | undefined;
+  readonly app?: string | undefined;
 }
 
 const BY_ITSELF = new Set(['plugin', 'skill', 'agent', 'mcp_server', 'cli']);
@@ -149,6 +159,8 @@ export interface PersonHolds {
 export interface Holdings {
   readonly tools: ReadonlyMap<string, ShedTool>;
   readonly packs: ReadonlyMap<string, ShedPack>;
+  /** What people read for each tool the shed says it for, by id. */
+  readonly words: ReadonlyMap<string, ToolWords>;
   /** By address, in lower case. */
   readonly people: ReadonlyMap<string, PersonHolds>;
   /** The Toolshed can give and take tools. */
@@ -206,6 +218,7 @@ export function opened(held: HeldRead, shed: ShedRead): Holdings {
   }
   const packs = new Map((shed.packs ?? []).map((p) => [p.name, p]));
   for (const p of packs.values()) for (const s of p.shelf ?? []) tool(s.tool.toLowerCase()).shelf = true;
+  const words = new Map((shed.words ?? []).map(({ tool: id, ...said }) => [id.toLowerCase(), said] as const));
   const people = new Map<string, PersonHolds>();
   const listed = new Set([...packs.values()].flatMap((p) => (p.rings ?? []).flatMap((r) => (r.people ?? []).map((a) => a.toLowerCase()))));
   for (const h of held.people) {
@@ -248,7 +261,7 @@ export function opened(held: HeldRead, shed: ShedRead): Holdings {
       rings: (p.rings ?? []).map((x) => ({ name: x.name, people: x.people?.length ?? 0, groups: x.groups?.length ?? 0 })),
     };
   });
-  return { packs: new Map(shown.map((p) => [p.name, p])), tools: new Map([...tools].map(([id, t]) => [id, { ...t, parts: [...t.parts] }])), people, changes: held.changes, waiting: held.waiting };
+  return { packs: new Map(shown.map((p) => [p.name, p])), tools: new Map([...tools].map(([id, t]) => [id, { ...t, parts: [...t.parts] }])), words, people, changes: held.changes, waiting: held.waiting };
 }
 
 const shedNow = async (ctx: AppContext): Promise<ShedRead> => ShedSchema.parse(await ask(ctx, 'GET', '/v1/shed'));
@@ -261,12 +274,14 @@ async function heldNow(ctx: AppContext, who: readonly string[]): Promise<HeldRea
 
 const wordsOf = (err: unknown): string => (err instanceof z.ZodError ? 'Toolshed answered in a shape this hub does not read' : err instanceof Error ? err.message : String(err));
 
-async function read(ctx: AppContext, k: Kept, who: readonly string[], turn: number): Promise<void> {
+async function read(ctx: AppContext, orgId: string, k: Kept, who: readonly string[], turn: number): Promise<void> {
   const started = Date.now();
   try {
     const [shed, held] = await Promise.all([shedNow(ctx), heldNow(ctx, who)]);
     k.good = { at: Date.now(), turn, shed, held, holds: opened(held, shed) };
     delete k.error;
+    // An app named by its web address wears that site's icon, asked for here, so no page waits on the site.
+    await askSites(ctx.db, orgId, [...new Set((shed.words ?? []).flatMap((w) => (w.app && HOST.test(w.app) ? [w.app] : [])))]);
     ctx.log.info('toolshed.holdings.read', { people: who.length, ms: Date.now() - started });
   } catch (err) {
     const message = wordsOf(err);
@@ -309,7 +324,7 @@ export async function holdingsOf(ctx: AppContext, orgId: string, addresses: read
   const stale = !k.good || moved || k.who !== key || now - k.good.at > (k.good.holds.waiting.length ? WAITING_MS : FRESH_MS);
   if (stale && !k.reading && !(k.error && k.who === key && now - k.error.at < RETRY_MS)) {
     k.who = key;
-    k.reading = read(ctx, k, who, turn);
+    k.reading = read(ctx, orgId, k, who, turn);
   }
   if ((!k.good || moved) && k.reading) await Promise.race([k.reading, new Promise((r) => setTimeout(r, PATIENCE_MS).unref?.())]);
   if (k.good) return { state: 'read', at: k.good.at, holds: k.good.holds, ...(k.error ? { error: k.error.message } : {}) };

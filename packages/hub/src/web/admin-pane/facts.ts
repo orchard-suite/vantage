@@ -6,6 +6,7 @@
  */
 import { LISTS, NO_DEPARTMENT, NO_TEAM, ONLY_READS, READS_LISTS, type Across, type ListId, type Scope } from './paths.ts';
 import { readsSentence, wrongOf } from './reads-facts.ts';
+import { callsIn, failedIn, inTrouble, together, type Trend } from './trend.ts';
 import type { About, Apart, CutId, PaneModel, PaneNeed, PanePerson } from './shape.ts';
 
 export const sum = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0);
@@ -18,14 +19,12 @@ export const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
 
 /** What a square says of a person and a tool: used, held and not used, failing, missing, not held, or held with a use nobody counted. */
 export type Mark = 'use' | 'idle' | 'fail' | 'gap' | 'none' | 'held';
-/** More than this share of its calls fails: it fails for them. */
-const FAILS = 0.08;
 export function markOf(p: PanePerson, tool: string): Mark {
   const h = p.hold[tool];
   if (!h) return p.gaps.includes(tool) ? 'gap' : 'none';
-  const [uses, fails] = h;
+  const [uses] = h;
   if (uses === null) return 'held';
-  if (fails && fails / Math.max(uses, fails) > FAILS) return 'fail';
+  if (inTrouble(p.trend?.[tool])) return 'fail';
   return uses ? 'use' : 'idle';
 }
 
@@ -158,18 +157,19 @@ export interface Failing {
   readonly fails: number;
   /** Whom it fails for; none where the reader may not see each person's use. */
   readonly hit?: number;
+  readonly trend: Trend;
 }
-/** Every tool that failed for whom the page shows, the most first, and the calls they made in all. */
+/** Every tool that failed in the last two weeks for whom the page shows, what still gives trouble first and then the most, and the calls they made in all. */
 export function failing(x: Shown): { readonly tools: readonly Failing[]; readonly n: number; readonly fails: number } {
   const all = x.m.tools
     .filter((t) => !x.s.tool || t.id === x.s.tool)
     .map((t): Failing => {
-      const every = x.m.everybody?.tools;
-      if (every) return { id: t.id, name: t.name, n: every[t.id]?.[0] ?? 0, fails: every[t.id]?.[1] ?? 0 };
-      const held = x.people.flatMap((p) => (p.hold[t.id] ? [p.hold[t.id]!] : []));
-      return { id: t.id, name: t.name, n: sum(held.map(([n]) => n ?? 0)), fails: sum(held.map(([, f]) => f)), hit: held.filter(([, f]) => f > 0).length };
+      const every = x.m.everybody;
+      const theirs = every ? [every.trend[t.id] ?? []] : x.people.flatMap((p) => (p.hold[t.id] && p.trend?.[t.id] ? [p.trend[t.id]!] : []));
+      const trend = every ? theirs[0]! : together(theirs);
+      return { id: t.id, name: t.name, n: callsIn(trend), fails: failedIn(trend), ...(every ? {} : { hit: theirs.filter((d) => failedIn(d)).length }), trend };
     });
-  return { tools: all.filter((t) => t.fails).sort((a, b) => b.fails - a.fails), n: sum(all.map((t) => t.n)), fails: sum(all.map((t) => t.fails)) };
+  return { tools: all.filter((t) => t.fails).sort((a, b) => Number(inTrouble(b.trend)) - Number(inTrouble(a.trend)) || b.fails - a.fails), n: sum(all.map((t) => t.n)), fails: sum(all.map((t) => t.fails)) };
 }
 
 /** When somebody last used AI, as a cell says it. */

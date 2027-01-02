@@ -32,6 +32,20 @@ const TOOLS = [
   ['mcp_server', 'browser', '1.0.3'],
   ['cli', 'dev', '4.0.0'],
 ] as const;
+/** What people read for each: two wear the logo of the app they work in. */
+const WORDS = [
+  { tool: 'vantage', title: 'Vantage', about: 'Reads and writes your pages, decisions, and work here.', app: 'vantage' },
+  { tool: 'code-search', title: 'Code search', about: "Finds where something is written in your team's code.", app: 'github' },
+  { tool: 'tickets', title: 'Tickets', about: 'Finds, files, and updates support tickets.' },
+  { tool: 'catalog', title: 'Systems catalog', about: 'Looks up what runs where, and who owns it.', app: 'orrery' },
+  { tool: 'orders', title: 'Orders', about: 'Looks up an order and where it is.', app: 'postgres' },
+  { tool: 'reports', title: 'Reports', about: 'Opens the sales reports and reads their numbers.' },
+  { tool: 'browser', title: 'Browser', about: 'Opens a web page and works in it for you.' },
+  { tool: 'dev', title: 'Dev', about: 'Starts and stops a test copy of an app.' },
+  { tool: 'mail', title: 'Mail', about: 'Reads your mail and writes drafts.', app: 'outlook' },
+  { tool: 'calendar', title: 'Calendar', about: 'Reads your calendar and finds a time.', app: 'outlook' },
+  { tool: 'files', title: 'Files', about: 'Finds and opens your files.', app: 'onedrive' },
+];
 /** The tool with a key of its own: giving it waits for somebody else's yes. */
 const KEYED = 'mcp_server/browser';
 const kindOf = (name: string): string => TOOLS.find(([, n]) => n === name)![0];
@@ -131,6 +145,7 @@ function packsOf(person: string): { laptop: object[]; session: object[]; taken: 
 
 const shed = () => ({
   tools: TOOLS.map(([kind, name, version]) => ({ kind, name, version })),
+  words: WORDS,
   packs: [
     ...PACKS.map((p) => ({ name: p.name, tools: p.tools.map(partOf), rings: [{ name: 'all', ...(p.to ? { groups: [p.name] } : {}) }] })),
     ...TOOLS.map(([kind, name]) => ({ name: `only-${name}`, given: true, tools: [`${kind}/${name}`], rings: [{ name: 'own', people: ['named@example.com'] }] })),
