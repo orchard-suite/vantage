@@ -15,7 +15,7 @@ import { neighboursOf } from '../tracking/neighbours.ts';
 import { planUnder } from '../tracking/stamp.ts';
 import { EVENT_AT } from './moves.ts';
 import { cycleOf, spreadOf, type FlowEvent, type Spread } from './flow.ts';
-import { STEP_MIN } from './simulate.ts';
+import { STEP_MIN } from './basis.ts';
 
 /** How far back a step's runs count, in days: repeat work may come round once a quarter or once a year. */
 export const STEP_DAYS = 365;

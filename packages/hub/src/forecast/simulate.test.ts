@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { Flow, Group } from './flow.ts';
 import { growthAt, type Epic } from './growth.ts';
-import { criticalPath, needKey, simulate, type PlanItem } from './simulate.ts';
+import { needKey } from './basis.ts';
+import { criticalPath, simulate, type PlanItem } from './simulate.ts';
 
 const group = (samples: number[], done = samples.length): Group => ({ done, perDay: done / 90, cycle: { n: samples.length, p50: 0, p85: 0 }, throughput: { n: 1, p50: 0, p85: 0 }, samples: [...samples].sort((a, b) => a - b), sized: [...samples].sort((a, b) => a - b).map((cycle) => ({ cycle })) });
 const sizedGroup = (sized: { cycle: number; size: string; weight: number }[]): Group => ({ ...group(sized.map((s) => s.cycle)), sized: [...sized].sort((a, b) => a.cycle - b.cycle) });

@@ -11,7 +11,8 @@ import type { Owner } from '../tracking/state.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { groupText, type Flow, type Group } from './flow.ts';
 import { holdShort, holdText, type Hold } from './holds.ts';
-import { MIN_SAMPLES, type Basis, type ItemForecast, type MilestoneForecast, type PathStep, type TeamPart } from './simulate.ts';
+import { MIN_SAMPLES, type Basis } from './basis.ts';
+import type { ItemForecast, MilestoneForecast, PathStep, TeamPart } from './simulate.ts';
 
 /** Owners by their `user:<id>` or `team:<id>`, in the words people use. */
 export async function ownerNames(db: Db, keys: readonly (string | null)[]): Promise<Map<string, string>> {
