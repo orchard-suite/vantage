@@ -11,7 +11,7 @@ import { foldedLane, spanText, type Stretch } from '@vantage/layout/folded-lane'
 import { drawFoldedLane } from '../../../viewer/src/run-lane.ts';
 import { Popover, PopoverPopup, PopoverTrigger } from '../chat/ui/popover.tsx';
 import { get } from '../lib/api.ts';
-import { beganText, pulseLines, totalsOf } from './stretch-words.ts';
+import { beganText, pulseLines, sumText, totalsOf } from './stretch-words.ts';
 
 const MINUTE = 60_000;
 /** Under this width a start drops its day. */
@@ -19,13 +19,13 @@ const TIGHT = 480;
 
 const moving = (all: readonly Stretch[]): boolean => {
   const last = all.at(-1);
-  return !!last && (!last.to || (!!last.then && !last.then.to));
+  return !!last && (!last.to || (!!last.then?.length && !last.then.at(-1)!.to));
 };
 
 /** The stretches as they stand now, read again each minute while anything moves. `first` is what the page was drawn with; `turn` changes as the builder starts or rests. */
 export function useStretches(item: string | undefined, first: readonly Stretch[] | undefined, turn = ''): readonly Stretch[] {
   const last = first?.at(-1);
-  const shape = `${turn}:${first?.length ?? ''}:${last?.to ?? ''}:${last?.then?.to ?? ''}`;
+  const shape = `${turn}:${first?.length ?? ''}:${last?.to ?? ''}:${last?.then?.at(-1)?.to ?? ''}`;
   const { data } = useQuery({
     queryKey: ['stretches', item, shape],
     queryFn: ({ signal }) => get<{ readonly stretches: readonly Stretch[] }>(`/api/v1/items/${encodeURIComponent(item!)}/stretches`, signal),
@@ -70,8 +70,8 @@ function Lane({ all, gap, axis, now }: { readonly all: readonly Stretch[]; reado
   return <span ref={box} className="fl-fit" style={{ display: 'block' }} />;
 }
 
-/** `card` is the item's own, with its starts and its sum; `chat` and `line` are the lane alone, with narrower waits. */
-export function Pulse({ all, size }: { readonly all: readonly Stretch[]; readonly size: 'card' | 'chat' | 'line' }) {
+/** `card` is the item's own, with its starts and its sum; `row` is the lane with each kind of wait summed beside it; `chat` and `line` are the lane alone, with narrower waits. */
+export function Pulse({ all, size }: { readonly all: readonly Stretch[]; readonly size: 'card' | 'chat' | 'line' | 'row' }) {
   const now = useMinute(moving(all));
   if (!all.length) return null;
   const { worked, waited } = totalsOf(all, now);
@@ -80,7 +80,7 @@ export function Pulse({ all, size }: { readonly all: readonly Stretch[]; readonl
   return (
     <Popover>
       <PopoverTrigger className="pu" data-size={size} aria-label={`${sum} in ${all.length} ${all.length === 1 ? 'stretch' : 'stretches'}${waited >= 1 ? `, waited ${spanText(waited)}` : ''}. Show each one`}>
-        <Lane all={all} gap={RULES.roadmap.foldedLane[size]} axis={full} now={now} />
+        <Lane all={all} gap={RULES.roadmap.foldedLane[size === 'row' ? 'line' : size]} axis={full} now={now} />
         {full ? (
           <span className="pu-sum">
             <span>
@@ -89,6 +89,8 @@ export function Pulse({ all, size }: { readonly all: readonly Stretch[]; readonl
             </span>
             {waited >= 1 ? <span>{`Waited ${spanText(waited)}`}</span> : null}
           </span>
+        ) : size === 'row' ? (
+          <span className="pu-sums">{sumText(all, now)}</span>
         ) : null}
       </PopoverTrigger>
       <PopoverPopup align="start" padding="none">
@@ -101,6 +103,7 @@ export function Pulse({ all, size }: { readonly all: readonly Stretch[]; readonl
             </li>
           ))}
         </ol>
+        <p className="pu-says">{`Each thin bar is about ${RULES.roadmap.foldedLane.bucket} minutes. A taller bar means more steps, such as reading a file or running a command.`}</p>
       </PopoverPopup>
     </Popover>
   );

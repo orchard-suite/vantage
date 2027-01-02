@@ -324,7 +324,9 @@ export function oneCard(m: ItemFacts): OneCard {
     }
     // 5. Started work waits on steps that are the reader's, on other items.
     const steps = m.state.steps;
-    if (steps?.length) return { at: 'go-steps', pill: ['Needs you', 'ask'], say: `It waits on you for ${steps.length === 1 ? 'one step' : `${num(steps.length).toLowerCase()} steps. Start at the top`}.`, rows: steps.map((x, i) => ({ id: `s:${x.key}`, dot: 'ask' as const, key: x.key, html: link(x.url, x.title), open: { href: x.url, label: `Open ${x.key}`, tone: i ? ('plain' as const) : ('primary' as const) } })), bar: [], ends: byClass };
+    // One piece in the way of begun work that goes on by itself is said on that card, which opens it.
+    const jam = m.back?.on === 'work' && steps?.length === 1 && !m.incoming && !m.shape && m.cls === 'in-progress' ? steps[0] : undefined;
+    if (steps?.length && !jam) return { at: 'go-steps', pill: ['Needs you', 'ask'], say: `It waits on you for ${steps.length === 1 ? 'one step' : `${num(steps.length).toLowerCase()} steps. Start at the top`}.`, rows: steps.map((x, i) => ({ id: `s:${x.key}`, dot: 'ask' as const, key: x.key, html: link(x.url, x.title), open: { href: x.url, label: `Open ${x.key}`, tone: i ? ('plain' as const) : ('primary' as const) } })), bar: [], ends: byClass };
     // 6. An open proposal: its owner answers on its changes.
     if (m.proposal?.open) return { at: 'proposal', pill: ['Needs your answer', 'ask'], say: m.proposal.ask, ...(m.proposal.reason ? { html2: m.proposal.reason.html } : {}), embed: 'proposal', note: m.proposal.cards.length > 1 ? 'Untick one to accept only some.' : undefined, bar: [{ kind: 'accept' }, ...moves.filter((o) => !o.done || o.way !== 'on').map((o) => mv(o, 'plain'))], ends: 'none' };
     // 7. What it was approved on changed (VAN-3111).
@@ -428,17 +430,18 @@ export function oneCard(m: ItemFacts): OneCard {
     }
     // 15c. Its agent waits on a yes or on other work, and comes back by itself: no Resume.
     if (m.back && !m.incoming && !m.shape && !(m.cls === 'not-started' && m.blockers?.steps.length)) {
-      // What it waits on that nobody started keeps its row, so its start is never out of reach.
-      const { press: yes, ...says } = backCard(m.back);
-      return { ...says, row: true, ...(m.blockers?.steps.some((x) => x.start) ? under : {}), bar: [m.author ? yes ?? talk('plain') : { kind: 'watch' }], more: [m.author && yes ? talk('plain') : undefined], ends: byClass };
+      const { press: yes, ...says } = backCard(m.back, m.blockers?.steps, jam);
+      // What it waits on has a row where nobody started it, so its start is never out of reach, and where the card draws no place for it.
+      const rows = says.at !== 'back-stuck' && (m.blockers?.steps.some((x) => x.start) || !m.crossing?.waits) ? under : {};
+      return { ...says, row: true, ...rows, bar: [m.author ? yes ?? talk('plain') : { kind: 'watch' }], more: [m.author && yes ? talk('plain') : undefined, m.back.on === 'work' && skip ? { ...skip, label: WORDS.past } : undefined], ends: byClass };
     }
     // 16. The reader's own Start run with Sprout rests between turns: nobody is on it, and Resume is its Start. Work with something in its way, a request, and a design keep their own cards.
     if (mine && rests && offers && !m.incoming && !m.shape && !(m.cls === 'not-started' && m.blockers?.steps.length)) {
-      const last = mine.ended ? `Sprout’s last turn ended ${ended(mine.ended)}. ` : '';
+      const last = mine.ended ? `Sprout stopped ${ended(mine.ended)}.` : undefined;
       const left = m.builds && m.run ? m.run.next.length + m.run.more : 0;
       // With open parts a builder takes, Resume orders them as Start does; else it wakes the run where it rests.
-      if (left && m.run) return { at: 'rests', row: worked, pill: ['Paused', 'plain'], say: `Paused. ${m.run.done ? `${m.run.done} of its ${m.run.total} parts ${m.run.done === 1 ? 'is' : 'are'} done` : `None of its ${m.run.total} parts is done`}, and nobody is on it now.`, say2: `${last}Resume runs its ${plural(left, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}`, bar: [start('Resume', 'primary'), talk('plain')], ends: m.author ? 'done' : 'none' };
-      return { at: 'rests', row: worked, pill: ['Paused', 'plain'], say: 'Paused. Nobody is on it now.', say2: `${last}Resume tells that conversation to carry on.`, bar: [{ kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }, talk('plain')], ends: m.author ? 'done' : 'none' };
+      if (left && m.run) return { at: 'rests', row: worked, pill: ['Paused', 'plain'], say: `Paused. ${m.run.done ? `${m.run.done} of its ${m.run.total} parts ${m.run.done === 1 ? 'is' : 'are'} done` : `None of its ${m.run.total} parts is done`}, and nobody is on it now.`, say2: `${last ? `${last} ` : ''}Resume runs its ${plural(left, 'open part')}.${m.run.free ? ` ${m.run.free} can start now.` : ''}`, bar: [start('Resume', 'primary'), talk('plain')], ends: m.author ? 'done' : 'none' };
+      return { at: 'rests', row: worked, pill: ['Paused', 'plain'], say: 'Paused. It will not start again until you press Resume.', say2: last, bar: [{ kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }, talk('plain')], ends: m.author ? 'done' : 'none' };
     }
     // 15a2. A request its work carries: an action's run by its name, any other work by its key.
     if (m.behind && m.cls === 'in-progress') {

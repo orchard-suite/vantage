@@ -114,7 +114,7 @@ const questionsOf = (a: string): string => `(select coalesce(jsonb_agg(jsonb_bui
  * It is theirs to start again, as after a Stop on the item's page, however
  * its session closed.
  */
-const HALTED = `exists (select 1 from sprout_conversations c
+export const HALTED = `exists (select 1 from sprout_conversations c
    where c.org_id = i.org_id and c.item_id = i.id and c.works = 'start' and c.settled_at is null and c.state = 'done' and c.ended_at > (i.go ->> 'at')::timestamptz
      and not exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken'))
      and (select case when e.body ->> 'limit' is null then e.body ->> 'outcome' end from sprout_events e where e.conversation_id = c.id and e.body ->> 'kind' = 'turn.ended' order by e.seq desc limit 1) = 'stopped')`;

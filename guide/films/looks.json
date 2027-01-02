@@ -896,9 +896,9 @@
     "height": 700
   },
   "pictures/epic-program.webp": {
-    "look": "2aaae262e4e06292",
+    "look": "0aaae262e0646212",
     "width": 642,
-    "height": 532
+    "height": 527
   },
   "pictures/epic-teams.webp": {
     "look": "0003e6d054e6c6c0",
@@ -957,7 +957,7 @@
   },
   "pictures/give-now.webp": {
     "look": "808181c181818180",
-    "width": 638,
+    "width": 624,
     "height": 143
   },
   "pictures/give-on.webp": {
@@ -1170,7 +1170,7 @@
   },
   "pictures/item-act.webp": {
     "look": "808181c181818180",
-    "width": 638,
+    "width": 624,
     "height": 143
   },
   "pictures/item-aside.webp": {
@@ -1246,56 +1246,56 @@
     ]
   },
   "pictures/item-crossing.webp": {
-    "look": "00818c349c90d84c",
+    "look": "8180a8a0a0b0a024",
     "width": 824,
-    "height": 413,
+    "height": 408,
     "marks": [
       {
         "dot": [
-          0.7363,
-          0.3727
+          0.1278,
+          0.294
         ],
         "of": {
-          "x": 0.5898,
-          "y": 0.3521,
-          "w": 0.1602,
-          "h": 0.045399999999999996
+          "x": 0.0352,
+          "y": 0.272,
+          "w": 0.2913,
+          "h": 0.04630000000000001
         }
       },
       {
         "dot": [
-          0.0881,
-          0.4377
+          0.1644,
+          0.4336
         ],
         "of": {
           "x": 0.0352,
-          "y": 0.4171,
-          "w": 0.318,
-          "h": 0.043899999999999995
+          "y": 0.4128,
+          "w": 0.2913,
+          "h": 0.044399999999999995
         }
       },
       {
         "dot": [
           0.2825,
-          0.6314
+          0.6368
         ],
         "of": {
           "x": 0.0352,
-          "y": 0.6108,
-          "w": 0.318,
-          "h": 0.04389999999999994
+          "y": 0.616,
+          "w": 0.2913,
+          "h": 0.044399999999999995
         }
       },
       {
         "dot": [
-          0.2916,
-          0.857
+          0.1533,
+          0.8752
         ],
         "of": {
           "x": 0.0352,
-          "y": 0.8352,
-          "w": 0.318,
-          "h": 0.04579999999999995
+          "y": 0.8531,
+          "w": 0.2913,
+          "h": 0.04630000000000001
         }
       }
     ]
@@ -1321,9 +1321,9 @@
     "height": 125
   },
   "pictures/item-more.webp": {
-    "look": "c0818981b1b13131",
+    "look": "d088899131b93131",
     "width": 650,
-    "height": 493
+    "height": 469
   },
   "pictures/item-named-in.webp": {
     "look": "8000008080809000",
@@ -1476,7 +1476,7 @@
   },
   "pictures/item-pulse.webp": {
     "look": "008181c99382c180",
-    "width": 638,
+    "width": 624,
     "height": 222
   },
   "pictures/item-summary.webp": {
@@ -1731,7 +1731,7 @@
   },
   "pictures/now-steer.webp": {
     "look": "008180c080a18180",
-    "width": 638,
+    "width": 624,
     "height": 249
   },
   "pictures/numbers-charts.webp": {

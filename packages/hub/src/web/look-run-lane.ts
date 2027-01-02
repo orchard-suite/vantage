@@ -48,6 +48,7 @@ export const RUN_LANE_CSS = `
 .pu-list{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;width:min(34rem,calc(100vw - 48px));margin:0;padding:10px 12px;color:var(--ink);font-size:13px;line-height:1.45;list-style:none}
 .pu-list>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid}
 .pu-list>li>span:last-child{color:var(--muted);white-space:nowrap}
+.pu-says{width:min(34rem,calc(100vw - 48px));margin:0;padding:8px 12px 10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.45}
 .pu-k{width:10px;height:10px;margin-top:4px;border-radius:calc(var(--r-s)/2);background:color-mix(in srgb,var(--run-work) 41%,var(--panel))}
 .pu-k.you{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--run-wait) 60%,var(--panel)) 0 3px,color-mix(in srgb,var(--run-wait) 16%,var(--panel)) 3px 6px)}
 .pu-k.other{height:2px;margin-top:8px;border-radius:0;background:color-mix(in srgb,var(--run-done) 60%,var(--panel))}
