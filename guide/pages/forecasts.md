@@ -38,6 +38,8 @@ The day is worked out from four things, all measured from work your team has fin
 
 It is worked out again every time something changes.
 
+An [epic](view:epics) usually gains parts while it is built. So its day also counts the parts that epics like it gained. The page says how many, such as **about 5 more likely**.
+
 When several teams work on one epic, each part is worked out from what its own team finished. A team that has finished too little work says **no history yet**, and the page says what was used instead.
 
 ## See how often it is right
@@ -52,7 +54,7 @@ A forecast also says how it has done so far. Press **More details** on an item a
 | **Too rarely to lean on** | Under 70 in 100 were done by that day. Add some days before you promise it |
 | **Too few** to say | Fewer than five forecasts like it have come due |
 
-It counts the last 90 days, for the same team and the same kind of work. Work with parts, such as an epic, is counted apart from single items. The 85 percent day is the one it calls **Almost surely by**.
+It counts the last 90 days, for the same team and the same kind of work. Work that had parts when its day was worked out, such as an epic, is counted apart from single items. The 85 percent day is the one it calls **Almost surely by**.
 
 When a forecast is right too rarely, it says why, if the history shows it:
 

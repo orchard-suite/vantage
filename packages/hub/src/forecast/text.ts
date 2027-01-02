@@ -37,8 +37,12 @@ const times = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : '
 /** Why a team's own history is not used yet: how many finished items it has, of those a forecast needs. */
 const freshText = (n: number): string => (n ? `only ${n} of the ${MIN_SAMPLES} finished items a forecast needs` : 'no finished items');
 
+/** How many parts an epic still gains, in words: about so many when most of its trials gained some, else up to so many. */
+const moreText = (m: NonNullable<Basis['more']>): string => (m.p50 ? `about ${m.p50} more likely` : `maybe up to ${m.p85} more`);
+
 export function basisText(b: Basis, names: ReadonlyMap<string, string>): string {
-  return `${basisSource(b, names)}${b.fresh ? `, since ${teamName(b.fresh.scope, names)} has no history yet (${freshText(b.fresh.n)})` : ''}`;
+  const more = b.more ? `, and ${moreText(b.more)}` : '';
+  return `${basisSource(b, names)}${more}${b.fresh ? `, since ${teamName(b.fresh.scope, names)} has no history yet (${freshText(b.fresh.n)})` : ''}`;
 }
 
 function basisSource(b: Basis, names: ReadonlyMap<string, string>): string {
@@ -65,7 +69,8 @@ function basisSource(b: Basis, names: ReadonlyMap<string, string>): string {
 export function basisSentence(b: Basis, names: ReadonlyMap<string, string>): string {
   if (b.group === 'stated') return `${teamName(b.name, names)} has no history yet (${freshText(b.n)}), so this counts on the ${b.hours} hours a week it states.`;
   const none = b.fresh ? `${teamName(b.fresh.scope, names)} has no history yet (${freshText(b.fresh.n)}). ` : '';
-  return `${none}${basisSourceSentence(b, names)}`;
+  const more = b.more ? ` Work like it grows while it is built, so this counts ${b.more.p50 ? `about ${times(b.more.p50, 'more part')}` : `up to ${times(b.more.p85, 'more part')}`}.` : '';
+  return `${none}${basisSourceSentence(b, names)}${more}`;
 }
 
 function basisSourceSentence(b: Basis, names: ReadonlyMap<string, string>): string {

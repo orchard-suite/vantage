@@ -14073,8 +14073,10 @@ anyone for an estimate.
   the items done in each week, empty weeks too. Both are measured over
   the last 90 days, or since the organization first tracked work when
   that is sooner, per type, per owner, and per agent (an item counts for
-  every agent that claimed it), with the 50th and 85th percentiles. Read a
-  type's flow, by owner and agent: `vantage_outline PLAN#flow`.
+  every agent that claimed it), with the 50th and 85th percentiles. An
+  item copied from another tracker counts from that tracker's own
+  history, when the work began and ended there, over the whole 90 days,
+  and never from the day it was copied. Read a type's flow, by owner and agent: `vantage_outline PLAN#flow`.
 - **Sizes are bands of agent time** (VAN-3174). Every type on the agent
   path sizes on one scale, the same on every hub: `XS` under 5 minutes,
   `S` 5 to 15, `M` 15 to 45, `L` 45 minutes to 2 hours, `XL` 2 to 6
@@ -14142,7 +14144,14 @@ anyone for an estimate.
   zero. An item under way
   draws only from the cycle times longer than its age. A parent finishes
   with its last part, each part at its own team's pace, and its
-  `#forecast` lists the teams with what each one's rests on. An open outside ticket it waits on has no known
+  `#forecast` lists the teams with what each one's rests on. Epics gain
+  parts while they are built, so each trial also grows the parent as a
+  past epic like it grew from the same age: by the same share of its
+  parts, over the same days. It learns from the team's own epics of that
+  type when five or more are known, else from the type's, else from all
+  the hub's own work, or for a copied epic all copied work. The forecast
+  says what it counted (`from its 7 open parts, and about 5 more
+  likely`). An epic's date is later for it, and holds. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`
   line says the range and where it came from; `vantage_read SW-12#forecast`
   says its lane and what it waits on. Every step before it, across
@@ -14152,8 +14161,8 @@ anyone for an estimate.
   toward the milestone began, from the events up to then, and judges it
   once its 85 percent day has passed. `#forecast` says `forecasts like
   this held their 85 percent day 17 of 20 times`, over the last 90 days,
-  for that scope and type, with work that has parts counted apart from
-  single pieces; the card's line says it short. Under 70 in 100 it says `too rarely` and names why where the events show it: work added
+  for that scope and type, with work that had parts when it was forecast
+  counted apart from single pieces; the card's line says it short. Under 70 in 100 it says `too rarely` and names why where the events show it: work added
   after the forecast, or a wait that ended later than its own forecast
   said. Before you promise a date that holds too rarely, say so. With
   fewer than five judged, it says there are too few.

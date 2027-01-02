@@ -1,11 +1,12 @@
 /** Monte Carlo over measured flow (VAN-3030): waits shift a forecast, lanes queue an owner's work, a milestone goes at risk at its 85th percentile, and the critical path runs through waits with each item's slack. */
 import { describe, expect, test } from 'bun:test';
 import type { Flow, Group } from './flow.ts';
+import { growthAt, type Epic } from './growth.ts';
 import { criticalPath, needKey, simulate, type PlanItem } from './simulate.ts';
 
-const group = (samples: number[], done = samples.length): Group => ({ done, cycle: { n: samples.length, p50: 0, p85: 0 }, throughput: { n: 1, p50: 0, p85: 0 }, samples: [...samples].sort((a, b) => a - b), sized: [...samples].sort((a, b) => a - b).map((cycle) => ({ cycle })) });
+const group = (samples: number[], done = samples.length): Group => ({ done, perDay: done / 90, cycle: { n: samples.length, p50: 0, p85: 0 }, throughput: { n: 1, p50: 0, p85: 0 }, samples: [...samples].sort((a, b) => a - b), sized: [...samples].sort((a, b) => a - b).map((cycle) => ({ cycle })) });
 const sizedGroup = (sized: { cycle: number; size: string; weight: number }[]): Group => ({ ...group(sized.map((s) => s.cycle)), sized: [...sized].sort((a, b) => a.cycle - b.cycle) });
-const flowOf = (all: number[], owners: Record<string, number[]> = {}, days = 90): Flow => ({ from: '', to: '', days, weeks: 12, all: group(all), kind: new Map(), owner: new Map(Object.entries(owners).map(([k, v]) => [k, group(v, 90)])), scope: new Map(), agent: new Map() });
+const flowOf = (all: number[], owners: Record<string, number[]> = {}, days = 90): Flow => ({ from: '', to: '', days, weeks: 12, all: group(all), made: new Map(), kind: new Map(), owner: new Map(Object.entries(owners).map(([k, v]) => [k, group(v, 90)])), scope: new Map(), agent: new Map() });
 const item = (id: string, x: Partial<PlanItem> = {}): PlanItem => ({ id, key: id.toUpperCase(), kind: 'SW', owner: null, class: 'not-started', waits: [], outside: [], parts: [], ...x });
 const TODAY = '2026-12-01';
 // Five days every time, and a lane per owner wide enough that nothing queues unless a test says so.
@@ -44,7 +45,7 @@ describe('forecasts', () => {
   });
 
   test('each team works at its own pace, and one with no history counts on the hours it states (VAN-3050)', () => {
-    const flow: Flow = { ...FIVE, scope: new Map([['payments', { ...group([2, 2, 2, 2, 2]), done: 45 }], ['orders', group([1])]]) };
+    const flow: Flow = { ...FIVE, scope: new Map([['payments', { ...group([2, 2, 2, 2, 2]), done: 45, perDay: 0.5 }], ['orders', group([1])]]) };
     const part = (id: string, scope: string, x: Partial<PlanItem> = {}): PlanItem => item(id, { scope, size: 'M', weight: 30, ...x });
     const items = [item('e', { parts: ['a', 'b', 'c', 'd'] }), part('a', 'payments', { owner: 'user:ada' }), part('b', 'payments', { owner: 'user:bob' }), part('c', 'orders'), part('d', 'orders')];
     const f = simulate({ today: TODAY, items, milestones: [] }, flow, { hours: new Map([['orders', 14]]), needs: new Map([[needKey('SW', 'M'), 6]]) });
@@ -68,8 +69,8 @@ describe('forecasts', () => {
   test('a chain of waits finishes later at each link even when cycle times measure near zero: a measured lane works no faster than it finished', () => {
     // Ten items finished in ten days, each within an hour of starting: one slot, one item a day.
     const quick = flowOf([0, 0, 0, 0, 0.1], { 'user:ada': [0, 0, 0, 0, 0.1] }, 10);
-    const owner = new Map([['user:ada', { ...group([0, 0, 0, 0, 0.1]), done: 10 }]]);
-    const flow: Flow = { ...quick, owner, all: { ...quick.all, done: 10 } };
+    const owner = new Map([['user:ada', { ...group([0, 0, 0, 0, 0.1]), done: 10, perDay: 1 }]]);
+    const flow: Flow = { ...quick, owner, all: { ...quick.all, done: 10, perDay: 1 } };
     const chain = [item('a', { owner: 'user:ada' }), item('b', { waits: ['a'] }), item('c', { owner: 'user:ada', waits: ['b'] }), item('d', { waits: ['c'] })];
     const f = simulate({ today: TODAY, items: chain, milestones: [] }, flow);
     expect(['a', 'b', 'c', 'd'].map((id) => f.items[id]!.p50)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
@@ -84,6 +85,32 @@ describe('forecasts', () => {
     const none = simulate({ today: TODAY, items: [item('a'), item('b', { waits: ['a'] })], milestones: [] }, flowOf([]));
     expect(none.items).toEqual({});
     expect(none.unforecast).toEqual(['A', 'B']);
+  });
+
+  test('an epic gains parts as epics like it did, and its day counts them', () => {
+    const at = Date.parse(TODAY);
+    const day = (n: number): number => at - n * 86_400_000;
+    // Each past epic began with two parts, gained two more on its tenth day, and ended on its twelfth.
+    const past = Array.from({ length: 5 }, (_, i): Epic => ({ id: `p${i}`, kind: 'SW', began: day(40 + i), ended: day(28 + i), joined: [day(41 + i), day(41 + i), day(30 + i), day(30 + i)] }));
+    const epic = (x: Partial<PlanItem> = {}): PlanItem[] => [item('e', { class: 'in-progress', started: new Date(at).toISOString(), parts: ['a', 'b'], ...x }), item('a'), item('b')];
+    const day85 = (items: PlanItem[], epics: readonly Epic[]) => simulate({ today: TODAY, items, milestones: [] }, FIVE, { capacity: wide, growth: growthAt(epics, at) }).items['e'];
+    // Two open parts take five days; the two that join on day ten take five more.
+    expect(day85(epic(), past)).toMatchObject({ p50: '2026-12-16', basis: { group: 'parts', n: 2, more: { p50: 2, p85: 2 } } });
+    // At twenty days old none of them was still open, so nothing says it grows.
+    expect(day85(epic({ started: new Date(day(20)).toISOString() }), past)!.p50).toBe('2026-12-06');
+    // Work copied from another tracker grows at that tracker's pace, and teaches the hub's own work nothing.
+    const copied = past.map((p) => ({ ...p, kind: 'OPS', copied: true }));
+    expect(day85(epic(), copied)!.basis.more).toBeUndefined();
+    expect(day85(epic({ copied: true }), copied)!.basis.more).toEqual({ p50: 2, p85: 2 });
+  });
+
+  test('asked about one item alone, a forecast says the day the whole plan says', () => {
+    const items = [item('a', { owner: 'user:ada' }), item('b', { owner: 'user:ada' }), item('c', { owner: 'user:bob', waits: ['b'] }), item('d', { owner: 'user:cy' })];
+    const flow = flowOf([1, 2, 3, 5, 8, 13], { 'user:ada': [1, 2, 3, 5, 8, 13], 'user:bob': [2, 4, 6, 8, 10] });
+    const all = simulate({ today: TODAY, items, milestones: [] }, flow).items['c'];
+    const one = simulate({ today: TODAY, items, milestones: [] }, flow, { only: 'c' });
+    expect(one.items['c']).toEqual(all!);
+    expect(Object.keys(one.items).sort()).toEqual(['a', 'b', 'c']);
   });
 
   test('a milestone finishes with its last item, and is at risk when its 85th percentile passes its date', () => {
