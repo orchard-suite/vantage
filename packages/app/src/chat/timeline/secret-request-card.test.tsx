@@ -36,16 +36,15 @@ const field = (): HTMLInputElement => page().getByLabelText('The Orrery read tok
 test('the card masks the value, shows it on request, and saves it once to the store under its name', async () => {
   const calls = mount();
   expect(page().getByText("Stored in the hub's sealed store as orrery/read. Sprout never sees the value.")).toBeTruthy();
-  expect(field().type).toBe('password');
+  expect(field().dataset['secret']).toBe('masked');
   expect((page().getByRole('button', { name: 'Save securely' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(field(), { target: { value: 'tok-1' } });
   fireEvent.click(page().getByRole('button', { name: 'Show The Orrery read token' }));
-  expect(field().type).toBe('text');
+  expect(field().dataset['secret']).toBe('shown');
   fireEvent.submit(field().closest('form')!);
   fireEvent.submit(field().closest('form')!);
   await settle();
   expect(calls).toEqual(['save s1 tok-1']);
-  // The field empties as it goes, so a browser never offers to keep it as a login.
   expect(field().value).toBe('');
 });
 
