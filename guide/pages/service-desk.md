@@ -67,6 +67,7 @@ All of this is there as soon as your space exists. What needs a switch or a sett
 |---|---|
 | See what to answer first, with the time left on each | [Answer the most urgent one first](view:work-the-desk#queue) |
 | Write to the person, or only to your team | [Write a note](view:work-the-desk#write-a-note) |
+| Ask a vendor or another team by email, and get the answer on the request | [Ask someone outside](view:work-the-desk#send-by-email) |
 | Send a help page as the answer, in one press | [Write a note](view:work-the-desk#write-a-note) |
 | Turn a request into planned work, and have it close by itself | [What happens after you accept](view:work-the-desk#what-happens-after-you-accept) |
 | Send a request on to another team | [Send it on](view:work-the-desk#send-it-on) |

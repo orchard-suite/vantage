@@ -1,5 +1,6 @@
 /**
- * The token a notice of a request carries (VAN-3155 point 15), which
+ * The token a notice of a request carries (VAN-3155 point 15), or a mail of
+ * a note sent to someone outside it (point 10), which
  * Dispatch hands back with whatever its person answers. It names the
  * request, the person, and the notice, and the hub keeps only its hash. It
  * gives its holder nothing by itself: the door takes an answer only from a
@@ -31,6 +32,27 @@ export async function mintReply(db: Db, notificationId: string, r: Replies): Pro
   await db.query('insert into reply_tokens (token_hash, item_id, notification_id, question_id, follows, note_id, note_team) values ($1, $2, $3, $4, $5, $6, $7)', [await sha256(token), r.item, notificationId, r.question ?? null, r.follows ?? false, r.note?.id ?? null, r.note?.team ?? false]);
   return token;
 }
+
+/** A mail of a note that someone outside its request was sent. */
+export interface MailedNote {
+  readonly mail: string;
+  /** The request, by id. */
+  readonly item: string;
+  readonly address: string;
+  /** The request still stands, in a space in service, so the thread takes an answer. */
+  readonly open: boolean;
+}
+
+/** Makes the token of one mail of a note. */
+export async function mintMailReply(db: Db, itemId: string, mail: string): Promise<string> {
+  const token = newToken('vry');
+  await db.query('insert into reply_tokens (token_hash, item_id, mail_id, note_team) values ($1, $2, $3, true)', [await sha256(token), itemId, mail]);
+  return token;
+}
+
+/** The mail of a note a token answers; undefined for the token of a notice. */
+export const mailedNote = async (db: Db, orgId: string, token: string): Promise<MailedNote | undefined> =>
+  maybe<MailedNote>(db, 'select m.id as mail, m.item_id as item, m.address, exists (select 1 from items i join workspaces w on w.id = i.workspace_id and w.disabled_at is null where i.id = m.item_id) as open from reply_tokens r join note_mails m on m.id = r.mail_id where r.token_hash = $1 and m.org_id = $2', [await sha256(token), orgId]);
 
 export interface ReplyToken {
   readonly item_id: string;

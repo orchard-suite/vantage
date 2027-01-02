@@ -91,6 +91,10 @@ function nowOf(rows: readonly Logged[], s: Pick<ItemState, 'askerId' | 'askers'>
     if (note && d.type === 'note-audience') note.audience = d.audience;
     if (d.type === 'asked' && askedOfPublic(d, s, r)) questions.add(d.id), asks.add(Number(position));
     if (d.type === 'note-settled' && (asks.has(d.note) || notes.get(d.note)?.audience === 'public')) said.add(Number(position));
+    if (d.type === 'attached' && d.note !== undefined) {
+      const its = notes.get(d.note);
+      if (its) its.files = [...its.files, { id: d.fileId, name: d.name }];
+    }
     if (d.type === 'attached' && d.audience === 'public') files.add(d.fileId);
     if (d.type === 'answered' && questions.has(d.asked)) for (const f of d.files ?? []) files.add(f.id);
   }

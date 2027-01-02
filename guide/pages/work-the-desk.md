@@ -95,6 +95,38 @@ You see this when your space has [help pages](view:set-up-a-desk#help-pages).
 
 A file you add is read by the same people as its note. Each note says **The team reads this** or **The asker reads this**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. If the asker could read it for a while, they may have.
 
+### Ask someone outside, such as a vendor {#send-by-email}
+
+Sometimes the answer is not with you. It is with a vendor, or with another team. You can send them a note by email from the request, and their answer comes back to it.
+
+1. Open **Notes** on the request, press the box, and press **Send by email**.
+2. In **To**, type their email. For a person who uses Vantage, you can type their name. You can add up to ten people.
+3. Write your note, and press **Send by email**.
+
+![The box for a note, with the email address of a vendor in it](pictures/desk-mail-box.webp)
+
+They get an email with your words, your name, and the title of the request. They get nothing else: not the words of the person who asked, and not your other notes. So write all they need to know.
+
+When they reply to the email, their words and files come into the same thread. You get a notice in your [Inbox](view:inbox).
+
+![A note sent to a vendor, with the answer that came back under it](pictures/desk-mail-thread.webp)
+
+1. Who the note went to. If an email did not go out, this line says so.
+2. What they answered, and the file they sent.
+3. What you can do next. **Reply by email** writes to them again. **Reply** is for your team only.
+
+Only your team reads this thread. The person who asked does not see it.
+
+Did you, or an agent, already write the note for the team? Press it, then **More**, then **Send by email**. You can change the words first.
+
+A few things to know:
+
+- An email takes words, not files.
+- You cannot change a note after it was sent. Send another one.
+- An answer counts only when it comes from the address you wrote to. If they pass the email on, a reply from the other person does not come in.
+- An agent can send a note to people who use Vantage. Only a person can send one to anybody else.
+- **Send by email** shows when your hub can get answers by email. An admin sets that up.
+
 ### Ask the person something {#ask-the-asker}
 
 Is something missing, such as which store it is? Write a **Reply to the asker** with one clear question. They get it by email and can reply to it.

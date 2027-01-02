@@ -16,6 +16,7 @@ import { useWrite } from '../lib/write.ts';
 import { MenuButton, WriteError, type MenuItem } from './controls.tsx';
 import { Icon } from './icon.tsx';
 import { AgentMark, PersonFace, PersonName } from './marks.tsx';
+import { MailBox } from './note-mail.tsx';
 import { EditBox, LineBox, ReplyBox, type NotePlace } from './note-box.tsx';
 import { Time } from './time.tsx';
 
@@ -79,13 +80,14 @@ function By({ s, first }: { readonly s: NoteSaid; readonly first: boolean }) {
       {place ? <span>{place}</span> : null}
       {s.did ? <span>{s.did}</span> : null}
       {first ? null : <At at={s.at} />}
-      {s.audience && !first ? <span>{s.asker ? 'From the asker' : READS[s.audience]}</span> : null}
+      {s.outside ? <span>by email</span> : null}
+      {s.mailed ? s.mailed.map((m) => <span key={m}>{m}</span>) : s.audience && !first && !s.outside ? <span>{s.asker ? 'From the asker' : READS[s.audience]}</span> : null}
     </p>
   );
 }
 
 /** What the reader is doing in an open note. */
-type Doing = { readonly act: 'reply' | 'settle' } | { readonly act: 'edit' | 'drop'; readonly said: NoteSaid };
+type Doing = { readonly act: 'reply' | 'settle' | 'mail' | 'mail-reply' } | { readonly act: 'edit' | 'drop'; readonly said: NoteSaid };
 
 const enc = encodeURIComponent;
 
@@ -181,9 +183,11 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
   const reply = r.said.findLast((s, i) => i > 0 && !!s.edit);
   const whose = reply?.writer.name === 'You' ? 'your' : `${reply?.writer.name.split(' ')[0]}'s`;
   const more: MenuItem[] = [
-    ...(root.edit ? [{ label: 'Edit', value: 'edit' }] : []),
-    ...(reply ? [{ label: `Edit ${whose} reply`, value: 'edit-reply' }] : []),
-    ...(root.edit && root.audience ? [{ label: root.audience === 'public' ? 'Keep it for the team' : 'Let the asker read it', value: 'audience' }] : []),
+    ...(root.edit && !root.mailed ? [{ label: 'Edit', value: 'edit' }] : []),
+    ...(reply && !reply.mailed ? [{ label: `Edit ${whose} reply`, value: 'edit-reply' }] : []),
+    ...(root.edit && root.audience && !root.mailed && !root.outside ? [{ label: root.audience === 'public' ? 'Keep it for the team' : 'Let the asker read it', value: 'audience' }] : []),
+    // A note the team wrote goes out as it stands; one that came back, or has files, does not.
+    ...(scene.mails && root.edit && root.audience === 'team' && !root.mailed && !root.outside && !root.files?.length && !r.mailTo ? [{ label: 'Send by email', value: 'mail' }] : []),
     ...(root.drop ? [{ label: 'Take it back', value: 'drop' }] : []),
     ...(reply?.drop ? [{ label: `Take ${whose} reply back`, value: 'drop-reply' }] : []),
     { label: 'Copy its link', value: 'link' },
@@ -191,6 +195,7 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
   const pick = (v: string): void => {
     if (v === 'edit') setDoing({ act: 'edit', said: root });
     if (v === 'edit-reply') setDoing({ act: 'edit', said: reply! });
+    if (v === 'mail') setDoing({ act: 'mail' });
     if (v === 'drop') setDoing({ act: 'drop', said: root });
     if (v === 'drop-reply') setDoing({ act: 'drop', said: reply! });
     if (v === 'audience') void w.run('PATCH', at(root.id), { audience: root.audience === 'public' ? 'team' : 'public' }, scene.after);
@@ -229,6 +234,8 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
         </p>
       ) : null}
       {doing?.act === 'reply' ? <ReplyBox at={scene} to={r.id} onClose={done} /> : null}
+      {doing?.act === 'mail-reply' ? <MailBox at={scene} note={r.id} answers to={r.mailTo} onClose={done} /> : null}
+      {doing?.act === 'mail' ? <MailBox at={scene} note={root.id} answers={false} text={root.edit!.text} names={root.edit!.names} onClose={done} /> : null}
       {doing?.act === 'settle' ? <LineBox after={scene.after} draft={`settle:${scene.api}:${r.id}`} label={root.audience === 'public' ? 'What came of it? The asker reads this line' : 'What came of it? One line stays on the page'} max={OUTCOME_MAX} need button="Settle" callOf={(line) => calls.settle(at(r.id), line)} onClose={done} /> : null}
       {doing?.act === 'drop' ? <LineBox after={scene.after} draft={`drop:${scene.api}:${doing.said.id}`} label="Why it goes (you can leave this empty)" max={300} need={false} button="Take it back" callOf={(line) => calls.drop(at(doing.said.id), line)} onClose={done} /> : null}
       {doing ? null : (
@@ -236,6 +243,11 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
           {scene.may ? (
             <button type="button" className="oi-link" onClick={() => setDoing({ act: 'reply' })}>
               Reply
+            </button>
+          ) : null}
+          {scene.mails && r.mailTo ? (
+            <button type="button" className="oi-link" onClick={() => setDoing({ act: 'mail-reply' })}>
+              Reply by email
             </button>
           ) : null}
           {!scene.may || r.ask ? null : r.group === 'settled' ? (
