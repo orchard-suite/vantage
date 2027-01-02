@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.196.4](https://github.com/orchard-suite/vantage/compare/v11.196.3...v11.196.4) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** keep a customer's words theirs ([ddef082](https://github.com/orchard-suite/vantage/commit/ddef08256047261086221648ba4e347e28eb7721))
+
 ## [11.196.3](https://github.com/orchard-suite/vantage/compare/v11.196.2...v11.196.3) (2027-01-02)
 
 ### Bug Fixes
