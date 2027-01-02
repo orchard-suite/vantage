@@ -193,6 +193,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   reactions: none('content'),
   recordings: none('content'),
   reviews: none('content'),
+  problem_reports: none('machinery'),
   item_events: none('history'),
   item_event_ids: none('history'),
   kind_rules: none('history'),
