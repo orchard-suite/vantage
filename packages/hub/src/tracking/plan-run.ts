@@ -34,17 +34,18 @@ import { OPEN_WORK } from './plans.ts';
 import { giveGo, takeGo } from './go-give.ts';
 import { fromLabel, NOT_BUILDERS } from './go.ts';
 import { queueChecks } from '../review/queue-checks.ts';
+import { noticeWrite, type Appended } from './notify-items.ts';
 import { asksReview } from './ask-rules.ts';
 import type { EventData, ItemState } from './state.ts';
 
 /** SQL: the item aliased `x` is open builder work no builder holds now. */
 const UNSTARTED = `x.class in ('not-started', 'in-progress') and not (x.claim_until is not null and x.claim_until > now() and x.claim_agent is not null)`;
 
-/** The person a plan's acts are made as: who moved it when a person did, else its owner, else its maker. */
+/** The person a plan's acts are made as: who moved it when a person did, whose word it starts by itself on when the hub did, else its owner, else its maker. */
 async function actorOf(ctx: AppContext, plan: ItemState, position: string): Promise<string | null> {
   const by = await maybe<{ actor_id: string | null; actor_kind: string }>(ctx.db, 'select actor_id, actor_kind from item_events where item_id = $1 and position = $2', [plan.id, position]);
   if (by?.actor_kind === 'person' && by.actor_id) return by.actor_id;
-  return plan.owner?.kind === 'user' ? plan.owner.id : plan.askerId;
+  return plan.auto?.ran ? plan.auto.by : plan.owner?.kind === 'user' ? plan.owner.id : plan.askerId;
 }
 
 /** Acts on each move of a plan among a pass's events, in the order they came, and gives or takes the go of each item that joined or left a running plan. */
@@ -96,8 +97,8 @@ async function runPlan(ctx: AppContext, plan: ItemState, position: string): Prom
 
 /** Gives a go to each piece of builder work in a running plan that has none, as `by`. */
 async function giveAll(ctx: AppContext, plan: ItemState, by: string, from: string | undefined, only?: readonly string[]): Promise<void> {
-  const work = await ctx.db.query<{ id: string; stands: boolean }>(
-    `select x.id, (x.go is not null and not coalesce((x.go ->> 'paused')::boolean, false) and x.go ->> 'held' is distinct from 'right') as stands from items x join item_kinds xk on xk.id = x.kind_id
+  const work = await ctx.db.query<{ id: string; stands: boolean; seat: string | null }>(
+    `select x.id, (x.go is not null and not coalesce((x.go ->> 'paused')::boolean, false) and x.go ->> 'held' is distinct from 'right') as stands, x.auto -> 'from' ->> 'seat' as seat from items x join item_kinds xk on xk.id = x.kind_id
       where x.plan_id = $1 and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> all($2::text[])
         and (x.go is null or x.go ->> 'plan' is distinct from $1) and ($3::text[] is null or x.id = any($3::text[]))
       order by x.plan_rank collate "C", x.key`,
@@ -109,7 +110,7 @@ async function giveAll(ctx: AppContext, plan: ItemState, by: string, from: strin
   const gives = work.filter((w) => !w.stands || reach.get(w.id) === 'starts');
   try {
     await itemTransaction(ctx.db, async (tx) => {
-      for (const w of gives) await giveGo(tx, plan.orgId, w.id, { by, ...(from ? { from } : {}), plan: plan.id }, HUB);
+      for (const w of gives) await giveGo(tx, plan.orgId, w.id, { by, ...(from ? { from } : {}), plan: plan.id, ...(w.seat ? { seat: w.seat } : {}) }, HUB);
     });
   } catch (err) {
     ctx.log.warn('plan.run.failed', { plan: plan.key, error: err as Error });
@@ -223,18 +224,29 @@ async function nextPlan(ctx: AppContext, plan: ItemState, cadence: string, posit
   return (await maybe<{ id: string }>(ctx.db, 'select id from items where org_id = $1 and key = $2', [plan.orgId, made.key]))?.id;
 }
 
-/** Finishes one plan as the hub, with the note that says why; false when it moved on meanwhile or `still` no longer holds. */
-async function finish(ctx: AppContext, orgId: string, id: string, note: string, still?: (tx: Db) => Promise<boolean>): Promise<boolean> {
+/** Moves one plan as the hub, to its first state of `to` a move leads to, with the note that says why, and answers what it wrote; nothing when it moved on meanwhile or `still` no longer holds. */
+async function moveAsHub(ctx: AppContext, orgId: string, id: string, to: 'in-progress' | 'done', note: string, still?: (tx: Db, s: ItemState) => Promise<boolean>): Promise<Appended | undefined> {
   return itemTransaction(ctx.db, async (tx) => {
     await lockItems(tx, [id]);
     const s = await stateById(tx, id, true);
     const kind = s && (await kindById(tx, s.kindId));
-    const to = kind?.definition.moves.find((m) => m.from === s?.state && kind.definition.states.find((x) => x.id === m.to)?.class === 'done')?.to;
-    if (!s || !kind || !to || (still && !(await still(tx)))) return false;
+    const state = kind?.definition.moves.find((m) => m.from === s?.state && kind.definition.states.find((x) => x.id === m.to)?.class === to)?.to;
+    if (!s || !kind || !state || (still && !(await still(tx, s)))) return undefined;
     const members = await membersOf(tx, orgId, kind.definition);
-    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'done', note }, actor: HUB, key: undefined, answer: `${s.key} finished: ${note}`, named: (x) => namedBy(kind.definition, x, members) });
-    return true;
+    const data: EventData = { type: 'moved', from: s.state, to: state, class: to, note };
+    const after = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} ${to === 'done' ? 'finished' : 'runs'}: ${note}`, named: (x) => namedBy(kind.definition, x, members) });
+    return { before: s, after, data };
   });
+}
+
+/** Finishes one plan, as `moveAsHub` does. */
+const finish = async (ctx: AppContext, orgId: string, id: string, note: string, still?: (tx: Db) => Promise<boolean>): Promise<boolean> => !!(await moveAsHub(ctx, orgId, id, 'done', note, still));
+
+/** Starts a plan by itself on its day (plan-auto.ts), and tells its person; false when they settled it by hand since the pass read it. */
+export async function startByItself(ctx: AppContext, orgId: string, id: string, note: string): Promise<boolean> {
+  const ran = await moveAsHub(ctx, orgId, id, 'in-progress', note, async (_tx, s) => s.class === 'not-started' && !!s.auto && !s.auto.ran);
+  if (ran) await Promise.all(await noticeWrite(ctx, HUB, [ran]));
+  return !!ran;
 }
 
 /**

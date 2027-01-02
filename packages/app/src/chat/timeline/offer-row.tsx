@@ -12,19 +12,20 @@ import { createContext, use, useEffect, useId, useState, type FormEvent, type Re
 import { OFFER_BRIEF_MAX, type OfferEnd, type OfferFacts, type OfferOutcome, type OfferPress } from '../../../../hub/src/sprout/offer-shape.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
+import { CloseIcon } from '../ui/icons.tsx';
 import { Input } from '../ui/input.tsx';
 import type { TimelineRowOf } from './rows.ts';
 import { RunPanel } from './run-panel.tsx';
 
 /** The person's click on a card, taken to the hub, and what the card says beside its work, read now. */
 export interface OnOffer {
-  /** Start with the lines as they left them, or Not now with null. It refuses with the hub's words. */
+  /** Start with the lines as they left them, or put the card away with null. It refuses with the hub's words. */
   readonly answer: (offer: string, start: OfferPress | null) => Promise<unknown>;
   readonly facts: () => Promise<OfferFacts | undefined>;
 }
 export const OfferCtx = createContext<OnOffer | null>(null);
 
-const ENDED: Readonly<Record<OfferOutcome, string>> = { started: 'Started', waits: 'In line to start', stuck: 'It did not start', dropped: 'Not now' };
+const ENDED: Readonly<Record<OfferOutcome, string>> = { started: 'Started', waits: 'In line to start', stuck: 'It did not start', dropped: 'Put away' };
 const TONE: Readonly<Record<OfferOutcome, string>> = { started: 'text-ok-ink', waits: 'text-info-ink', stuck: 'text-bad-ink', dropped: 'text-muted' };
 
 const BOX = 'w-full min-w-0 rounded-m border border-line bg-sunken px-3 font-sans text-m text-ink outline-none transition-[border-color,box-shadow,background-color] duration-(--d-1) ease-out hover:border-line2 focus-visible:border-accent focus-visible:bg-raise focus-visible:shadow-(--halo) disabled:opacity-40';
@@ -134,7 +135,12 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
 
   return (
     <form className="grid gap-3 rounded-m border border-line2 bg-raise px-3 py-3" onSubmit={press} data-row="offer" data-offer-state="waiting" aria-label={`Waits for your Start: ${work.title}`}>
-      <p className="m-0 text-muted text-xs">Change any line, then press Start.</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="m-0 text-muted text-xs">Change any line, then press Start.</p>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label="Put this card away" disabled={busy !== null || !on} onClick={() => answer(null)}>
+          <CloseIcon />
+        </Button>
+      </div>
       <Line label="What you get" htmlFor={`${id}-title`}>
         <Input id={`${id}-title`} maxLength={200} required value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
       </Line>
@@ -179,9 +185,6 @@ function OfferForm({ row }: { readonly row: TimelineRowOf<'offer'> }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" disabled={busy !== null || !on || !whole}>
           {busy === 'start' ? 'Starting' : 'Start'}
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={busy !== null || !on} onClick={() => answer(null)}>
-          Not now
         </Button>
         <span className="text-muted text-s">Nothing is written until you do.</span>
       </div>

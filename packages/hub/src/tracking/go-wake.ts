@@ -15,15 +15,20 @@
  * gave it) is a builder: the news is its own work, so nothing is woken.
  * The words ride on the wake, never on an item, so a work item is never
  * held for the session that hears its news.
+ *
+ * News of nothing but what shipped wakes nobody: it is shown in the chat,
+ * and starts no turn (VAN-5041 point 15).
  */
 import type { AppContext } from '../context.ts';
+import { randomId } from '../crypto.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { chiefChat } from '../sprout/chief.ts';
 import { dayOfPerson } from '../sprout/day.ts';
 import { advance } from '../sprout/hosted.ts';
-import { conversationById, enqueue as sendToConversation } from '../sprout/store.ts';
+import { append, conversationById, enqueue as sendToConversation } from '../sprout/store.ts';
 import { fromOf, MACHINE, type GoNews } from './go.ts';
+import { tellPerson } from './liveness.ts';
 import { wakeWords } from './wake-words.ts';
 import { standingFor } from './standing-run.ts';
 import { foldNews, noteWake, unwakeable } from './wake-outcome.ts';
@@ -71,6 +76,21 @@ export async function wakeHub(ctx: AppContext, s: Starter, news: GoNews): Promis
   await sendToConversation(ctx.db, to, wakeWords(s.about, news, true), { scheduled: true, news: news.lines ?? [] });
   await advance(ctx, to);
   ctx.log.info('go.woke', { about: s.carrier.key, conversation: to });
+}
+
+/**
+ * Shows news in the chief of staff's chat with no turn of its agent's: what
+ * shipped. The agent is told of it with its next message
+ * (sprout/shipped.ts). A session on a machine draws no such line, so it
+ * hears with its next wake.
+ */
+export async function showHub(ctx: AppContext, s: Starter, news: GoNews): Promise<void> {
+  const to = await sproutConversation(ctx, s);
+  if (!to || !news.lines?.length) return;
+  await append(ctx.db, to, [{ kind: 'news', id: `nws_${randomId()}`, news: news.lines }]);
+  // The dock's card and Today read the news again.
+  await tellPerson(ctx.db, s.by);
+  ctx.log.info('go.shown', { about: s.carrier.key, conversation: to });
 }
 
 /**

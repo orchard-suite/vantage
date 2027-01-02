@@ -8,7 +8,7 @@ import { CHOICE_LINE_MAX, DETAIL_MAX, FIELDS_MAX, FIELDS_SEND, HEADER_MAX, Quest
 import { keysIn } from '@vantage/model';
 import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
-import { ASKS, type Asks, type Choice, type QuestionShape } from './question-shape.ts';
+import { ASKS, isIdle, type Asks, type Choice, type QuestionShape } from './question-shape.ts';
 import type { StartInput } from './start-ask.ts';
 
 /** The most answers a question offers, and the longest one. */
@@ -32,7 +32,7 @@ export function optionsOf(options: readonly string[] | undefined): readonly stri
 export const LINE_MAX = 200;
 
 /** The shape a question takes (VAN-3142), as the refusals name it. */
-export const ASK_SHAPE = `header: the card's title, one plain line of at most ${HEADER_MAX} characters; why: what led here, in one to three short sentences of at most ${WHY_MAX} characters, with no line break; the question; stuck?: one line of at most ${LINE_MAX} that says what stays stuck with no answer; detail?: what only the agent who works it next needs, folded on the card; then choices: [{label, line, pick?, because?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${CHOICE_LINE_MAX} that says what it does and costs, with exactly one pick (at least one with multi: true) whose because says in one line why you pick it; or words: true when the answer is a fact only the person holds; or fields: [{name, label, kind?, optional?, hint?}], 1 to ${FIELDS_MAX}, with send: the button's words, when the fact is values the work writes somewhere (guide#agents-on-items, VAN-3147, ORC-2007)`;
+export const ASK_SHAPE = `header: the card's title, one plain line of at most ${HEADER_MAX} characters; why: what led here, in one to three short sentences of at most ${WHY_MAX} characters, with no line break; the question; stuck?: one line of at most ${LINE_MAX} that says what stays stuck with no answer; detail?: what only the agent who works it next needs, folded on the card; then choices: [{label, line, pick?, because?}], 2 to ${OPTIONS_MAX} (one is enough with asks: yes), none that only says nothing happens, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${CHOICE_LINE_MAX} that says what it does and costs, with exactly one pick (at least one with multi: true) whose because says in one line why you pick it; or words: true when the answer is a fact only the person holds; or fields: [{name, label, kind?, optional?, hint?}], 1 to ${FIELDS_MAX}, with send: the button's words, when the fact is values the work writes somewhere (guide#agents-on-items, VAN-3147, ORC-2007)`;
 
 /** A choice as an asker sends it. */
 export interface ChoiceInput {
@@ -63,7 +63,7 @@ export interface AskShape {
   readonly reword?: string | true | undefined;
   /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. A step's title or id in place of true: the words explain that step: what it asks, how to do it, and why it is still needed. */
   readonly explain?: boolean | string | undefined;
-  /** It is a Start card (VAN-3201): the work the item waits on, which another job owes. Its choices, when it sends them, are what starting does and what leaving it means. */
+  /** It is a Start card (VAN-3201): the work the item waits on, which another job owes. Its one choice, when it sends it, is what starting does, and stuck is what goes on until then. */
   readonly work?: StartInput | undefined;
 }
 
@@ -121,7 +121,9 @@ function answersOf(q: string, s: AskShape | undefined): QuestionShape {
     return { words: true };
   }
   if (s?.words) throw badRequest(`words: true goes with no choices; a question with choices takes words anyway. ${ASK_SHAPE}`);
-  if (given.length < 2 || given.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} choices, or none. ${ASK_SHAPE}`);
+  const idle = given.find((c) => isIdle(c, s?.asks));
+  if (idle) throw badRequest(`"${idle.label.trim()}" only says that nothing happens, and that is never a choice: a person who wants nothing now answers nothing, or snoozes the card. Leave it out, and say in stuck what stays broken or blocked until they answer. When not doing it is a real answer with an effect of its own, name the effect in the label. ${ASK_SHAPE}`);
+  if (given.length < (s?.asks === 'yes' ? 1 : 2) || given.length > OPTIONS_MAX) throw badRequest(`a question offers 2 to ${OPTIONS_MAX} choices, or none. ${ASK_SHAPE}`);
   const choices = given.map((c): Choice => ({ label: c.label.trim(), line: c.line.trim(), ...(c.pick ? { pick: true as const, because: oneLine('because', c.because, `your pick says why you pick it, in one line (because), on ${c.label.trim()}`, CHOICE_LINE_MAX) } : {}) }));
   const long = choices.find((c) => c.label.length > OPTION_MAX);
   if (long) throw badRequest(tooLong('choice', long.label.length, ASK_SHAPE));
@@ -138,7 +140,7 @@ function answersOf(q: string, s: AskShape | undefined): QuestionShape {
 }
 
 /** What an agent does in place of a question that is none of the three (VAN-3186): the refusal says the fix. */
-export const ASKS_RULE = 'An agent asks a person one of four things, named with asks (VAN-3186, ORC-2007): "ruling" when the work clashes with a decision record or an item, which the question names by its key; "choice" between two answers that are each the best, sent as choices; "yours" for a fact only the person holds, answered in words, or in fields when the fact is values you will write somewhere (their answer is the yes, and you write the values); "yes" for an act you can do and a rule keeps the choice of for your person, when no Orrery action does it (with one, ask for the action\'s run, and its approval goes to them): name the act, what it changes, and its undo, with two choices, and do it yourself on their yes. A step only the person can do with their own body or sign-in is never a question: send it with task, as steps, each with its needs. Work the item cannot go on without, which another job owes, is never a question either: send it with work, as a Start card (guide#start-cards). Anything else is yours to settle, so ask nothing: leave to start, to go on, or to take the next part (go on); where an item is filed, which epic it serves, who owns it, or whether agents take it (pick, write your pick as a note on the item, and go on; the person moves it if it is wrong); and an answer with one clear pick (build your pick and note why)';
+export const ASKS_RULE = 'An agent asks a person one of four things, named with asks (VAN-3186, ORC-2007): "ruling" when the work clashes with a decision record or an item, which the question names by its key; "choice" between two answers that are each the best, sent as choices; "yours" for a fact only the person holds, answered in words, or in fields when the fact is values you will write somewhere (their answer is the yes, and you write the values); "yes" for an act you can do and a rule keeps the choice of for your person, when no Orrery action does it (with one, ask for the action\'s run, and its approval goes to them): name the act, what it changes, and its undo, with the act as its choice and stuck for what goes on until they say yes, and do it yourself on their yes. A step only the person can do with their own body or sign-in is never a question: send it with task, as steps, each with its needs. Work the item cannot go on without, which another job owes, is never a question either: send it with work, as a Start card (guide#start-cards). Anything else is yours to settle, so ask nothing: leave to start, to go on, or to take the next part (go on); where an item is filed, which epic it serves, who owns it, or whether agents take it (pick, write your pick as a note on the item, and go on; the person moves it if it is wrong); and an answer with one clear pick (build your pick and note why)';
 
 /** An agent's question is one of the three (VAN-3186 point 3): it names which, a ruling names what it clashes with, and a choice sends its choices. */
 export function onlyThree(q: string, shape: AskShape | undefined): Asks {
@@ -147,7 +149,8 @@ export function onlyThree(q: string, shape: AskShape | undefined): Asks {
   if (shape?.fields !== undefined && asks !== 'yours') throw badRequest(`fields ask for a fact only the person holds: asks yours. ${ASKS_RULE}`);
   if (asks === 'ruling' && !keysIn(q, shape?.why ?? '').length) throw badRequest(`a ruling names the record or the item the work clashes with, by its key, in the question's words. ${ASKS_RULE}`);
   if (asks === 'choice' && !shape?.choices?.length) throw badRequest(`a choice sends the answers it is between, as choices. ${ASKS_RULE}`);
-  if (asks === 'yes' && !shape?.choices?.length) throw badRequest(`a yes sends two choices, such as the act itself and leaving it, your pick marked. ${ASKS_RULE}`);
+  if (asks === 'yes' && !shape?.choices?.length) throw badRequest(`a yes sends the act as its choice, your pick, and no choice to leave it. ${ASKS_RULE}`);
+  if (asks === 'yes' && !shape?.stuck?.trim()) throw badRequest(`a yes says what goes on until your person gives it (stuck), in one line; leaving it is never a choice. ${ASKS_RULE}`);
   return asks;
 }
 

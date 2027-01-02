@@ -304,7 +304,7 @@ export function firstWords(text: string, max = 90): string {
   return one.length > max ? `${one.slice(0, max - 3).trimEnd()}...` : one;
 }
 
-function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question, plan?: PlanFacts, set?: RequestSet): Bare {
+function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question, plan?: PlanFacts, set?: RequestSet, starts?: string): Bare {
   const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r), space: names(r.workspace), class: r.class };
   if (why.includes('answer its question')) {
     // The one who asked wants the answer; an agent that asked and let go reads as stopped, not as at work (VAN-5024).
@@ -314,7 +314,7 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
   }
   // A finished sprint asks for its review once (VAN-3211), dated from when it finished.
   if (plan?.review) return { ...base, id: `item:${r.key}`, lane: 'answer', form: 'review', title: `Review ${r.title}`, what: 'sprint review', who: { kind: 'hub' }, asks: reviewLine(plan.review), where: names(r.workspace), at: plan.review.finished, plan };
-  if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'roadmap change', where: `${names(r.workspace)}, needs your OK` };
+  if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'roadmap change', where: `${names(r.workspace)}, needs your OK`, ...(starts ? { title: `"${starts}" has started. Some of its work changed and needs your OK.` } : {}) };
   // An approval waits on the reader's yes; any other move of theirs (a triage, a start) is a choice they make, under Decide.
   return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace), ...(plan ? { plan } : {}), ...(set ? { set } : {}) };
 }
@@ -372,7 +372,7 @@ export function deskQueue(i: DeskInput): Desk {
   // Each open question is one row: a step under Do, any other under Answer (VAN-3188).
   const questions = w.rows.filter(asked).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key))).map(came);
   const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => came(taskRow(r, i.names)))]);
-  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key), i.sets?.get(r.key))).map(came), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
+  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key), i.sets?.get(r.key), i.proposalAsks?.get(r.key)?.starts)).map(came), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = [...once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]), ...moves.filter((r) => r.lane === 'answer')];
   // One row per workspace and detector, so a detector's first run never buries the rest.

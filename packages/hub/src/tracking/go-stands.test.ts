@@ -17,6 +17,8 @@ import { answerQuestion, ask } from './questions.ts';
 import { askedIn } from '../sprout/asked.ts';
 import { chiefNews } from '../sprout/chief-news.ts';
 import { SHARED_HOST } from '../sprout/hosts.ts';
+import { shippedTold } from '../sprout/shipped.ts';
+import { proveItems } from './commits.ts';
 import { append, createConversation } from '../sprout/store.ts';
 import { goNet, goPass } from './go-check.ts';
 import { workOut } from './go-work.ts';
@@ -169,7 +171,7 @@ describe("the wake of started work says where each open item stands", () => {
     expect((await spoke()).length).toBe(before + 1);
     await move(w.t.ctx, w.p, first, { to: 'done' }, 'd1');
     await w.pass();
-    expect((await spoke()).slice(before + 1)).toEqual([[{ what: 'shipped', key: first, title: 'Pick the price source' }]]);
+    expect((await spoke()).length).toBe(before + 1);
   });
 
   test("a question a wake asked is read back whole while it waits, and as its person's own answer after", async () => {
@@ -205,6 +207,42 @@ describe("the wake of started work says where each open item stands", () => {
     await move(ctx, w.p, key, { to: 'done' }, 'd1');
     expect((await askedIn(ctx, w.p, c.id)).map((q) => q.state)).toEqual(['answered', 'gone', 'gone']);
     expect((await chiefNews(ctx, w.p, c.id)).lines).toEqual([{ what: 'shipped', key: other, text: 'Pick the price source' }]);
+  });
+
+  test('an item that ships while others go on shows in the chat and starts no turn, and the next message there tells it once', async () => {
+    const w = await seeded();
+    const { ctx } = w.t;
+    const c = await createConversation(ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-test', SHARED_HOST);
+    const first = await w.task('Pick the price source');
+    const second = await w.task('Show the prices');
+    for (const key of [first, second]) {
+      const { id } = (await findItem(ctx, w.p, key)).item;
+      await itemTransaction(ctx.db, (tx) => giveGo(tx, w.p.orgId, id, { by: w.p.userId, from: fromLabel({ conversation: c.id })!, words: 'Ship the price cache' }, actorOf(w.p)));
+    }
+    await w.pass();
+    const events = (kind: string) => ctx.db.query<{ body: { news?: unknown } }>("select body from sprout_events where conversation_id = $1 and body ->> 'kind' = $2 order by seq", [c.id, kind]);
+    const woke = (await events('queued')).length;
+    await move(ctx, w.p, first, { to: 'done' }, 'd1');
+    await w.pass();
+    expect((await events('news')).map((e) => e.body.news)).toEqual([[{ what: 'shipped', key: first, title: 'Pick the price source' }]]);
+    expect((await events('queued')).length).toBe(woke);
+    const at = { id: c.id, org_id: w.p.orgId };
+    await append(ctx.db, c.id, [{ kind: 'sent', id: 'm1', text: 'What is left?' }]);
+    expect(await shippedTold(ctx.db, at, 'm1')).toContain(`${first} "Pick the price source"`);
+    await append(ctx.db, c.id, [{ kind: 'sent', id: 'm2', text: 'And now?' }]);
+    expect(await shippedTold(ctx.db, at, 'm2')).toBeUndefined();
+    // Done by hand or not, its release alone says it is live, and a commit no release carried says it is not.
+    const { id } = (await findItem(ctx, w.p, first)).item;
+    const commit = { repository: 'git.example.com/shop/api', at: '2026-01-05T09:00:00.000Z' };
+    await proveItems(ctx, w.p.orgId, new Map([[id, [{ ...commit, sha: 'a'.repeat(40), release: { tag: 'v2.1.0', at: commit.at } }]]]));
+    expect(await shippedTold(ctx.db, at, 'm1')).toContain('live in version 2.1.0');
+    await proveItems(ctx, w.p.orgId, new Map([[id, [{ ...commit, sha: 'b'.repeat(40) }]]]));
+    expect(await shippedTold(ctx.db, at, 'm1')).toContain('not live yet');
+    // A message handed again says the same.
+    expect(await shippedTold(ctx.db, at, 'm1')).toContain(first);
+    await move(ctx, w.p, second, { to: 'done' }, 'd2');
+    await w.pass();
+    expect((await events('queued')).length).toBe(woke + 1);
   });
 
   test('two items that wait on nothing both start, whatever their place', async () => {

@@ -35,7 +35,7 @@ import { blockedBtns, inLineLine, knowLines, LANDED, readyLine, startingLine, wa
 import { waitOnIt } from './go-words.ts'; import { backCard, stoppedCard, wakingCard } from './item-back.ts';
 import { asksOf, ended, num, nth, on, plural, shapes, since, WORDS } from './item-card-words.ts';
 import { goesOn, shippedEpic, splitSays, type SplitLast } from './item-epic.ts';
-import { todoOf } from './item-todo.ts'; import { askedCard, deskCard, deskFirst } from './item-desk.ts';
+import { putOffCard } from './item-put-off.ts'; import { todoOf } from './item-todo.ts'; import { askedCard, deskCard, deskFirst } from './item-desk.ts';
 
 /** How a button is drawn: the one main button, a plain act, or a quiet one. */
 export type Tone = 'primary' | 'plain' | 'ghost';
@@ -72,6 +72,8 @@ export type CardBtn =
   | { readonly kind: 'first'; readonly key: string; readonly api: string; readonly label: string; readonly tone: Tone; /** The press asks for a yes. */ readonly asks?: true }
   /** Start it once the builders on other parts of its parent finish (tracking/start.ts). */
   | { readonly kind: 'after'; readonly label: string }
+  /** Pick the day it starts by itself. */
+  | { readonly kind: 'day'; readonly on: string; readonly label: string }
   /** Start on another place of the reader's, where the card has no Start: beside one, the places are in the menu. */
   | { readonly kind: 'elsewhere' }
   /** The step's Sprout conversation. */
@@ -169,7 +171,7 @@ export function worksNow(m: ItemFacts): boolean {
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const link = (href: string | undefined, text: string): string => (href ? `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>` : escapeHtml(text));
 /** What a card says before its acts are placed. */
-interface Draft {
+export interface Draft {
   readonly at: string;
   readonly pill: readonly [string, PillLook];
   readonly say: string;
@@ -297,7 +299,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const ask = q.step || q.start || (q.fields?.length && title) ? undefined : sentenceOf(q.text);
       return q.step
         ? { at: 'step', pill: ['Needs your step', 'ask'], say: title ?? `It needs ${(q.steps?.length ?? 1) > 1 ? `${num(q.steps!.length).toLowerCase()} things` : 'one thing'} only you can do.`, say2: asked ? 'The agent building it stopped to ask. It goes on when you are done.' : 'It goes on when you are done.', embed: 'question', bar: retry, ends: 'none' }
-        : { at: 'answer', pill: ['Needs your answer', 'ask'], say: ask ?? title ?? 'It needs your answer.', asked: { ask: !!ask, why: !asked && !!q.why }, say2: asked ? 'The agent building it stopped to ask. It goes on when you pick.' : (q.why ?? 'It goes on when you answer.'), embed: 'question', note: q.choices.length && !q.fields?.length ? 'One press answers it.' : undefined, bar: retry, ends: 'none' };
+        : { at: 'answer', pill: ['Needs your answer', 'ask'], say: ask ?? title ?? 'It needs your answer.', asked: { ask: !!ask, why: !asked && !!q.why }, say2: asked ? 'The agent building it stopped to ask. It goes on when you pick.' : (q.why ?? 'It goes on when you answer.'), embed: 'question', note: q.choices.length && !q.fields?.length && !q.start ? 'One press answers it.' : undefined, bar: retry, ends: 'none' };
     }
     // 2. An approval that waits on the reader, on its own card (VAN-0014 point 11).
     const [yes, ...more] = runs?.approvals ?? [];
@@ -497,8 +499,7 @@ export function oneCard(m: ItemFacts): OneCard {
     const behind = m.heldUp?.behind ? [heldWords(m.heldUp.behind)] : [];
     // 19b. It is in a plan nobody has run: running the plan is what puts it in line, so the plan leads.
     if (m.draftPlan && !standing(m) && offers && m.cls === 'not-started' && !m.task && onlyWork(m)) {
-      const d = m.draftPlan;
-      return { at: 'in-plan', pill: ['In a plan', 'plain'], line: { dot: 'plain', html: 'Its plan has not started', under: behind }, say: 'Its plan has not started.', bar: [{ kind: 'link', href: d.url, label: 'Open the plan', tone: 'primary' }, start(WORDS.alone, 'ghost', waitsWork, true), press ? undefined : elsewhere], more: [sprout('ghost')], ends: byClass };
+      return putOffCard(m.draftPlan, { start: (w, quiet) => start(w, quiet ? 'ghost' : 'plain', quiet && waitsWork, true), elsewhere: press ? undefined : elsewhere, sprout: sprout('ghost'), behind, ends: byClass });
     }
     // 20. Things have to finish before it can (VAN-0024): each a row, the root first.
     const sb = m.blockers;

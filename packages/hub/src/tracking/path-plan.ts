@@ -67,6 +67,8 @@ export interface PathInput {
   readonly lines: readonly PathLine[];
   /** Builders at once over the work, when a limit is set: the most a line runs at a time (VAN-3211). */
   readonly builders?: number;
+  /** It starts on a day ahead, so work that has every builder today is not in its way. */
+  readonly later?: true;
 }
 
 /** Why a step is on the path: the item itself, one of its parts, ahead of a step in its line, started in a step's line, or waited on. */
@@ -168,7 +170,7 @@ export function pathOf(input: PathInput): Path {
   if (!target || !target.open) return none;
   const lineOf = new Map<string, PathLine>();
   for (const l of input.lines) for (const id of l.leaves) lineOf.set(id, l);
-  const need = neededOf(input.target, items, input.builders);
+  const need = neededOf(input.target, items, input.later ? undefined : input.builders);
 
   const why = new Map<string, StepWhy>();
   const by = new Map<string, string>();

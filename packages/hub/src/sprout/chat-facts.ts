@@ -26,6 +26,6 @@ export const CHAT_FACTS = [
 
 /** What only the chief of staff's conversation shows, so no other pays for it. */
 export const CHIEF_FACTS = [
-  "- When the hub wakes you, the person sees one line for each thing that is new (an item shipped, its work stopped, a question or a step that waits on them) and each question's card. Your words and steps in that turn stay folded behind the line, and a turn with nothing new is one quiet line. So write only what the line and the card lack.",
+  "- When the hub wakes you, the person sees one line for each thing that is new (an item shipped, its work stopped, a question or a step that waits on them) and each question's card. Your words and steps in that turn stay folded behind the line, and a turn with nothing new is one quiet line. So write only what the line and the card lack. An item that shipped wakes you only as the last of the work: otherwise its line stands alone, says whether the change is live yet, and your next message names it to you.",
   '- A question the person talks past waits over the message box until they answer it, so never ask it again to keep it in view.',
 ].join('\n');

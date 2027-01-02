@@ -50,10 +50,14 @@ async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[])
     else if (rootOf(r.definition) === 'plan') sprints.push(r.key);
   }
   const bodies = proposals.size ? await ctx.dbRead.query<{ key: string; text: string }>('select i.key, b.text from item_rows i join item_bodies b on b.id = i.body_id where i.org_id = $1 and i.key = any($2::text[])', [orgId, [...proposals]]) : [];
-  const proposalAsks = new Map(bodies.flatMap((b) => {
+  const read = bodies.flatMap((b) => {
     const a = proposalAsk(b.text);
     return a ? [[b.key, a] as const] : [];
-  }));
+  });
+  // A plan that started by itself and found work to change names itself on the row (plan-auto.ts).
+  const refreshed = read.flatMap(([, a]) => (a.plan ? [a.plan] : []));
+  const ran = new Map(refreshed.length ? (await ctx.dbRead.query<{ key: string; title: string }>("select key, title from items where org_id = $1 and key = any($2::text[]) and class = 'in-progress' and auto ? 'ran'", [orgId, refreshed])).map((r) => [r.key, r.title] as const) : []);
+  const proposalAsks = new Map(read.map(([key, a]) => [key, a.plan && ran.has(a.plan) ? { ...a, starts: ran.get(a.plan)! } : a] as const));
   const planned = sprints.length
     ? await ctx.dbRead.query<{ key: string; start: string | null; end: string | null; items: number; shipped: number }>(
         `select i.key, i.labels ->> 'start' as start, i.labels ->> 'end' as end, count(x.id)::int as items, count(x.id) filter (where x.class = 'done')::int as shipped

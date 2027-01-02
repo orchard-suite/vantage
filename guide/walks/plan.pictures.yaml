@@ -23,6 +23,9 @@ pictures:
   - {name: plan-review, at: '/orchestrate?tab=plans', crop: {x: 220, height: 780}, steps: [{press: 'css aside.side a:has-text("Sprint 2")'}, {see: css .aar, within: 20}]}
   - {name: plan-review-item, at: '/orchestrate?tab=plans', size: {width: 1500, height: 1000}, of: 'css article.aar-c:has-text("Asks no longer repeat")', pad: 14, steps: [{press: 'css aside.side a:has-text("Sprint 2")'}, {see: css .aar, within: 20}]}
   - {name: plan-burndown, at: '/orchestrate?tab=plans', of: css .sc, pad: 14, steps: [{press: 'css aside.side a:has-text("Sprint 2")'}, {see: css .aar .sc, within: 20}]}
+  - {name: start-day-card, at: /w/beacon/work/BCN-160, of: css .nw, pad: 12, box: ['css .nw .day-pick > button']}
+  - {name: start-day-pick, at: /w/beacon/work/BCN-160, of: ['css .nw .day-acts', css .day-pop], pad: 14, steps: [{press: 'css .nw .day-pick > button'}, {press: 'css .day-pop button.day-sel'}]}
+  - {name: start-day-changes, at: '/inbox?open=item:AEXA-6', size: {width: 1440, height: 1000}, of: css article.stage, pad: 12}
   # The work list
   - {name: work-page, at: '/orchestrate?tab=work', crop: {height: 640}}
   - {name: work-start, at: '/orchestrate?tab=work', of: ['css .st-here > *', css section.strip], pad: 14, steps: [{press: 'css .st-here button'}]}

@@ -77,6 +77,7 @@ import { pushCatalog } from '../catalog/push.ts';
 import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
 import { readRun, runCause, runsNet } from '../catalog/runs.ts';
 import { runWorkTimes } from '../tracking/work-time.ts';
+import { planMornings } from '../sprout/plan-morning.ts';
 import { shipsNet } from '../tracking/ship-waits.ts';
 import { keepSites } from '../sites/linked.ts';
 import { namesPass } from '../identity/names-pass.ts';
@@ -298,6 +299,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'job-stale') return stalePass(ctx, job.org_id);
     // The planner's look at one plan (VAN-3211): a draft that gained work, or a running plan that stopped moving.
     if (job.kind === 'job-plan') return planLook(ctx, job.org_id, job.payload as unknown as PlanLookJob);
+    // A plan that starts by itself, on its morning (VAN-3211).
+    if (job.kind === 'plan-morning') return planMornings(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'job-released') return releasedPass(ctx, job.org_id);
     if (job.kind === 'job-intake') return intakePass(ctx, job.org_id);
     if (job.kind === 'job-showcase') return showcasePass(ctx, job.org_id);

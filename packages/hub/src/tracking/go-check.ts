@@ -25,8 +25,10 @@
  *
  * The hub starts the next item itself, on the host it belongs to, so no
  * conversation has to stay open to open a worker (ORC-0077 point 14).
- * Each pass that finds news wakes the conversation that gave the go
- * (go-wake.ts). A session that works the item itself is never woken.
+ * A pass that finds a stop, a question, or the work done wakes the
+ * conversation that gave the go (go-wake.ts). One that finds only an item
+ * that shipped shows it there and starts no turn: the agent is told with
+ * its next one. A session that works the item itself is never woken.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -49,7 +51,7 @@ import { put } from './write.ts';
 import { GO_OPEN, groupOf, MACHINE, NUDGE_MINUTES, seatOf, TRIES, type Go, type GoMove, type GoNews } from './go.ts';
 import { brokeId, failedLine, workOut, type PassEvent } from './go-work.ts';
 import { couldNotStart, type NewsLine } from './wake-words.ts';
-import { aheadLines, wakeHub, wakeSession, type Starter } from './go-wake.ts';
+import { aheadLines, showHub, wakeHub, wakeSession, type Starter } from './go-wake.ts';
 import { mendMovers } from './mover-mend.ts';
 import { fusesFor } from './fuse.ts';
 import { failedStarts, whyOf } from './starting.ts';
@@ -60,6 +62,7 @@ import { programAhead } from '../program/facts.ts';
 import { moveOrders } from './go-move.ts';
 import { moveHorizons } from './horizon-move.ts';
 import { locksOf } from './lock.ts';
+import { reviewHolds } from './plan-held.ts';
 import { passKey } from './go-queue.ts';
 import { startReach, whoStarts, type Yes } from '../starters.ts';
 import { syncGates } from './start-asks.ts';
@@ -151,6 +154,21 @@ async function saidOf(db: Db, orgId: string, by: string, grp: string, plan: stri
   return new Set([...(row?.waits ?? []), ...(row?.ids ?? [])]);
 }
 
+/** What shipped since the conversation that started the work was last woken, which the passes between only showed. */
+async function shippedSince(db: Db, orgId: string, by: string, grp: string, plan: string | undefined): Promise<string[]> {
+  const rows = await db.query<{ shipped: string[] }>(
+    `with told as (
+       select e.position, e.data from item_events e
+        where e.type = 'told' and e.data ? 'parts' and ${TOLD_TO}
+          and (e.item_id = $4 or e.item_id in (select g.id from items g where g.org_id = $1 and g.go is not null and ${groupOf('g')} = $3)))
+     select t.data -> 'parts' -> 'shipped' as shipped from told t
+      where t.data ? 'quiet' and t.position > coalesce((select max(w.position) from told w where not (w.data ? 'quiet')), 0)
+      order by t.position`,
+    [orgId, by, grp, plan ?? null],
+  );
+  return rows.flatMap((r) => r.shipped ?? []);
+}
+
 interface Member {
   readonly id: string;
   readonly key: string;
@@ -183,7 +201,7 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   // A walk-in's items are its session's to work, never the check's to start; once nobody holds any, its session left it, and it no longer counts against the walk-in limit.
   if (go.walkIn) return endWalkIn(ctx, orgId, goals);
   const near = new Set(goals.flatMap((g) => [g.id, ...g.parts.map((x) => x.id)]));
-  const { goals: holds, yes } = await fused(ctx, orgId, go.by, goals);
+  const { goals: holds, yes } = await fused(ctx, orgId, go.by, goals, await reviewHolds(ctx.db, plan));
   const c = workOut({ ...(running && within ? { carries: within } : {}), ...(within ? { within } : {}) }, holds, all.filter((e) => near.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orgId, go.by, grp, plan?.id));
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: GO_AGENT, session: hubSession(GO_AGENT.id, grp) } : undefined;
   // A start acts as the person who gave the go: it gives the item to their own agents and starts its conversation on the template it runs on, or on their machine; with no machine to start on, the conversation that started it opens the worker.
@@ -210,6 +228,8 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     }
   }
   const speaks = c.speaks || failed.length > 0;
+  // News with nothing to do or to answer is shown, and starts no turn.
+  const shows = !speaks && c.lines.length > 0;
   const begun = [...c.start, ...c.restart].filter((g) => !broke[g.id]);
   const told = failed.length ? { ...c.parts, waits: [...c.parts.waits, ...failed] } : c.parts;
   // Work that closes says what its program holds next, so the turn it wakes answers from the hub, never from its own items.
@@ -238,9 +258,10 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     }
     const parts: GoNews = { ...said, lines: lines.map((l) => (l.what === 'stopped' && asked.has(l.key) ? { ...l, question: asked.get(l.key)! } : l)), ids: [...waiting, ...asked.values()] };
     // A pass logs what it did: a line for each act, and none when it only found the work as it was. The first pass on work logs where it stands.
-    acted ||= speaks || mine.length + c.nudge.length > 0;
+    acted ||= speaks || shows || mine.length + c.nudge.length > 0;
     acted ||= !(await maybe(tx, `select 1 as one from item_events e where e.item_id = any($1::text[]) and e.type = 'told' and e.data ? 'parts' and ${TOLD_TO} limit 1`, [[...ids, ...(plan ? [plan.id] : [])], go.by]));
     const says = log.length > 0 && acted;
+    const missed = says && speaks ? await shippedSince(tx, orgId, go.by, grp, plan?.id) : [];
     // Each start, and each start that failed, is marked on its own item, where the next pass reads it. The item that carries the pass's own line has its mark on that line, so its history says a start once.
     const markOf = (g: Goal): Partial<Extract<EventData, { type: 'told' }>> => ({ ...(mine.includes(g) ? { started: [g.id] } : {}), ...(broke[g.id] ? { failed: { [g.id]: broke[g.id]! } } : {}) });
     for (const g of goals) {
@@ -250,7 +271,7 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     }
     const carries = goals.find((g) => g.id === carrier.id);
     if (says) await tell(tx, orgId, carrier.id, { type: 'told', news: log.join(' '), parts, ...(carries ? markOf(carries) : {}), ...(plan ? { by: go.by } : {}), ...(speaks ? {} : { quiet: true as const }) });
-    if (log.length && speaks) await wakeSession(ctx, tx, starter, parts);
+    if (log.length && speaks) await wakeSession(ctx, tx, starter, { ...parts, shipped: [...missed, ...parts.shipped] });
     for (const n of c.nudge) await nudge(tx, orgId, n.goal, n.position);
     for (const l of c.look) await enqueue(tx, { orgId, kind: 'go-pass', payload: { look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `go-look:${l.goal.id}:${l.position}` });
     return log.length ? parts : undefined;
@@ -259,7 +280,8 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   // A running plan that stopped moving gets a look from its space's planner (VAN-3211), once for this standstill; work someone else started in it may still move.
   if (plan && running && c.stalled && !(await movesIn(ctx.db, plan.id, grp))) await queuePlanLook(ctx.db, orgId, { plan: plan.id, look: 'stalled', shape: standstill(c.stalled) });
   if (news && speaks) await wakeHub(ctx, starter, news);
-  ctx.log.info('go.carried', { group: grp, failed: failed.length, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
+  else if (news && shows) await showHub(ctx, starter, news);
+  ctx.log.info('go.carried', { group: grp, failed: failed.length, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, shows, done: c.done });
 }
 
 /** The items another pass marked started since this one read them, each read under its row's lock. */
@@ -307,19 +329,23 @@ const yesLine = (y: Yes | undefined): string => `It waits for a yes from ${y?.wh
  * yes can come early. It is read again on every pass, so a right taken
  * back holds what no builder is on. Then the lock of an agent of the
  * hub's at work on it (lock.ts), which holds one that stopped as one that
- * never began, then a fuse (VAN-3200): each item that could start, in its
+ * never began, and an open answer to what its plan's check would change
+ * (plan-held.ts), then a fuse (VAN-3200): each item that could start, in its
  * program's lineup, takes the room left under the builder limit, or the
  * line that holds it. The fuses are read only when an item could start.
  * `yes` says who is asked in each space.
  */
-async function fused(ctx: AppContext, orgId: string, person: string, found: readonly Goal[]): Promise<{ readonly goals: readonly Goal[]; readonly yes: ReadonlyMap<string, Yes> }> {
+async function fused(ctx: AppContext, orgId: string, person: string, found: readonly Goal[], review: ReadonlySet<string>): Promise<{ readonly goals: readonly Goal[]; readonly yes: ReadonlyMap<string, Yes> }> {
   const due = found.filter((g) => !closed(g) && !g.paused && !started(g) && !g.broke);
   const reach = await startReach(ctx.db, person, due.map((g) => g.id));
   const barred = new Set(due.filter((g) => reach.get(g.id) !== 'starts').map((g) => g.id));
   const yes = await whoStarts(ctx.db, found.filter((g) => barred.has(g.id)).map((g) => g.space));
   const all = barred.size ? found.map((g) => (barred.has(g.id) ? { ...g, fused: yesLine(yes.get(g.space)), limit: 'right' as const } : g)) : found;
   const locks = await locksOf(ctx.db, orgId, all.filter((g) => !closed(g) && !g.busy && !g.fused).map((g) => g.id));
-  const goals = locks.size ? all.map((g) => (locks.has(g.id) ? { ...g, fused: 'It is locked while an agent of the hub works on it, and starts when that ends (VAN-3211)', limit: 'lock' as const } : g)) : all;
+  const goals = all.map((g): Goal => {
+    if (locks.has(g.id)) return { ...g, fused: 'It is locked while an agent of the hub works on it, and starts when that ends (VAN-3211)', limit: 'lock' };
+    return !g.fused && !closed(g) && !started(g) && review.has(g.key) ? { ...g, fused: "It waits for an answer to what its plan's check would change", limit: 'review' } : g;
+  });
   const could = inOneOrder(goals.filter((g) => !closed(g) && !g.paused && !g.fused && !started(g) && !g.asked && !g.broke && !g.waits && !onProof(g)), (g) => g.place);
   if (!could.length) return { goals, yes };
   const fuses = await fusesFor(ctx, orgId, person);

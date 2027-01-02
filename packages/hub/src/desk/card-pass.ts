@@ -64,7 +64,7 @@ function stepIn(q: Question): StepSaid {
   return { title, ...(body ? { body } : {}), ...(q.because ? { because: q.because } : {}), ...(q.needs ? { needs: q.needs } : {}), ...(q.check ? { check: q.check } : {}) };
 }
 
-/** A Start card's own choices keep what its asker called them in `says`; one with the hub's two has none. */
+/** A Start card's own choices keep what its asker called them in `says`; one with the hub's own has none. */
 const asked = (q: Question): readonly Choice[] => (q.start && !q.choices?.some((c) => c.says) ? [] : q.fields?.length ? [] : (q.choices ?? []));
 
 /** An open card as its judge reads it: the same pieces, at the same places, as the door reads. */

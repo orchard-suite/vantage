@@ -21,7 +21,8 @@ import { mentionSource } from '../chat/composer/menu-items.ts';
 import { AskChief } from '../frame/ask-chief.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { count, hours, typeWord } from './orchestrate-model.ts';
-import { Dot, Drop, put, putAll, Toast, useRuns } from './orchestrate-kit.tsx';
+import { DayPick } from './day-pick.tsx';
+import { Dot, Drop, item, Line, put, putAll, Toast, useRuns } from './orchestrate-kit.tsx';
 import { Checking, Refresh } from './orchestrate-refresh.tsx';
 import { readAgain, stopCheck } from './plan-check.ts';
 import { asksFirst, runFix, StartAsk } from './start-ask.tsx';
@@ -34,6 +35,7 @@ import { AlongNote } from './plan-along.tsx';
 import { GuideMark } from '../frame/guide-dock.tsx';
 
 const TEXT = 'text/x-item';
+const REFRESH_SAYS = 'An agent reads every item, looks for the causes behind them, and says what to change';
 
 /** A plan that closed draws its review, whole: what it did, and what to do next. */
 export function PlanCentre(o: PlanProps) {
@@ -93,10 +95,14 @@ function Head({ m, plan, run, busy, open, total, adding, setAdding }: PlanProps 
   // A plan nobody has checked since its newest work joined leads with Refresh; one that was leads with Start. Changes that wait on the person are its lead.
   const drafted = m.state === 'draft' && may('run');
   const fresh = m.checked !== undefined && !m.checked.joined;
-  const leads = fresh && m.refresh?.state !== 'ready';
+  // One that starts by itself is checked that morning, so nothing here leads: its person has said yes.
+  const auto = drafted ? m.auto : undefined;
+  const leads = !auto && fresh && m.refresh?.state !== 'ready';
+  const refreshes = m.refreshes && m.refresh?.state !== 'ready';
+  const refresh = (): void => void run('Starting to read', async () => void (await readAgain(m.key)));
   const starts = (
     <button type="button" className={`btn${leads ? ' p' : ''}`} disabled={busy !== undefined || !total || none} onClick={start}>
-      {partly && !none ? startWords(starting) : leads ? `Start ${none ? 0 : total}` : 'Start anyway'}
+      {partly && !none ? startWords(starting) : auto ? 'Start now' : leads ? `Start ${none ? 0 : total}` : 'Start anyway'}
     </button>
   );
   return (
@@ -119,12 +125,15 @@ function Head({ m, plan, run, busy, open, total, adding, setAdding }: PlanProps 
         ) : (
           <>
             {drafted && !leads ? starts : null}
-            {m.refreshes && m.refresh?.state !== 'ready' ? (
-              <button type="button" className={`btn${drafted && !fresh ? ' p' : ''}`} title="An agent reads every item, looks for the causes behind them, and says what to change" disabled={busy !== undefined} onClick={() => void run('Starting to read', async () => void (await readAgain(m.key)))}>
+            {refreshes && !auto ? (
+              <button type="button" className={`btn${drafted && !fresh ? ' p' : ''}`} title={REFRESH_SAYS} disabled={busy !== undefined} onClick={refresh}>
                 Refresh
               </button>
             ) : null}
             {drafted && leads ? starts : null}
+            {auto && m.fills ? (
+              <DayPick at={item(m.key)} label="Change day" on={auto.on} dayOnly disabled={busy !== undefined} take={(d) => void run('Changing the day', async () => { await put({ item: m.key, labels: { start: d.on } }); return `It starts by itself on ${d.says}.`; })} />
+            ) : null}
           </>
         )}
         {live && s.head.stopped ? (
@@ -138,11 +147,16 @@ function Head({ m, plan, run, busy, open, total, adding, setAdding }: PlanProps 
             Bring it back
           </button>
         ) : null}
-        <More m={m} run={run} go={go} open={open} edit={setEdit} total={total} />
+        <More m={m} run={run} go={go} open={open} edit={setEdit} total={total} first={auto && refreshes && !m.locked ? <Line text="Refresh it now" small={REFRESH_SAYS} onPick={refresh} /> : undefined} />
         </div>
       </div>
       {edit === 'about' ? (
         <About m={m} run={run} close={() => setEdit(undefined)} />
+      ) : auto ? (
+        <p>
+          {m.goal ? `${m.goal.replace(/\.$/, '')}. ` : ''}
+          {count(total, 'item')}. {m.title === auto.says ? 'Checked that morning, then starts by itself.' : `Checked on the morning of ${auto.says}, then starts by itself.`}
+        </p>
       ) : m.goal || m.from?.name || m.cadence ? (
         <p>
           {m.goal ? `${m.goal.replace(/\.$/, '')}. ` : ''}
@@ -220,13 +234,13 @@ function Head({ m, plan, run, busy, open, total, adding, setAdding }: PlanProps 
               About <b>{hours(plan.agent.minutes)}</b> of agent work{plan.agent.unmeasured ? `, with ${plan.agent.unmeasured} not measured` : ''}
             </span>
           ) : null}
-          <span>
+          {auto && !m.checked ? null : <span>
             {m.checked ? m.checked.says === 'just now' ? <>Checked <b>just now</b></> : <>Last checked <b>{m.checked.says}</b></> : 'Never checked'}
             {m.checked?.shipped ? `. ${m.checked.shipped} ${m.checked.shipped === 1 ? 'has' : 'have'} shipped since` : ''}
             {m.checked?.joined ? `. ${m.checked.joined} joined since` : ''}
-            {drafted && !fresh && m.refresh?.state !== 'ready' ? '. Refresh it before you start.' : ''}
+            {drafted && !auto && !fresh && m.refresh?.state !== 'ready' ? '. Refresh it before you start.' : ''}
             {m.refreshes && m.refresh?.state !== 'ready' ? <> <GuideMark at="plans#refresh" /></> : null}
-          </span>
+          </span>}
         </div>
       ) : null}
     </div>

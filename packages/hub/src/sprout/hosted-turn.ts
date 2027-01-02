@@ -13,7 +13,7 @@ import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import type { HostEvent } from '@vantage/host/contract';
 import { hubPolicy } from '../hub-settings.ts';
-import type { TurnLimit } from './contract.ts';
+import { COMPACT, type EventBody, type TurnLimit } from './contract.ts';
 import { journalSproutTurn } from './journal-turn.ts';
 import { purseOf, reportBuilder, type Payer } from './purse.ts';
 import { countedAsChat } from '../tracking/spend-place.ts';
@@ -43,6 +43,29 @@ export interface HostedEnd {
   readonly resetsAt?: string;
   /** Its person may ask the admins for more. */
   readonly mayAsk?: true;
+  /** It summed up a quiet conversation, which its person never asked for (quiet.ts). */
+  readonly upkeep?: true;
+}
+
+/** A turn's end as its conversation keeps it. */
+export function endedOf(e: Ended, end: HostedEnd): EventBody {
+  return {
+    kind: 'turn.ended',
+    turn: e.turn,
+    outcome: e.outcome,
+    model: e.model,
+    tokens: e.tokens,
+    costUsd: e.costUsd,
+    ms: e.ms,
+    ...(e.error !== undefined ? { error: e.error } : {}),
+    ...(end.limit ? { limit: end.limit } : {}),
+    ...(end.resetsAt ? { resetsAt: end.resetsAt } : {}),
+    ...(end.mayAsk ? { mayAsk: true as const } : {}),
+    ...(e.resumable ? { resumable: true as const } : {}),
+    ...(e.point ? { point: e.point } : {}),
+    ...(e.context ? { context: e.context } : {}),
+    ...(end.upkeep ? { upkeep: true as const } : {}),
+  };
 }
 
 /** The turn's tool calls, from the calls its conversation shows. */
@@ -81,15 +104,15 @@ async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { re
 
 /** Keeps the turn's use in the host's transaction, and answers what is kept after it, with the limit that cut it. `shared` is a turn on the shared host. */
 export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, at: Payer & { readonly id: string; readonly job_run?: string | null }, e: Ended, shared: boolean): Promise<HostedEnd> {
-  const sent = await maybe<{ id: string; waited_ms: number | null; resumes: string | null }>(
+  const sent = await maybe<{ id: string; waited_ms: number | null; resumes: string | null; upkeep: boolean }>(
     tx,
-    `select q.id, q.resumes, (extract(epoch from (select min(s.at) from sprout_events s where s.conversation_id = q.conversation_id and s.body->>'kind' = 'turn.started' and s.body->>'turn' = $2) - q.created_at) * 1000)::int as waited_ms
+    `select q.id, q.resumes, q.scheduled and q.text = $3 as upkeep, (extract(epoch from (select min(s.at) from sprout_events s where s.conversation_id = q.conversation_id and s.body->>'kind' = 'turn.started' and s.body->>'turn' = $2) - q.created_at) * 1000)::int as waited_ms
        from sprout_queue q where q.conversation_id = $1 and q.turn = $2 and q.steered is null`,
-    [at.id, e.turn],
+    [at.id, e.turn, COMPACT],
   );
   const cut = await limitOf(ctx, tx, at, e, shared);
   const { limit } = cut;
-  const base = { userId: at.user_id, conversationId: at.id, turn: e.turn, ...(sent ? { message: sent.id } : {}), ...cut };
+  const base = { userId: at.user_id, conversationId: at.id, turn: e.turn, ...(sent?.upkeep ? { upkeep: true as const } : sent ? { message: sent.id } : {}), ...cut };
   const chat = at.works !== 'start' && !at.job_run;
   // A builder on its person's own machine reports what it spent there itself.
   const paidHere = shared || chat;
