@@ -82,7 +82,7 @@ const applies: readonly Choice[] = [{ value: 'applies', label: 'Shown once it ap
 
 /** The preferences an organization may set for everyone, in the order Preferences shows them. */
 const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
-  ['start.page', 'What opening the hub shows', [{ value: 'today', label: 'Today' }, { value: 'inbox', label: 'Inbox' }, { value: 'orchestrate', label: 'Orchestrate' }]],
+  ['start.page', 'What opening the hub shows', [{ value: 'today', label: 'Today' }, { value: 'inbox', label: 'Inbox' }, { value: 'orchestrate', label: 'Orchestrate' }, { value: 'desk', label: 'The Desk, for someone who works a service desk' }]],
   ['inbox.view', 'How the Inbox shows', [{ value: 'inbox', label: 'The list beside the open card' }, { value: 'focus', label: 'The card alone' }, { value: 'list', label: 'The list alone' }]],
   ['badge.counts', "What the Inbox's badge counts", [{ value: 'asks', label: 'Asks alone' }, { value: 'all', label: 'Asks and upkeep' }]],
   ['look.density', 'How tall rows are', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]],

@@ -4,6 +4,7 @@
  * Your Sprout's own pages (your-sprout-routes.ts) draw the parts that are
  * Sprout's.
  */
+import { worked } from '../service-desk/queue.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
@@ -51,6 +52,6 @@ export async function prefsData(ctx: AppContext, p: Principal, org: boolean): Pr
   const set = email ? sprout.people.get(email) : undefined;
   const packs = email ? await holding(ctx.config, email) : undefined;
   const machines = org ? [] : (await hostsOf(ctx.db, { orgId: p.orgId, userId: p.userId })).map((h) => h.machine);
-  const view = prefsModel({ machines, model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: chatsOn(sprout), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
+  const view = prefsModel({ worksDesk: !org && (await worked(ctx, p)).length > 0, machines, model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: chatsOn(sprout), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
   return { view, sprout: chatsOn(sprout), desk };
 }

@@ -23,6 +23,7 @@ import { HelpSec } from './space-help.tsx';
 import { MailSec } from './space-mail.tsx';
 import { LanesSec } from './space-lanes.tsx';
 import { SpaceSproutSec } from './space-sprout.tsx';
+import { DeskSec } from './space-desk.tsx';
 import { AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
@@ -457,6 +458,7 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.builders?.full ? <LimitReached b={m.builders} /> : null}
       <General m={m} />
       {m.members ? <MembersSec slug={m.slug} m={m.members} /> : null}
+      {m.desk ? <DeskSec slug={m.slug} d={m.desk} /> : null}
       {m.kinds ? <KindsSec slug={m.slug} k={m.kinds} /> : null}
       {m.steps ? <StepsSec slug={m.slug} s={m.steps} /> : null}
       {m.lanes ? <LanesSec slug={m.slug} l={m.lanes} /> : null}

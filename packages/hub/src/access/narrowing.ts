@@ -183,7 +183,7 @@ export async function documentHidden(db: Db, p: Reader, documentId: string): Pro
 }
 
 /** The tables what a reader may see is decided from (VAN-2012). */
-export const ACCESS_TABLES = ['documents', 'folders', 'restrictions', 'bundle_members', 'sensitive_marks', 'things', 'workspaces', 'grants', 'filers', 'person_managers'];
+export const ACCESS_TABLES = ['documents', 'folders', 'restrictions', 'bundle_members', 'sensitive_marks', 'things', 'workspaces', 'grants', 'filers', 'person_managers', 'desk_people'];
 
 /** What one reader may not see in a workspace, read once a call: what restrictions keep from them, and, for a reader who comes in by a bundle or by its help pages, what neither holds or what is sensitive. A workspace with none of these hides nothing. */
 export function hiddenIn(db: Db, p: Reader, workspaceId: string): Promise<Hidden> {

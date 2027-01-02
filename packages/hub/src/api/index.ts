@@ -54,6 +54,7 @@ import { recordingRoutes } from './recordings.ts';
 import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
 import { itemRoutes } from './items.ts';
+import { serviceDeskApi } from './service-desk.ts';
 import { itemNoteRoutes } from './item-notes.ts';
 import { askerRoutes } from './askers.ts';
 import { requestAnswerRoutes } from './request-answers.ts';
@@ -129,6 +130,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', standingRoutes(ctx, reg));
   app.route('/', stackRoutes(ctx, reg));
   app.route('/', yourSproutRoutes(ctx, reg));
+  app.route('/', serviceDeskApi(ctx, reg));
   app.route('/', displayRoutes(ctx, reg));
   app.route('/', paletteRoutes(ctx, reg));
   app.route('/', adminRoutes(ctx, reg));

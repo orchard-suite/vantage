@@ -126,6 +126,8 @@ import { insightView } from './insight-view.ts';
 import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { desksOf, works } from '../service-desk/roster.ts';
+import { DESK_PAGE } from './service-desk-page.ts';
 
 /** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
 /** The space's task list as the item page offers it for a question: its address, and the move from its first state to done. */
@@ -438,8 +440,10 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
         : {}),
     };
     const side = await requestSide(ctx, p, f, moves, card.jobs ?? []);
-    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [{ label: card.key }];
-    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page), ...(side ? { ask: side } : {}), ...(named.in.length ? { named } : {}), ...(rests ? { rests } : {}) } });
+    // Someone who works this desk and is no member of its space came from the Desk, and goes back there.
+    const onDesk = !workspace && (await desksOf(ctx.dbRead, p)).some((d) => d.id === f.item.workspaceId && works(d));
+    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [...(onDesk ? [{ label: 'Desk', href: DESK_PAGE }] : []), { label: card.key }];
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: onDesk ? 'service-desk' : 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page), ...(side ? { ask: side } : {}), ...(named.in.length ? { named } : {}), ...(rests ? { rests } : {}) } });
   });
 
   // A person's pack for one round of a checkpoint (VAN-3161), at their own workspace: theirs, or their manager's to read.

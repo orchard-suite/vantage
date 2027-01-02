@@ -46,7 +46,7 @@ const words = retired(guide);
 
 describe("Vantage's words", () => {
   test('the glossary retires the words VAN-0013 names', () => {
-    expect(words.map((w) => w.word)).toEqual(expect.arrayContaining(['initiative', 'outcome', 'stream', 'workstream', 'Desk', 'routine', 'hand-out', 'at rest', 'resting', 'workspace']));
+    expect(words.map((w) => w.word)).toEqual(expect.arrayContaining(['initiative', 'outcome', 'stream', 'workstream', 'routine', 'hand-out', 'at rest', 'resting', 'workspace']));
     expect(glossary(guide)).toContain('#### Epic {#word-epic}');
   });
 

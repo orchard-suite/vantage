@@ -70,6 +70,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   // A part of another kind's row.
   grants: part('workspace'),
   filers: part('workspace'),
+  desk_people: part('workspace'),
   space_leads: part('workspace'),
   folders: part('workspace'),
   workspace_icons: part('workspace'),

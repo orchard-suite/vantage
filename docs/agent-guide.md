@@ -2794,7 +2794,13 @@ Everything that waits on a person: a question, a review, an approval, a
 mention. Three or more items that ask one question are one row there. An item "waits on nobody" when it is in no one's Inbox.
 
 - **In files:** `desk`
-- **Replaces:** Desk
+
+#### Desk {#word-desk}
+
+The page for the people who work a service desk: one queue of the open
+requests and missed calls of every desk they work. Nobody else has it.
+
+- **In files:** `service-desk`
 
 #### Orchestrate {#word-orchestrate}
 
@@ -11059,6 +11065,28 @@ part in it:
 A person you act for who is a stakeholder may ask you what a space is
 doing: read the item, and answer from its public view. To have something
 changed, file a request.
+
+### Who works a desk
+
+A team's space that takes requests keeps a service desk once its owner
+names who works it (VAN-5108): in the space's Settings, under Service
+desk, or with `PUT /api/v1/workspaces/<ws>/desk`. Its body lists
+`agents`, `managers`, `readers`, and `remove` (each a person by email, or
+`team:<slug>`), and `phones`, the phone queues whose missed calls are the
+desk's. The space's owner and Platform admins change it.
+
+- **An agent** (who works the desk) and **a manager** (who runs it) read
+  every request of the space whole, and answer it as an author would.
+  Neither is a grant: they open no document, no record, and no other type
+  of item through it.
+- **A reader** reads the desk's numbers and opens no request.
+- **Their page is the Desk**, at `/desk`, and Today is one press away. It
+  holds the open requests and missed calls of every desk they work, the
+  one longest past its time first. Someone on no desk has no such page.
+- **A new request there starts with nobody**, unless its type names an
+  owner: it waits in the queue until someone takes it. `POST
+  /api/v1/service-desk/take` puts the person's name on the first one
+  nobody has. Two people who press at once never get the same one.
 
 ### Types of request
 

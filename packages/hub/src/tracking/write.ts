@@ -25,7 +25,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
 import { kindNamed, rootOf, takesNew, type KindRow } from './kinds.ts';
-import { askerWhoOwns, filedByTeam, startOf } from './took-on.ts';
+import { defaultsAt, filedByTeam, startOf } from './took-on.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_RULE, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
@@ -367,7 +367,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const forOther = await filedForOther(ctx, p, kind, input, writes);
   const askerId = forOther ? forOther.askerId : p.module || p.rule ? (input.asker ?? null) : (brought ?? p.userId);
   if (!input.copied && !p.mirror) await checkNamedApprovers(ctx.db, p.orgId, def, labels, askerId);
-  const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, await askerWhoOwns(ctx.db, def, kind.workspace_id, askerId));
+  const at = await defaultsAt(ctx.db, def, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module && !p.rule ? { kind: 'user' as const, id: p.userId } : ((p.mirror ? undefined : await typeOwner(ctx.db, p.orgId, def, labels)) ?? at.owner));
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
   // The titles an agent proposes are read as an item's are, since accepting one makes the item.

@@ -47,6 +47,11 @@ describe('every place on the list', () => {
     const t = await bare();
     const { headers } = await t.bearer('ada');
     await setOrgSetting(t.ctx.db, DEFAULT_ORG, 'sprout', { hosts: { own_machines: true, shared: false } });
+    // The Desk opens for someone who works one.
+    const send = (method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, body: JSON.stringify(body) });
+    await send('POST', '/workspaces', { name: 'Support' });
+    await send('POST', '/workspaces/support/documents', { yaml: 'title: Requests\nkind: { prefix: SUP, name: Request, base: request }\nviews: []\n' });
+    await send('PUT', '/workspaces/support/desk', { agents: ['ada@example.com'] });
     const dead: string[] = [];
     for (const href of new Set(PLACES.map((p) => p.href.split('#')[0]!))) {
       const r = await t.app.request(href, { headers });

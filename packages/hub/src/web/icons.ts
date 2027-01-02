@@ -75,6 +75,7 @@ export const PATHS = {
   /** The chief of staff: a person's Sprout conversation for the day (VAN-5021). */
   briefcase: 'M3 5.5h10a.5.5 0 0 1 .5.5v6.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V6a.5.5 0 0 1 .5-.5ZM6 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M2.5 9h11M8 8.5v1',
   /** The rail and the grammar's mark tiles (VAN-5017). */
+  headset: 'M3 10V8a5 5 0 0 1 10 0v2M3 9h1.6v3.5h-.8a.8.8 0 0 1-.8-.8ZM13 9h-1.6v3.5h.8a.8.8 0 0 0 .8-.8ZM13 11.7c0 1.2-1 1.8-2.2 1.8H9',
   desk: 'M2.5 9h2.7l1 1.7h3.6l1-1.7h2.7M3.7 3.5h8.6l1.2 5.5v3.5a.7.7 0 0 1-.7.7H3.2a.7.7 0 0 1-.7-.7V9Z',
   floor: 'M3.5 5.5h9v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1ZM8 5.5V3.5M8 2.2h.01M6.3 8.8v.4M9.7 8.8v.4',
   spaces: 'M2.5 2.5h4v4h-4ZM4.5 6.5V12a1 1 0 0 0 1 1h3M4.5 9.5h4M8.5 7.5h5V11h-5Z',

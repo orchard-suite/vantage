@@ -1606,7 +1606,8 @@ export interface IndexTarget {
   controls (More widgets, which lists what is hidden and what does not
   apply yet, then Undo and Reset) sit on the date line beside Done, and
   its one line of help closes for good on that browser. The start page (`start.page`) is Today
-  by default; a person may pick the Inbox, Orchestrate, or a program's space,
+  by default, and the Desk for someone who works a service desk
+  (VAN-5108); a person may pick the Inbox, Orchestrate, or a program's space,
   which opens when they come from outside the hub. A first visit meets
   Today too, with what applies and each empty spot's words.
 - Dashboards sit beside Today (VAN-5058 as VAN-5059 points 5, 11,
@@ -5647,6 +5648,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the asker, and answered by mail or on the page. To the team such a
   question is a wait and never theirs to answer; whoever asked it may
   take it back. A request offers no question that blocks it.
+- **Who works a desk** (VAN-5108, `service-desk/roster.ts`). A team
+  space's owner names its desk's agents, managers, and readers, people or
+  teams, on a roster of its own (`desk_people`, `PUT
+  /workspaces/:workspace/desk`). It is no grant: an agent and a manager
+  read the space's requests whole and write them as an author does, and
+  open nothing else of it. A space keeps a desk once its roster holds an
+  agent or a manager; from then a request with no owner named by its type
+  starts with nobody.
+- **The Desk** (`/desk`, `web/service-desk-page.ts`). One page for the
+  people who work a desk, and a 404 for everyone else. Its queue is every
+  open request of every desk they work, ordered by the target that runs
+  out first (`service-desk/rows.ts`), and the missed calls of the phone
+  queues those desks name, read from the estate's catalog as the person
+  who looks and kept nowhere (VAN-3224, `GET /service-desk/calls`). Its
+  cuts are mine and nobody's, everyone's, and what waits on its asker.
+  Take the next one (`POST /service-desk/take`) writes the owner in the
+  act that opens the page, and hands the second of two who press at once
+  the next one. It is where a desk's people start, until they pick
+  another start page.
 - **A list that is finished.** A kind with `closed: true` takes no new
   item and is offered nowhere one is filed, accepting a request among
   them; its items keep their states and their history, and one moved or

@@ -21,7 +21,7 @@ import { kindById, rootOf, type KindDef } from './kinds.ts';
 import { itemLanes, spaceLanes } from './lanes.ts';
 import { movesStep } from './request-steps.ts';
 import { natureOf } from './request-types.ts';
-import { writerSql } from './sql-rules.ts';
+import { deskSql, writerSql } from './sql-rules.ts';
 import type { EventData, ItemState } from './state.ts';
 import type { ActorKind } from './store.ts';
 import { trackerCourse } from './tracker-course.ts';
@@ -220,7 +220,7 @@ export async function requestTargets(db: Db, orgId: string, ids: readonly string
     workCalendar(db, orgId),
     db.query<{ item_id: string; position: string | number; at: Date; data: EventData; actor_id: string | null; actor_kind: ActorKind; team: boolean }>(
       `select e.item_id, e.position, e.at, e.data, e.actor_id, e.actor_kind,
-              e.actor_kind = 'person' and (${writerSql('i.workspace_id', 'e.actor_id')} or (i.owner_kind = 'user' and i.owner_id = e.actor_id)
+              e.actor_kind = 'person' and (${writerSql('i.workspace_id', 'e.actor_id')} or ${deskSql('i.workspace_id', 'e.actor_id')} or (i.owner_kind = 'user' and i.owner_id = e.actor_id)
                 or (i.owner_kind = 'team' and exists (select 1 from team_members m where m.team_id = i.owner_id and m.user_id = e.actor_id))) as team
          from item_events e join item_rows i on i.id = e.item_id
         where e.item_id = any($1::text[]) and e.type = any($2::text[]) order by e.position`,

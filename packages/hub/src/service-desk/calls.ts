@@ -1,0 +1,100 @@
+/**
+ * The missed calls a desk owes (VAN-3224), read from the estate's catalog as
+ * the person who looks, so it says what they may see, and kept nowhere here.
+ * A call is the desk's when it came to a phone queue the desk names, or to
+ * one the person answers or runs. It stands in the queue until someone
+ * reaches the caller, for as long as their own day owes it (day/sources/calls.ts).
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { dayCalls, type DayCalls } from '../day/calls/setting.ts';
+import { every, refsAt, some, textAt, thingsOf, type Thing } from '../day/calls/catalog.ts';
+import { numberText } from '../day/phone.ts';
+import { customerOf, linesOf, OWED_MS } from '../day/sources/calls.ts';
+import { HttpError } from '../http.ts';
+import { workCalendar, HOUR_MS, type WorkCalendar } from '../time/working.ts';
+import { readerFor, type Reader } from '../widgets/panel/orrery.ts';
+import { workspaceById } from '../workspace-by-id.ts';
+import type { MyDesk } from './roster.ts';
+import { byOwed, type DeskRow } from './rows.ts';
+
+/** How long a missed caller waits at most, in working hours. */
+const CALL_HOURS = 2;
+
+const FIELDS = ['started_at', 'outcome', 'caller_number', 'callback', 'voicemail', 'returned_at'] as const;
+
+/** The phone queues a desk names, by the catalog's key. */
+export const phonesOf = (settings: Readonly<Record<string, unknown>> | undefined): readonly string[] => {
+  const v = settings?.['phones'];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+};
+
+/** What the catalog refuses a person is nothing to them; a catalog that fails says so. */
+async function asThey<T>(read: () => Promise<T>, none: T): Promise<T> {
+  try {
+    return await read();
+  } catch (err) {
+    if (err instanceof HttpError && err.status < 500) return none;
+    throw err;
+  }
+}
+
+/** A missed call as a row of the queue; none when nothing is owed on it. */
+export function callRow(t: Thing, s: DayCalls, calendar: WorkCalendar, desk: string | undefined, now: number): DeskRow | undefined {
+  const at = Date.parse(textAt(t, 'started_at') ?? '');
+  const number = textAt(t, 'caller_number');
+  if (!Number.isFinite(at) || !number || textAt(t, 'outcome') !== 'unanswered' || textAt(t, 'callback') !== 'open' || textAt(t, 'returned_at') || now - at > OWED_MS) return undefined;
+  const from = customerOf(t, s)?.title ?? numberText(number);
+  const due = calendar.after(at, CALL_HOURS * HOUR_MS);
+  const late = calendar.between(at, now) - CALL_HOURS * HOUR_MS;
+  return {
+    id: `call:${t.key}`,
+    kind: 'call',
+    title: `${textAt(t, 'voicemail') === 'left' ? 'Voicemail' : 'Missed call'} from ${from}`,
+    number,
+    since: new Date(at).toISOString(),
+    says: refsAt(t, 'rang').length ? 'It rang, and nobody could pick up.' : 'It rang nobody.',
+    ...(desk ? { desk } : {}),
+    ...(due !== undefined ? { owed: { what: 'call' as const, at: new Date(due).toISOString(), ...(late >= 0 ? { late } : {}) } } : {}),
+  };
+}
+
+/** The calls these desks owe, the one that runs out first at the top; none where the estate keeps no calls in its catalog. */
+export async function callsOwed(ctx: AppContext, p: Principal, desks: readonly MyDesk[], now = Date.now()): Promise<DeskRow[]> {
+  const s = dayCalls(ctx.config);
+  const r = s && desks.length ? await readerFor(ctx, p) : undefined;
+  if (!s || !r) return [];
+  const named = new Map<string, string>();
+  for (const d of desks) for (const key of phonesOf((await workspaceById(ctx.dbRead, d.id))?.settings)) named.set(key, d.name);
+  const own = await asThey(() => linesOf(r, s), []);
+  const lines = [...new Set([...named.keys(), ...own.map((l) => l.id)])];
+  if (!lines.length) return [];
+  const [calendar, got] = await Promise.all([
+    workCalendar(ctx.dbRead, p.orgId),
+    asThey(
+      () =>
+        thingsOf(r, s.call, {
+          filter: every({ field: 'started_at', op: 'gte', value: new Date(now - OWED_MS).toISOString() }, { field: 'outcome', op: 'eq', value: 'unanswered' }, { field: 'callback', op: 'eq', value: 'open' }, some(...lines.map((l) => ({ relation: 'queue', target: `${s.queue}:${l}` })))),
+          fields: [...FIELDS],
+          relations: ['queue', 'rang', s.customer.relation, ...(s.customer.said ? [s.customer.said] : [])],
+        }),
+      { things: [], total: 0 },
+    ),
+  ]);
+  return got.things
+    .flatMap((t) => {
+      const queue = refsAt(t, 'queue')[0];
+      const row = callRow(t, s, calendar, desks.length > 1 && queue ? (named.get(queue.key) ?? queue.title ?? undefined) : undefined, now);
+      return row ? [row] : [];
+    })
+    .sort(byOwed);
+}
+
+/** Every phone queue the catalog shows this person, by name: what a desk may name. */
+export async function phonesToPick(ctx: AppContext, p: Principal): Promise<readonly { readonly id: string; readonly name: string }[]> {
+  const s = dayCalls(ctx.config);
+  const r: Reader | undefined = s ? await readerFor(ctx, p) : undefined;
+  if (!s || !r) return [];
+  const got = await asThey(() => thingsOf(r, s.queue, { fields: [], relations: [] }), { things: [], total: 0 });
+  return got.things.map((q) => ({ id: q.key, name: q.title ?? q.key })).sort((a, b) => a.name.localeCompare(b.name));
+}

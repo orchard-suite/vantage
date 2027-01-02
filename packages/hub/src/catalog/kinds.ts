@@ -189,7 +189,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
       since_at: { type: 'datetime', title: 'In its state since', description: 'When its proof or a person moved it to its state.' },
       evidence: { type: 'array', title: 'Evidence', description: 'What carried its commits: each release, branch, and deployment, as kind name repository@commit when.' },
       mover: { type: 'enum', title: 'Moves next', values: ['run', 'machine', 'person', 'queue', 'nobody'], description: "Who moves an open item next (ORC-4026): a run, a person's machine, a person, or a queue; nobody is a fault." },
-      mover_id: { type: 'string', title: 'Mover', description: 'Which one: a run by its id, a person or the person whose machine by email, a queue as hub, agents:<email> (the agents acting for that person), or team:<slug>; for nobody, its fault.' },
+      mover_id: { type: 'string', title: 'Mover', description: 'Which one: a run by its id, a person or the person whose machine by email, a queue as hub, desk (the service desk of its space), agents:<email> (the agents acting for that person), or team:<slug>; for nobody, its fault.' },
       mover_since_at: { type: 'datetime', title: 'Moves next since', description: 'When the mover took it.' },
       type: { type: 'string', title: 'Type', description: 'What the piece of work is, from its type label: story, bug, task, or a word its kind names (VAN-3211).' },
       stage: { type: 'enum', title: 'Stage', values: ['backlog', 'planned', 'building', 'shipped', 'dropped'], description: 'Where it stands on its way to shipped (VAN-3211): in the backlog, in a plan, building, shipped, or dropped. A feature counts its open work from it.' },

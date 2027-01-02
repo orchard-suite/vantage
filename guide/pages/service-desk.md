@@ -65,6 +65,7 @@ All of this is there as soon as your space exists. What needs a switch or a sett
 
 | You can | Where to read more |
 |---|---|
+| Work from one list, and take the next one with one press | [Open the Desk](view:work-the-desk#the-desk) |
 | See what to answer first, with the time left on each | [Answer the most urgent one first](view:work-the-desk#queue) |
 | Write to the person, or only to your team | [Write a note](view:work-the-desk#write-a-note) |
 | Ask a vendor or another team by email, and get the answer on the request | [Ask someone outside](view:work-the-desk#send-by-email) |

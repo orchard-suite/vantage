@@ -276,7 +276,7 @@ export function PublicationsSec({ p }: { readonly p: NonNullable<Space['publicat
   );
 }
 
-const AUDIENCE_ROLE = { owner: 'Owner', author: 'Author', viewer: 'Viewer', stakeholder: 'Stakeholder' } as const;
+const AUDIENCE_ROLE = { owner: 'Owner', author: 'Author', viewer: 'Viewer', stakeholder: 'Stakeholder', 'desk agent': 'Works the desk', 'desk manager': 'Runs the desk', 'desk reader': "Reads the desk's numbers" } as const;
 
 export function AuthoritySec({ a }: { readonly a: NonNullable<Space['authority']> }) {
   return (
