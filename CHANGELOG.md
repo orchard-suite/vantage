@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.194.1](https://github.com/orchard-suite/vantage/compare/v11.194.0...v11.194.1) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** keep the view when a link moves on ([9a0b501](https://github.com/orchard-suite/vantage/commit/9a0b501e9d43a9dfa5c252b12abbf6e1765b0d7f))
+
 ## [11.194.0](https://github.com/orchard-suite/vantage/compare/v11.193.1...v11.194.0) (2027-01-02)
 
 ### Features
