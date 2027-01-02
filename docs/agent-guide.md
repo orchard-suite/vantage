@@ -6945,8 +6945,11 @@ that moves it), and add words only where the shape cannot.
   what Vantage keeps about a person, or that a chat may be kept or read:
   that is a given too. Saying nothing never becomes saying what is false:
   never call a chat private or a delete final where a setting can make it
-  untrue. One line stays: who will see a thing, where a person chooses how
-  to share it. Never propose such a notice as part of another choice.
+  untrue. Nor promise who cannot see a thing: no "only you can see it",
+  no "nobody else can read it". Where a person must act on it, because
+  they choose who to share with or have not sent a draft yet, say what is
+  so: "Shared with you and the people who work on it", "It is not sent
+  yet". Never propose such a notice as part of another choice.
   `scripts/plain-words.test.ts` fails on the shapes this takes.
 
 ```text
@@ -6955,6 +6958,9 @@ Good: Your move. Is the plan ready to build? Your note is kept. No agent will re
 
 Bad:  Sprout reads this in every conversation. Admins can read your words too, and each time one does, it is logged.
 Good: Sprout reads this in every conversation.
+
+Bad:  Kept as a draft. Only you can read it.
+Good: Kept as a draft. It is not sent yet.
 ```
 
 ### Writing a title

@@ -65,7 +65,7 @@ function Tree({ m }: { readonly m: OrgCore }) {
 
 function Grid({ g }: { readonly g: OrgNode['grid'] }) {
   if (!g.spaces.length) return <p className="none-line">No space here yet, so nobody has access to show.</p>;
-  if (!g.rows.length) return <p className="none-line">Each space here is open to its owner alone.</p>;
+  if (!g.rows.length) return <p className="none-line">Nobody is added to a space here yet.</p>;
   return (
     <div className="org-grid-at">
       <table className="org-grid">

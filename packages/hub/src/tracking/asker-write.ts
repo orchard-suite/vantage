@@ -36,7 +36,7 @@ export function opensNew(def: KindDef, labels: Readonly<Record<string, unknown>>
 
 /** Refuses to open a request in a person's own space: what their manager asks of them is read by the two of them alone (VAN-3155 point 19). */
 export async function refuseOpenAsk(db: Db, workspaceId: string, keep: boolean | undefined): Promise<void> {
-  if (keep === false && (await inOwnSpace(db, workspaceId))) throw badRequest("a request to a person stays private: it is in their own space, and only they and their manager read it");
+  if (keep === false && (await inOwnSpace(db, workspaceId))) throw badRequest("a request to a person stays private: it is in their own space, shared with them and their manager");
 }
 
 /** The event that opens a request or makes it private, or none when it already stands so. Its asker does either; its owner and its space's writers only make it private. */

@@ -35,7 +35,7 @@ export function BadgeCardBody({ card: c }: { readonly card: BadgeCard }) {
         <p className="bc-next">
           <progress max={c.next.need} value={c.next.count} aria-label={`${n(c.next.count)} of ${n(c.next.need)} ${c.next.to}`} />
           <span>
-            {n(c.next.count)} of {n(c.next.need)} {c.next.to}. Only you see this
+            {n(c.next.count)} of {n(c.next.need)} {c.next.to}
           </span>
         </p>
       ) : null}

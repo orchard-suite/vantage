@@ -109,7 +109,7 @@ When a review is near, a task comes to your [Inbox](view:inbox). It opens a page
 
 ![A year-end review, with each goal's fields filled in](pictures/goal-pack.webp)
 
-Only you and your manager can read this page.
+This page is shared with you and your manager.
 
 A weekly check-in works the same way. It asks you only when you have not said how sure you are this week, or when a number is old.
 

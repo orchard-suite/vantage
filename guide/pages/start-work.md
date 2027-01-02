@@ -102,7 +102,7 @@ Sometimes nothing can reach the agent, for example when its computer does not li
 
 ## Answer an agent on your own computer {#asks-in-its-app}
 
-An agent in T3 Code, on your computer, can stop to ask you something. The same question opens in Vantage, for you alone. You do not have to go back to that computer.
+An agent in T3 Code, on your computer, can stop to ask you something. The same question opens for you in Vantage. You do not have to go back to that computer.
 
 1. Under **Needs you**, press **Answer**.
 2. Read the question. If it has a command, run it first.

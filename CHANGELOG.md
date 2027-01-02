@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.190.1](https://github.com/orchard-suite/vantage/compare/v11.190.0...v11.190.1) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** stop promising who cannot see it ([6cf859f](https://github.com/orchard-suite/vantage/commit/6cf859f4f683f21d1619a5694768cd78bb54bb20))
+* **vantage:** answer the form's look in its test ([0dac098](https://github.com/orchard-suite/vantage/commit/0dac098d3ba76287a881a572f0e5b883eb276cec))
+* **vantage:** reword who a vendor's answer is for ([88e7769](https://github.com/orchard-suite/vantage/commit/88e776965c1ef6866627c2a930845ee8c474cc3b))
+
+## [11.190.0](https://github.com/orchard-suite/vantage/compare/v11.189.0...v11.190.0) (2027-01-02)
+
+### Features
+
+* **vantage:** check agents' words before people see them ([8a01fbf](https://github.com/orchard-suite/vantage/commit/8a01fbf0e4ba596e99699c1c79be2ef246b5a79d))
+
+### Bug Fixes
+
+* **vantage:** say a card's title once, in one frame ([e0d4a86](https://github.com/orchard-suite/vantage/commit/e0d4a869cee525a75d1e7d4020e06652d624af6c))
+* **vantage:** say why only you can do a step to you ([ca91f60](https://github.com/orchard-suite/vantage/commit/ca91f609bcf810bf57fcc22539551a3cb9c9e04f))
+
 ## [11.189.0](https://github.com/orchard-suite/vantage/compare/v11.188.4...v11.189.0) (2027-01-02)
 
 ### Features

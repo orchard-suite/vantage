@@ -153,7 +153,7 @@ describe("a person's pack (VAN-3161)", () => {
       expect((await refusal(packOf(t.ctx, p, mine, 'mid-year', '2027'))).status).toBe(404);
       const part = await readText(t.ctx, p, ['DEPT-1#checkpoint.mid-year:2027']);
       expect(part.isError).toBe(true);
-      expect(part.text).toContain("DEPT-1's checkpoints are read by its owner and their manager, and nobody else");
+      expect(part.text).toContain("DEPT-1's checkpoints are shared with its owner and their manager");
       expect(part.text).not.toContain(OWN);
       expect((await readText(t.ctx, p, ['DEPT-1#history'])).text).not.toContain('Mid-year');
       expect((await readText(t.ctx, p, ['DEPT-1#history'])).text).not.toContain('mid-year');

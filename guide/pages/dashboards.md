@@ -27,7 +27,7 @@ Do it here first. Then do it for real.
 
 5. Go on until it has what you need, then press **Done**.
 
-Only you can see it.
+This one is in your own space. To make one for a team, see [Make one for a whole team](#make-one-for-a-whole-team).
 
 ## Move, resize, and remove a panel
 
@@ -139,11 +139,11 @@ They can open this one dashboard and nothing else in the space.
 A panel counts only what its reader can open. If a teammate cannot open one of the spaces, their number is smaller than yours.
 
 ```quiz
-- ask: 'You make a dashboard from Today. Who can see it?'
-  right: 'Only you'
+- ask: 'You make a dashboard from Today. Where does it go?'
+  right: 'In your own space'
   wrong:
-    - 'Your whole team'
-    - 'Everyone in the organization'
+    - 'In the space of your team'
+    - 'On the Today page of everyone'
   why: 'To make one for a team, open its space and press Dashboard at the top.'
   part: 'Make one'
 - ask: 'Two people open the same panel and see different numbers. Why?'

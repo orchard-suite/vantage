@@ -123,7 +123,7 @@ const ENDED = 'the file store stopped answering; try again';
 /** Runs `use` with the person's file store. */
 export async function withStore<T>(ctx: AppContext, p: Principal, use: (store: Store) => Promise<T>, by: Asking = {}): Promise<T> {
   // The store answers the person it is opened as, so an admin who looks at the hub as someone never reaches theirs.
-  if (p.viewAs) throw forbidden('only the person themselves sees their files');
+  if (p.viewAs) throw forbidden("a person's files do not open while you view as them");
   const asking: Asking = { ...ownLimit(p), ...by };
   const template = ctx.config.SPROUT_FILES_TEMPLATE;
   const held: (() => void)[] = [];
