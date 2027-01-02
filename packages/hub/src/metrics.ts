@@ -384,7 +384,7 @@ export function observeBadges(db: Db, meter: Meter = hubMeter()): void {
 export function observeCards(db: Db, meter: Meter = hubMeter()): void {
   const questions = meter.createObservableGauge('vantage.cards.questions', { description: 'Questions asked on items in the last 7 days, by organization and who wrote the card: agent, job, person, or hub.' });
   const words = meter.createObservableGauge('vantage.cards.words', { description: 'The median words a question on an item asked its person to read in the last 7 days, by organization and who wrote the card (VAN-0028).' });
-  const misses = meter.createObservableGauge('vantage.cards.misses', { description: 'Cards a reader could not act on as written in the last 7 days, by organization, who wrote the card, and miss: explain, question-back, refused-ask, cold-read, or cold-title.' });
+  const misses = meter.createObservableGauge('vantage.cards.misses', { description: 'Cards a reader could not act on as written in the last 7 days, by organization, who wrote the card, and miss: explain, question-back, refused-ask, cold-read, cold-title, or cold-write.' });
   meter.addBatchObservableCallback(async (r) => {
     for (const m of (await cardMeasures(db).catch(() => undefined)) ?? []) {
       r.observe(questions, m.questions, { org: m.org, writer: m.writer });

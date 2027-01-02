@@ -167,7 +167,7 @@ describe('detectors', () => {
     );
     expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true', 'SHOP-2011 says Desk']);
     expect(found[0]!.title).toBe('SHOP-3005 still points to a decision that was replaced');
-    expect(found[0]!.lead).toBe('SHOP-3010 replaced SHOP-3008. Point it to SHOP-3010, or keep it if the mention is history.');
+    expect(found[0]!.lead).toBe('Point it to the decision that took its place, or keep it if it only tells what happened.');
     expect(found[1]!.title).toBe('SHOP-2005 still lists a related decision that no longer holds');
     expect(found[0]!.fix).toMatchObject({ address: 'SHOP-3005', old: 'SHOP-3008', new: 'SHOP-3010', all: true });
     expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
@@ -195,7 +195,7 @@ describe('detectors', () => {
     const found = sizeOverrun.detect(facts({ sizes: [fit('small', 6, 4), fit('medium', 6, 3), fit('large', 4, 4)] }));
     expect(found.map((x) => [x.subject, x.severity, x.facts['share']])).toEqual([['payments:SW:small', 'low', 6]]);
     expect(found[0]!.title).toBe('4 of 6 items in Shop work sized small took an agent more than one try');
-    expect(found[0]!.lead).toContain('Split items of size small, or change what the size means.');
+    expect(found[0]!.lead).toContain('Split it into smaller pieces, or change what small means here.');
     expect(found[0]!.evidence.map((e) => e.address)).toEqual(['SW#sizes', 'SW-7#runs']);
     expect(await fingerprint('size-overrun', found[0]!)).toBe(await fingerprint('size-overrun', sizeOverrun.detect(facts({ sizes: [fit('small', 8, 5)] }))[0]!));
     expect(sizeOverrun.detect(facts({ sizes: [fit('small', 8, 7)] }))[0]!.severity).toBe('medium');
@@ -227,7 +227,7 @@ describe('detectors', () => {
 
 
   test('card-misses: one writer at the same step never raises a second finding, and one miss alone raises none', async () => {
-    const one = (name: string, misses: number) => facts({ cardMisses: [{ writer: { kind: 'agent', name }, questions: 20, misses, by: { explain: misses, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 }, items: [] }] });
+    const one = (name: string, misses: number) => facts({ cardMisses: [{ writer: { kind: 'agent', name }, questions: 20, misses, by: { explain: misses, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0, 'cold-write': 0 }, items: [] }] });
     expect(cardMisses.detect(one('a', 1))).toEqual([]);
     const fp = async (name: string, misses: number) => fingerprint('card-misses', cardMisses.detect(one(name, misses))[0]!);
     expect(await fp('a', 2)).toBe(await fp('a', 4));

@@ -28,7 +28,7 @@ export const spendRise: Detector = {
         subject: `${s.scope ?? 'estate'}:${s.currency}`,
         scope: s.scope,
         title: `Agents cost more than usual in ${scopeWords(s.scope, f.scopeNames)} this week`,
-        lead: `Agent runs cost ${money(now)} this week. A normal week is about ${money(mean)}. The items below cost the most.`,
+        lead: `Agents cost ${money(now)} this week. A normal week is about ${money(mean)}. The items below cost the most.`,
         severity: now >= mean * 3 ? 'high' : 'medium',
         evidence: [{ line: s.weeks.map((w, i) => `week of ${w}: ${money(s.amounts[i] ?? 0)}`).join('; '), address: s.scope ? `scopes/${s.scope}` : 'scopes' }, ...s.top.slice(0, 5).map((t) => ({ line: `${t.key}: ${money(t.amount)} this week`, address: `${t.key}#history` }))],
         facts: { week, rise: step(now / mean), currency: s.currency },

@@ -17,12 +17,13 @@ import { BUDGET } from '@vantage/mcp';
 import { guardFor } from './run.ts';
 import { OUTCOME_MAX } from '../tracking/note-events.ts';
 import { listComments, mentionTokens, type CommentRow, type ProposedEdit } from '../comments.ts';
-import { documentReaders, listMentions, recordMentionScope, renderMentions, settleComment, subjectOf, userLabels, type MentionScope } from '../mentions.ts';
+import { documentReaders, listMentions, recordMentionScope, renderMentions, scopeName, settleComment, subjectOf, userLabels, type MentionScope } from '../mentions.ts';
 import { addReaction, listReactions, reactionsText, ReactionKindSchema, removeReaction, type ReactionKind } from '../reactions.ts';
 import { clockOf } from '../day.ts';
 import { Edit, postShared } from '../page-comments/post.ts';
 import { anchorLabel } from '../page-comments/contract.ts';
 import { listRecordings } from '../recordings.ts';
+import { plainText } from '../writing/words-door.ts';
 
 interface On {
   readonly workspace?: string | undefined;
@@ -102,7 +103,7 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
     },
     guarded<On & { text: string; view?: string | undefined; targets?: string[] | undefined; reply_to?: string | undefined; quote?: string | undefined; edit?: ProposedEdit | undefined }>('vantage_comment', async (args) => {
       const r = await postShared(ctx, p, actor, await place(args), { text: args.text, view: args.view, targets: args.targets, replyTo: args.reply_to, quote: args.quote, edit: args.edit });
-      return text(`comment ${r.comment.id} added${r.comment.edit ? ', its edit waiting for a person to accept' : ''}${r.notified.length ? `; told ${r.notified.length} mentioned ${r.notified.length === 1 ? 'person' : 'people'}` : ''}`);
+      return text(`comment ${r.comment.id} added${r.comment.edit ? ', its edit waiting for a person to accept' : ''}${r.notified.length ? `; told ${r.notified.length} mentioned ${r.notified.length === 1 ? 'person' : 'people'}` : ''}${r.said}`);
     }),
   );
 
@@ -110,8 +111,10 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
     'vantage_resolve_comment',
     { description: 'Settle the thread of a comment on a document or a record after addressing it, or open it again with reopen: true. note says what came of it, and stays in sight when the thread folds away.', inputSchema: { ...on, comment: z.string(), note: z.string().max(OUTCOME_MAX).optional().describe('What came of it, in one line: whoever began the thread is told'), reopen: z.boolean().optional() } },
     guarded<On & { comment: string; note?: string | undefined; reopen?: boolean | undefined }>('vantage_resolve_comment', async (args) => {
-      await settleComment(ctx, actor, await place(args), args.comment, { resolved: !args.reopen, note: args.note });
-      return text(`comment ${args.comment} ${args.reopen ? 'open again' : 'settled'}`);
+      const at = await place(args);
+      const plain = args.note?.trim() ? await plainText(ctx, p, `settle:${args.comment}`, { is: 'What came of the comment', text: args.note, max: OUTCOME_MAX }, scopeName(at)) : undefined;
+      await settleComment(ctx, actor, at, args.comment, { resolved: !args.reopen, note: plain?.text ?? args.note });
+      return text(`comment ${args.comment} ${args.reopen ? 'open again' : 'settled'}${plain?.said ?? ''}`);
     }),
   );
 

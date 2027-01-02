@@ -26,7 +26,7 @@ import type { CommentPicture } from '../page-comments/contract.ts';
 import { pictureNote, withPictures } from '../tracking/answer-pictures.ts';
 import { isProposal } from '../tracking/proposal.ts';
 import { move } from '../tracking/write.ts';
-import { leadUp, noAnswer, waysOf } from './card-facts.ts';
+import { askedFor, noAnswer, waysOf } from './card-facts.ts';
 import { outcomeOf } from './other-end.ts';
 
 /** What a choice does when it is picked: the item's move, or one of the owning system's actions. */
@@ -42,7 +42,7 @@ const api = (key: string): string => `/api/v1/approvals/card/${encodeURIComponen
 const EXCERPT = 400;
 
 /** The first paragraph of a body above its first section, as the card's own words on what is approved. */
-function leadOf(body: string): string {
+export function leadOf(body: string): string {
   const first = (body.split(/^## /m)[0] ?? '').trim().split(/\n\s*\n/)[0]?.trim() ?? '';
   return first.length > EXCERPT ? `${first.slice(0, EXCERPT - 3).trimEnd()}...` : first;
 }
@@ -86,18 +86,19 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
   }
   if (back) {
     does.set('Send back', { move: back.to });
-    choices.push({ label: 'Send back', line: `${s.key} goes back to ${back.toText}, with what you want changed.`, then: (await outcomeOf(ctx, f, { type: 'moved', to: back.to }, 'move')).before, note: 'needed' });
+    choices.push({ label: 'Send back', line: `It goes back to ${back.toText}, with what you want changed.`, then: (await outcomeOf(ctx, f, { type: 'moved', to: back.to }, 'move')).before, note: 'needed' });
   }
   // A no is a choice too: each move that sets the work aside, in its lifecycle's own word.
   for (const m of moves.filter((x) => classOf(def, x.to) === 'parked')) {
     const label = cap(m.label);
     if (does.has(label)) continue;
     does.set(label, { move: m.to });
-    choices.push({ label, line: `${s.key} is set aside as ${m.toText}.`, then: (await outcomeOf(ctx, f, { type: 'moved', to: m.to }, 'move')).before, ...(asksNote(m.needs) ? { note: m.needs.includes('note') ? ('needed' as const) : ('optional' as const) } : {}) });
+    choices.push({ label, line: `Nobody builds it. It is kept as ${m.toText}.`, then: (await outcomeOf(ctx, f, { type: 'moved', to: m.to }, 'move')).before, ...(asksNote(m.needs) ? { note: m.needs.includes('note') ? ('needed' as const) : ('optional' as const) } : {}) });
   }
   const here = stateOf(def, s.state)?.text ?? s.state;
   const lead = leadOf(await bodyOf(ctx, s));
-  const ask = planned ? (landed ? `Is the design for ${s.key} right, now that it is built?` : `Is the design for ${s.key} good enough to build?`) : `${cap(yes[0]!.label)} ${s.key}?`;
+  const it = `"${s.title.replace(/[*`[\]#|<>]/g, '')}"`;
+  const ask = planned ? (landed ? `Is the design for ${it} right, now that it is built?` : `Is the design for ${it} good enough to build?`) : `${cap(yes[0]!.label)} ${it}?`;
   const card: AskCard = {
     kind: 'approval',
     // Accepting a proposal is a write of its own, which takes no picture.
@@ -109,7 +110,7 @@ async function moveCard(ctx: AppContext, p: Principal, f: Found, moves: readonly
     text: `**${ask}**${lead ? `\n\n${lead}` : ''}`,
     choices,
     multi: false,
-    before: await leadUp(ctx, f, { id: '', at: new Date().toISOString() }, p.userId),
+    before: await askedFor(ctx, f, p.userId),
     silent: await noAnswer(ctx, f, {}, 'nobody goes on with it'),
     ...(await waysOf(ctx, s, `move:${s.state}`)),
   };
@@ -131,7 +132,7 @@ async function elsewhereCard(ctx: AppContext, p: Principal, f: Found, a: Approva
     choices.push({
       label: act.title,
       line: act.description || `${act.title} it in ${a.source}, as yourself.`,
-      then: here ? `${a.source} decides by its own rules, and ${s.key} hears how it ended.` : `This opens ${a.source}, where your own sign-in makes it.`,
+      then: here ? `${a.source} decides by its own rules, and the work that waits hears how it ended.` : `This opens ${a.source}, where your own sign-in makes it.`,
       ...(here ? {} : { href: a.url! }),
       ...(here && words ? { note: words[1].required ? ('needed' as const) : ('optional' as const) } : {}),
     });
@@ -142,11 +143,11 @@ async function elsewhereCard(ctx: AppContext, p: Principal, f: Found, a: Approva
     id: `approval:${a.key}`,
     api: api(s.key),
     header: 'Approve it?',
-    why: `${s.key} waits on it.`,
+    why: `"${s.title}" waits on it.`,
     text: [`**${a.title}**`, a.reason ?? '', asked].filter(Boolean).join('\n\n'),
     choices,
     multi: false,
-    before: await leadUp(ctx, f, { id: '', at: new Date().toISOString() }, p.userId),
+    before: await askedFor(ctx, f, p.userId),
     silent: await noAnswer(ctx, f, {}, `${a.source} keeps waiting`),
     ...(await waysOf(ctx, s, `approval:${a.key}`)),
   };

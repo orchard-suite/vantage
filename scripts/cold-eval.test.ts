@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { firstScreenPoint, objectsIn, verdictOfPoints } from '../packages/hub/src/desk/cold-judge.ts';
-import { within } from './cold-eval.ts';
+import { HUB_LINES } from '../packages/hub/src/tracking/hub-question-lines.ts';
+import { scoreOf, within } from './cold-eval.ts';
 
 // A step of the cold reader that never ends faults its case at a deadline, never holding the eval run open.
 describe('the cold reader', () => {
@@ -31,5 +34,25 @@ describe('the cold reader verdict', () => {
 
   test('a judge that corrects itself is read by its last answer', () => {
     expect(objectsIn('{"points": [{"n": 1}]} Wait, I left one out: {"points": [{"n": 1}, {"n": "2 {"}]}').at(-1)).toEqual({ points: [{ n: 1 }, { n: '2 {' }] });
+  });
+});
+
+describe("the cold reader's cases", () => {
+  test('a case scores by the verdict it expects: the old card must fail', () => {
+    expect(scoreOf({}, true)).toBe(1);
+    expect(scoreOf({}, false)).toBe(0);
+    expect(scoreOf({ expect: 'fail' }, false)).toBe(1);
+    expect(scoreOf({ expect: 'fail' }, true)).toBe(0);
+  });
+
+  test("each question the hub writes itself has a cold reader's case, and the old card is the one that must fail", () => {
+    const dir = join(import.meta.dir, 'cold', 'cases');
+    const index = readFileSync(join(dir, 'index.ts'), 'utf8');
+    for (const line of HUB_LINES) {
+      expect(existsSync(join(dir, `hub-asks-${line}.ts`))).toBe(true);
+      expect(index).toContain(`'hub-asks-${line}'`);
+    }
+    for (const page of ['item-page-with-a-question', 'inbox-page', 'today-page']) expect(index).toContain(`'${page}'`);
+    expect(readFileSync(join(dir, 'old-who-owns-card.ts'), 'utf8')).toContain("expect: 'fail'");
   });
 });

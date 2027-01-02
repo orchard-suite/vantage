@@ -97,8 +97,6 @@ features:
     - POST /api/v1/cards/:item/back
     - GET /api/v1/cards/:item/explain
     - POST /api/v1/cards/:item/explain
-    - POST /api/v1/cards/:item/read
-    - GET /api/v1/cards/unread
     - POST /api/v1/desk/look
     pages: [/inbox, /mine, /work]
     tools: [vantage_queue]

@@ -28,6 +28,7 @@ import { linkText } from '../tracking/links.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { RULE_SURFACE } from '../tracking/rules.ts';
 import { noteText, withNote } from '../tracking/note-sql.ts';
+import { FIRST_WORDS, firstText } from '../writing/first-words.ts';
 
 /** An event whose note was retracted: what it did stays, its words go. */
 function withoutNote(d: EventData): EventData {
@@ -77,6 +78,8 @@ export interface TimelineEntry {
   readonly changes: readonly FieldChange[];
   /** A note, a question, a run's summary, or why, as Markdown. */
   readonly text?: string;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly first?: string;
   /** A run's proof: commits, releases, links. */
   readonly proof?: readonly string[];
 }
@@ -97,6 +100,8 @@ export interface RawEvent {
   readonly rule?: { readonly pressed?: string | undefined };
   /** Each link's target as a person reads it, by target. */
   readonly target?: string;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly first?: string | undefined;
 }
 
 const label = (v: LabelValue | null | undefined): string | undefined => (v === null || v === undefined || v === '' ? undefined : Array.isArray(v) ? v.join(', ') : String(v));
@@ -158,7 +163,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
     const place = e.position === undefined ? {} : { position: e.position };
     const by: TimelineBy = e.tracker ? 'tracker' : e.rule ? 'rule' : e.agent ? 'agent' : e.actor ? 'person' : 'proof';
     const who = e.tracker ? trackerName(e.tracker) : (e.agent ?? e.actor ?? 'Vantage');
-    const base = { at: e.at, ...place, by, who, ...(e.agent && e.actor ? { for: e.actor } : e.rule?.pressed ? { for: e.rule.pressed } : {}), ...(e.agent && e.shown ? { shown: e.shown } : {}) };
+    const base = { at: e.at, ...place, by, who, ...(e.agent && e.actor ? { for: e.actor } : e.rule?.pressed ? { for: e.rule.pressed } : {}), ...(e.agent && e.shown ? { shown: e.shown } : {}), ...(e.first && !gone ? { first: e.first } : {}) };
     const push = (what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text' | 'proof'>> = {}): void => {
       out.push({ ...base, what, changes, ...extra });
     };
@@ -415,13 +420,15 @@ export interface LogRow extends RoundRow {
   readonly surface: string | null;
   readonly agent_id: string | null;
   readonly run: string | null;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly was: Record<string, string> | null;
 }
 
 /** The newest of an item's history its reader may see, oldest first: what its timeline folds, read once a request. */
 function historyOf(ctx: AppContext, f: Found): Promise<LogRow[]> {
   return once(`item history\n${f.item.id}\n${f.caller.userId}`, ['item_events', 'items', 'item_rows'], async () =>
     ctx.dbRead.query<LogRow>(
-      `select * from (select at, actor_id, agent_id, data, position, run, surface from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
+      `select e.*, ${FIRST_WORDS} as was from (select at, actor_id, agent_id, data, position, run, surface, org_id, idempotency_key from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
       [f.item.id, await timeSeenBy(ctx.dbRead, { orgId: f.item.orgId, userId: f.caller.userId, teamIds: f.caller.teamIds, estate: f.caller.estate === true })],
     ),
   );
@@ -475,6 +482,7 @@ export async function timelineOf(ctx: AppContext, f: Found): Promise<Timeline> {
     if ((r.data.type === 'linked' || r.data.type === 'unlinked') && !targets.has(r.data.target)) targets.set(r.data.target, await linkText(ctx, r.data.rel as LinkRel, r.data.target).catch(() => r.data.type === 'linked' || r.data.type === 'unlinked' ? r.data.target : ''));
   }
   const events = rows.map((r): RawEvent => ({
+    ...(r.was ? { first: firstText(r.was) } : {}),
     at: new Date(r.at).toISOString(),
     position: Number(r.position),
     data: r.data,

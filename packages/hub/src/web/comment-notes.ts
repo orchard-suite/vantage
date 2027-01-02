@@ -10,7 +10,7 @@ import { agentShort, type AgentShown } from '../auth/agent-shown.ts';
 import { agentsShown, type ShownOf } from '../auth/agents-shown.ts';
 import { personLabels } from '../auth/people.ts';
 import type { Principal } from '../auth/principal.ts';
-import { mentionTokens, type CommentRow } from '../comments.ts';
+import { commentKey, mentionTokens, type CommentRow } from '../comments.ts';
 import type { AppContext } from '../context.ts';
 import { userLabels } from '../mentions.ts';
 import { anchorLabel } from '../page-comments/contract.ts';
@@ -19,6 +19,7 @@ import { askedOf, type Asked } from '../sprout/comment-ask.ts';
 import { keysOf } from './decisions-page.ts';
 import { namedWords, noteRow, notesSay, shortName, type NotePart, type NoteRow, type NotesModel, type NoteWriter, type Talked, type Word } from './notes-model.ts';
 import { nameOf } from './people.ts';
+import { firstUnder } from '../writing/first-words.ts';
 
 /** A thing's comments, read and named, before the keys in their words are looked up. */
 export interface CommentTalk {
@@ -51,11 +52,12 @@ export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly 
   if (!rows.length) return { threads: [], keys: [] };
   const people = rows.flatMap((c) => [c.author_user_id, c.resolved_by]);
   const agents = rows.flatMap((c) => (c.agent && c.agent !== 'sprout' ? [{ agent: c.agent, user: c.author_user_id }] : []));
-  const [labels, addresses, shown, asked] = await Promise.all([
+  const [labels, addresses, shown, asked, firsts] = await Promise.all([
     userLabels(ctx.dbRead, [...people, ...rows.flatMap((c) => mentionTokens(c.text))]),
     personLabels(ctx.dbRead, people),
     agents.length ? agentsShown(ctx.dbRead, p.orgId, agents) : ((() => SPROUT) satisfies ShownOf),
     askedOf(ctx.dbRead, p, rows),
+    firstUnder(ctx.dbRead, p.orgId, rows.flatMap((c) => (c.agent ? [commentKey(c.id)] : []))),
   ]);
   const person = (id: string | null): NoteWriter => ({ by: 'person', who: (id && addresses.get(id)) ?? 'a person', name: id !== null && id === p.userId ? 'You' : nameOf((id && labels.get(id)) ?? 'Someone') });
   const writer = (c: CommentRow): NoteWriter => {
@@ -65,6 +67,7 @@ export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly 
   };
   const word = (c: CommentRow, alone: boolean): Word => {
     const { text, names } = namedWords(c.text, labels);
+    const first = firsts.get(commentKey(c.id))?.[0]?.text;
     return {
       id: c.id,
       at: c.created_at.toISOString(),
@@ -72,6 +75,7 @@ export async function commentTalk(ctx: AppContext, p: Principal, rows: readonly 
       mine: !c.agent && c.author_user_id === p.userId,
       text,
       ...(names.length ? { names } : {}),
+      ...(first ? { first } : {}),
       ...(c.edited_at ? { edited: true } : {}),
       ...(c.author_user_id === p.userId || overrides(p) ? { edit: text, drop: alone } : {}),
       ...(c.edit && c.edit_state ? { proposes: { ...c.edit, state: c.edit_state } } : {}),

@@ -85,6 +85,9 @@ export const NOTES_CSS = `
 .nt-w :is(ul,ol){padding-left:20px}
 .nt-w ul{list-style:disc}
 .nt-w :is(h1,h2,h3,h4){font:590 14px/22px var(--font);color:var(--ink)}
+.nt-first{font-size:13px;color:var(--muted)}
+.nt-first>summary{cursor:pointer}
+.nt-first>p{max-width:540px;margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .nt-on{box-sizing:border-box;width:100%;max-width:540px;margin:0;padding:0 0 0 10px;border:0;border-left:2px solid var(--accent);background:none;font:inherit;font-size:13px;line-height:20px;color:var(--muted);text-align:start;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 button.nt-on{padding-block:2px;cursor:pointer}
 button.nt-on:hover{color:var(--ink)}
@@ -111,6 +114,7 @@ button.nt-on:hover{color:var(--ink)}
 .hi-day li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;padding:4px 0;font-size:13px;line-height:1.5}
 .hi-day li time{text-align:right;font-variant-numeric:tabular-nums}
 .hi-day b{font-weight:590}
+.hi-day .nt-first{grid-column:2}
 .hi-day p{color:var(--ink2);overflow-wrap:anywhere}
 .hi-day p>span:not(.hi-w){color:var(--muted)}
 .hi-d{display:block;padding:8px 0 4px;color:var(--muted);font-size:13px;font-weight:590}

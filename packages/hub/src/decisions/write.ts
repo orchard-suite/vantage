@@ -25,7 +25,7 @@ import { audit } from '../audit.ts';
 import { auditCrossing, mayPlace, type Placer } from '../areas/area.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { ASK_SHAPE, type RecordAsk } from './ask.ts';
-import { refuseHardAsk } from './ask-words.ts';
+import { plainAsk } from './ask-words.ts';
 import { randomId } from '../crypto.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
@@ -222,7 +222,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   checkSaid(p, { ref, was: null, status: v.status, decision: v.decision, said: v.said, minor: false });
   checkCopied(p, ref, v.said, shownOf(v));
   checkAsk(p, ref, v.status, v.ask ?? null);
-  await refuseHardAsk(ctx, p, ref, v.ask);
+  const ask = await plainAsk(ctx, p, ref, v.title, v.ask);
   checkLine(ref, v.position?.line, v.title, v.decision);
   await checkRests(ctx, p, registry, undefined, v.restsOn);
   const built = await buildsOn(ctx.db, p, { ref, registry, accepted: v.status === 'accepted', related, prose: `${proseOf(v)}\n${v.design}` }, v.builds, tell);
@@ -247,7 +247,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       // Every other reader reads only what its person decided, as the hub wrote it from what they said (VAN-0030).
       ...(await wordsFor(ctx, {}, v.said, v)),
       batch: v.batch ?? null,
-      ask: v.ask ?? null,
+      ask: ask ?? null,
       consequences: v.consequences,
       alternatives: v.alternatives,
       related,
@@ -336,7 +336,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const replaces = link ? undefined : await pendingSuperseded(ctx.db, p.orgId, row, status);
   // A writer who does not read its person's words adds to them, and never drops what it cannot see (VAN-0030).
   const said = v.said === undefined ? row.said : row.said.length && !(await readsSaid(ctx.db, p, row)) ? [...row.said, ...v.said.filter((s) => !row.said.includes(s))] : v.said;
-  const fields: DecisionFields = {
+  let fields: DecisionFields = {
     title: v.title ?? row.title,
     status,
     decided_on: v.decidedOn ?? row.decided_on,
@@ -370,7 +370,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   }
   // A proposal asks its person a question; a write that makes one, or changes what it decides, brings its ask (VAN-0024).
   if (!opts.ruled && status === 'proposed' && (row.status !== 'proposed' || v.ask === null || fields.decision !== row.decision)) checkAsk(p, refOf(row), status, fields.ask);
-  if (v.ask && JSON.stringify(v.ask) !== JSON.stringify(row.ask)) await refuseHardAsk(ctx, p, refOf(row), v.ask);
+  if (v.ask && JSON.stringify(v.ask) !== JSON.stringify(row.ask)) fields = { ...fields, ask: await plainAsk(ctx, p, refOf(row), fields.title, v.ask) };
   if (v.position !== undefined && position?.line !== row.position?.line) checkLine(refOf(row), position?.line, fields.title, fields.decision);
   checkCopied(p, refOf(row), fields.said, shownOf(fields), shownOf(row));
   if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));

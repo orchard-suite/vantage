@@ -59,6 +59,7 @@ import { isMessageTarget, messageItems } from './messages.ts';
 import { stepPartSql, YES_OPEN } from './sql-rules.ts';
 import { NEWEST_RELEASE } from './showcase-rules.ts';
 import { ranNote, runItems, type RunWork } from './run-work.ts';
+import { movedWords } from './moved-words.ts';
 import { askDropped, backFromProof, mayAskToDrop, nothingLeft } from './request-work.ts';
 
 /** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
@@ -346,7 +347,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       const failed = worked && !tracked ? await sendBack(tx, orgId, def, s, [...new Set(proof.commits.map((c) => c.repository))], proof.checks) : undefined;
       if (failed) {
         const was = s;
-        const data = { type: 'moved', from: s.state, to: failed.to, class: classOf(def, failed.to)!, note: `sent back: ${failed.failed.what}${failed.failed.link ? ` (${failed.failed.link})` : ''}`, proven: failed.at, failed: failed.failed } as const;
+        const data = { type: 'moved', from: s.state, to: failed.to, class: classOf(def, failed.to)!, note: `It came back: ${failed.failed.what}${failed.failed.link ? ` (${failed.failed.link})` : ''}`, proven: failed.at, failed: failed.failed } as const;
         s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${failed.to}: ${failed.failed.what}`, named: await namer(), heard: (x) => told.push({ ...x, actor: HUB }) });
         told.push({ before: was, after: s, data, actor: HUB });
         break;
@@ -357,19 +358,17 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       if (!steps.length) {
         const regrade = s === before ? gradeNow(def, s, proof) : undefined;
         if (regrade) {
-          const data = { type: 'graded', grade: regrade, note: `its proof now earns ${regrade}` } as const;
+          const data = { type: 'graded', grade: regrade, note: 'There is stronger proof now that it is done.' } as const;
           const was = s;
           s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} is done, ${regrade}, by its proof`, named: await namer() });
           told.push({ before: was, after: s, data, actor: HUB });
         }
         break;
       }
-      const summary = proofSummary(proof);
       for (const { to, at: when, approvedBy, skipped } of steps) {
         const was = s;
         const ran = rootOf(def) === 'request' && classOf(def, to) === 'done' ? ranNote(proof.items) : undefined;
-        const why = `${approvedBy?.length ? `approved in the pipeline by ${approvedBy.join(', ')}; ` : ''}${skipped?.length ? `live in production before anyone made ${skipped.join(', ')}; ` : ''}`;
-        const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, ...(ran ? { note: ran, audience: 'public' as const } : { note: `${why}worked out from its proof (${summary})` }), ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
+        const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, ...(ran ? { note: ran, audience: 'public' as const } : { note: movedWords(proof, classOf(def, to) === 'done', approvedBy, skipped) }), ...(when ? { proven: when } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
         s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: await namer(), heard: (x) => told.push({ ...x, actor: HUB }) });
         told.push({ before: was, after: s, data, actor: HUB });
       }
@@ -384,18 +383,13 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
   return changed;
 }
 
-/** What an item's proof holds, in one line, for the note on a move it makes. */
-function proofSummary(proof: Proof): string {
-  return `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}${proof.deployments.length ? `, deployed to ${[...new Set(proof.deployments.map((d) => d.name))].join(', ')}` : ''}${proof.verified.length ? `, verified in pipeline ${proof.verified.map((v) => v.pipeline).join(', ')}` : ''}`;
-}
-
 /** Why the hub made a move its proof did not walk: every line met finishes the work (VAN-3128), and proof passes its check (VAN-3135). */
-const FINISHED = { note: 'every line of its Done when is met', submits: true } as const;
-const SAID = { note: 'a commit says it is done, and its code is out', submits: true } as const;
-const PASSED = { note: 'its proof passed the check: every line of its Done when is ticked with its evidence, its commits landed, and their pipeline is green', submits: false } as const;
-const PASSED_UNLINED = { note: 'it has no Done when to check: it passes on the word of whoever asked for the check', submits: false } as const;
+const FINISHED = { note: 'Everything it had to do is done.', submits: true } as const;
+const SAID = { note: 'Whoever built it says it is done, and the change is out.', submits: true } as const;
+const PASSED = { note: 'It passed its check: everything it had to do is done, with proof, and its tests pass.', submits: false } as const;
+const PASSED_UNLINED = { note: 'It lists nothing to check, so the word of whoever asked is enough.', submits: false } as const;
 
-const SENT_BACK = { note: 'sent back: every part of it was dropped, so nothing will ship from here', submits: false } as const;
+const SENT_BACK = { note: 'Every part of it was dropped, so it goes back.', submits: false } as const;
 
 /** The hub's own move for an item whose lines and proof say so: a finish, a check passed, or a way back. */
 async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: string, proof: Proof, told: Appended[], named: (x: ItemState) => ReturnType<typeof namedBy>, why: { readonly note: string; readonly submits: boolean }): Promise<ItemState> {
@@ -423,7 +417,7 @@ async function linesMet(tx: Db, s: ItemState, said = false): Promise<boolean> {
 /** Whether an agent's live run is on an item no commit names yet: the run may still land one (VAN-3153), so the hub reports nothing done for it. */
 const mayLand = (s: Pick<ItemState, 'claim'>, proof: Proof): boolean => !proof.commits.length && heldNow({ holders: [], claim: s.claim }) && !!s.claim?.agentId;
 
-const NOTHING_TO_SHIP = 'nothing to ship: no commit names it';
+const NOTHING_TO_SHIP = 'Finished. It changed no code, so nothing had to be released.';
 
 /**
  * The states an item past its check walks to done when it has nothing to

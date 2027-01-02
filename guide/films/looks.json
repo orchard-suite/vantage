@@ -939,9 +939,9 @@
     "height": 632
   },
   "pictures/inbox-answer.webp": {
-    "look": "86c088c1c0aa80a0",
+    "look": "8280908088888ca0",
     "width": 369,
-    "height": 944
+    "height": 900
   },
   "pictures/inbox-approve.webp": {
     "look": "8495c8c080808290",
@@ -954,9 +954,9 @@
     "height": 480
   },
   "pictures/inbox-do.webp": {
-    "look": "88888084e2c2a290",
+    "look": "8088d0a682a2a090",
     "width": 369,
-    "height": 931
+    "height": 735
   },
   "pictures/inbox-frees.webp": {
     "look": "c888a481f0c8e1e2",
@@ -964,7 +964,7 @@
     "height": 479
   },
   "pictures/inbox-list.webp": {
-    "look": "95c2c08280808080",
+    "look": "95c2c08280a8a0c0",
     "width": 460,
     "height": 500,
     "marks": [
@@ -982,13 +982,13 @@
       },
       {
         "dot": [
-          0.2716,
+          0.2572,
           0.233
         ],
         "of": {
           "x": 0.2016,
           "y": 0.223,
-          "w": 0.028700000000000003,
+          "w": 0.014300000000000007,
           "h": 0.021999999999999992
         }
       },
@@ -1874,7 +1874,7 @@
     "look": "0d61213127b60000"
   },
   "pictures/practices/answer-a-question.json": {
-    "look": "0f82828282060604"
+    "look": "0f82828080820200"
   },
   "pictures/practices/answer-a-request.json": {
     "look": "0f020202000e0e02"
@@ -2000,7 +2000,7 @@
     "look": "5a00001292000040"
   },
   "pictures/practices/snooze-a-card.json": {
-    "look": "0f0a089899989899"
+    "look": "0f0a0898989a9898"
   },
   "pictures/practices/star-a-document.json": {
     "look": "0d81010181018181"
@@ -2121,19 +2121,19 @@
     "height": 160
   },
   "pictures/question-card.webp": {
-    "look": "808080d480888080",
+    "look": "8088808080808080",
     "width": 638,
-    "height": 430
+    "height": 576
   },
   "pictures/question-more.webp": {
-    "look": "8080a09080808080",
+    "look": "828080a080809080",
     "width": 638,
-    "height": 737
+    "height": 748
   },
   "pictures/question-step.webp": {
-    "look": "808181c02b80c381",
+    "look": "818181c10ba00381",
     "width": 638,
-    "height": 413
+    "height": 343
   },
   "pictures/record-body.webp": {
     "look": "008820c000408200",
@@ -3299,7 +3299,7 @@
     ]
   },
   "pictures/today-asks.webp": {
-    "look": "8206d5818a928692",
+    "look": "8206d581a2828692",
     "width": 592,
     "height": 400,
     "marks": [
@@ -3329,11 +3329,11 @@
       },
       {
         "dot": [
-          0.8611,
+          0.8581,
           0.6353
         ],
         "of": {
-          "x": 0.723,
+          "x": 0.72,
           "y": 0.6028,
           "w": 0.10599999999999998,
           "h": 0.06499999999999995

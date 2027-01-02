@@ -106,7 +106,7 @@ function threadText(t: Thread, n: Names, request: boolean, publicly: boolean): s
   const [first, ...rest] = t.said;
   const id = (s: Saying): string => `(note ${s.event.position}${s.edited ? ', edited' : ''}`;
   const group = groupOf(t);
-  const stands = group === 'open' ? `, open: waits on ${n.waits(t)}` : group === 'settled' ? ', settled' : '';
+  const stands = group === 'open' ? `, open: waits on ${n.waits(t)}` : group === 'settled' ? ', settled' : group === 'work' ? ', for whoever works it next' : '';
   const outcome = t.settled?.outcome;
   return [
     `### ${clockOf(timeOf(first!.event))} ${n.who(first!.event)} ${id(first!)}${request && !publicly ? `, ${first!.audience}` : ''}${stands})\n\n${wordsOf(first!, publicly)}${n.mailed(first!)}`,

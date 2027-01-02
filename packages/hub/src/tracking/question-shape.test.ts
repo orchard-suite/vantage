@@ -6,7 +6,8 @@ import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { put } from './write.ts';
-import { answerQuestion, ask, cardOf, namesChoices } from './questions.ts';
+import { answerQuestion, ask, cardOf } from './questions.ts';
+import { namesChoices } from './ask-shape.ts';
 import { eventWhat } from './event-text.ts';
 import { askTitle } from './question-shape.ts';
 
@@ -57,7 +58,7 @@ describe('the ask', () => {
     const { t, agent } = await seeded();
     const said = async (shape: Parameters<typeof ask>[5], key: string) => (await refusal(ask(t.ctx, agent, 'ADA-1', 'How long should a price live?', key, shape))).message;
     expect(await said({ why: WHY, choices: [DAY, WEEK] }, 'b1')).toContain('a question has a header');
-    expect(await said({ header: 'Cache life', choices: [DAY, WEEK] }, 'b2')).toContain('says why it is asked now');
+    expect(await said({ header: 'Cache life', choices: [DAY, WEEK] }, 'b2')).toContain('says what led here (why)');
     expect(await said({ header: 'Cache life', why: WHY }, 'b3')).toContain('or says words: true');
     expect(await said({ header: 'Cache life', why: WHY, choices: [{ ...DAY, pick: false, because: undefined }, WEEK] }, 'b4')).toContain('marks the choice you would pick');
     expect(await said({ header: 'Cache life', why: WHY, choices: [{ ...DAY, because: undefined }, WEEK] }, 'b5')).toContain('says why you pick it');
@@ -79,7 +80,7 @@ describe('the ask', () => {
     expect((await refusal(ask(t.ctx, agent, 'ADA-1', 'Shall I go on to the next part?', 'k1', WORDS))).message).toContain('pick, write your pick as a note on the item, and go on');
     expect((await refusal(ask(t.ctx, agent, 'ADA-1', 'May the cache break the rule?', 'k2', { ...WORDS, asks: 'ruling' }))).message).toContain('a ruling names the record or the item');
     expect((await refusal(ask(t.ctx, agent, 'ADA-1', 'East or west?', 'k3', { ...WORDS, asks: 'choice' }))).message).toContain('a choice sends the answers');
-    expect((await refusal(ask(t.ctx, agent, 'ADA-1', 'How long?', 'a5', { header: 'A header far longer than forty characters', why: 'The work waits on it.', words: true, asks: 'yours' }))).message).toContain('header');
+    expect((await refusal(ask(t.ctx, agent, 'ADA-1', 'How long?', 'a5', { header: 'A header that runs on and on, far past the eighty characters one plain line may hold', why: 'The work waits on it.', words: true, asks: 'yours' }))).message).toContain('header');
     // The HTTP verb refuses the old bare labels with the shape.
     const ada = await t.bearer('ada');
     const old = await t.json('/api/v1/items/ADA-1/move', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ ask: 'Which?', options: ['Blue', 'Green'], header: 'A question', why: 'The work waits on it.', words: true }) });

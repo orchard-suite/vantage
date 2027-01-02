@@ -20,7 +20,7 @@ export function publicCard(p: Pick<Principal, 'userId' | 'teamIds'>, f: Pick<Fou
   const q = questionFor({ questions: mine }, p);
   if (!q) return undefined;
   // What the hub writes for the team stays with the team; an approver's question is written for them, whole.
-  const { before, silent, start: _start, ...said } = cardOf(q);
+  const { before, silent, start: _start, detail: _detail, first: _first, ...said } = cardOf(q);
   const steps = q.step ? stepsFor({ questions: mine }, p) : [];
   return { ...said, id: q.id, ...(steps.length ? { steps } : {}), api: `/api/v1/items/${encodeURIComponent(key)}/answer`, ...(q.approval ? { ...(before ? { before } : {}), ...(silent ? { silent } : {}) } : { pictures: true as const }) };
 }

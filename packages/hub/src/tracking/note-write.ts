@@ -38,6 +38,8 @@ export interface NoteInput {
   readonly replaces?: number | undefined;
   /** It answers a notice the hub sent its writer of a request, by a reply (VAN-3155): whoever reads the request may say it. */
   readonly replied?: true | undefined;
+  /** Who it is for, on an agent's note: the people of the item, or whoever works it next. */
+  readonly reader?: 'person' | 'agent' | undefined;
   /** People outside the request it is sent to by mail, each by address or by their id here (VAN-3155 point 10): it stays a note for the team. */
   readonly sendTo?: readonly string[] | undefined;
   /** The journal wrote it from a day that names the item by key. */
@@ -97,6 +99,6 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
     const sent = await keepMails(tx, p.orgId, before!.id, mails);
     const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
     const who = audience === undefined ? '' : audience === 'public' ? ', public: whoever reads it in public reads this too' : `, for the team${sent.length ? `, by mail to ${mails.join(', ')}` : ''}`;
-    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(audience === 'public' ? { audience } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(input.reader ? { reader: input.reader } : {}), ...(audience === 'public' ? { audience } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }

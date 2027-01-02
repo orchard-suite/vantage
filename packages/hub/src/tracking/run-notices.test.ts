@@ -134,7 +134,7 @@ describe("a run's notices", () => {
     expect(d.took).toHaveLength(2);
     expect(d.took[1]).toMatchObject({ text: 'Send an email, to The leads', links: [{ url: expect.stringContaining(`#ask-${act.id}`) }] });
     expect(d.took[1]!.actions).toBeUndefined();
-    expect((await told(ada)).map((n) => n.title)).toEqual(['The run of ADA-1 asks you: Cache the prices', 'The run of ADA-1 waits for your Send: Cache the prices']);
+    expect((await told(ada)).map((n) => n.title)).toEqual(['The agent on ADA-1 asks you: Cache the prices', 'The agent on ADA-1 waits for your Send: Cache the prices']);
     expect(await told(bob)).toEqual([]);
   });
 
