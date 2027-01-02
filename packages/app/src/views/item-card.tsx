@@ -235,7 +235,7 @@ function MoveNote({ api, o, label, close }: { readonly api: string; readonly o: 
 }
 
 /** The card, on the item's page and in the chat that started its run (chat/timeline/run-panel.tsx), where no title is changed. */
-export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?: Title }) {
+export function ItemCard({ m, title, foot }: { readonly m: ItemModel; readonly title?: Title; /** What the card holds under all it says: where the work sits (item-crossing.tsx). */ readonly foot?: ReactNode }) {
   const c = m.card;
   useOnPage('item', m.key);
   const w = useWrite();
@@ -427,7 +427,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
   const marks = m.code || m.showcaseAsk?.asked;
   const rows = line && !all ? [] : c.rows;
   // All it says fits beside its one button.
-  const slim = !!line && line.dot === 'ready' && bar.length === 1 && !line.under.length && !c.note && !c.ends.length && !marks && !m.charting && !panel && !starts.ask && !ask.form && !own && !rows.length;
+  const slim = !!line && (foot ? bar.length > 0 : line.dot === 'ready' && bar.length === 1) && !line.under.length && !c.note && !c.ends.length && !marks && !m.charting && !panel && !starts.ask && !ask.form && !own && !rows.length;
   const head = (
     <>
       {line ? (
@@ -480,7 +480,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
   );
   const card = (
     <MovedFoot value={setBelow}>
-    <section className={`nw${epic ? ' epic' : ' one'}${slim ? ' slim' : ''}${c.row ? ' row' : ''}${bare ? ' bare' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
+    <section className={`nw${epic ? ' epic' : ' one'}${slim ? ' slim' : ''}${foot ? ' crossed' : ''}${c.row ? ' row' : ''}${bare ? ' bare' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
       {c.row ? (
         <div className="nw-row">
           <div className="nw-rt">{head}</div>
@@ -555,6 +555,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
         </div>
       )}
       {c.last ? <EpicLast rows={c.last} /> : null}
+      {foot}
     </section>
     </MovedFoot>
   );

@@ -5401,8 +5401,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for. It never takes one back: it says a step may not be needed and
   notes whoever asked.
   The top of an item's page is three lines over its card (VAN-5084): its
-  type, priority, and size; its title; and what it is part of. The card is
-  a dot and one line, with its buttons under it. Start on work that
+  type, priority, and size; its title; and what it is part of, which one
+  piece of work says inside its card instead (`web/item-crossing.ts`). The
+  card is a dot and one line, with its buttons under it. Start on work that
   something blocks starts everything unstarted in its way, in order, with
   the item last (`startChain`, `tracking/start-first.ts`): each keeps its
   waits, so each begins when the one before it is done. Start this one
@@ -6592,7 +6593,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   checklist with a meter and each met line's proof under it; the work
   itself; and then its notes (what is open, what was settled, the rest, the
   agent's turns and runs, then its history), links, fields, and files. The trail of what it is
-  part of names each step by its title. Every date and time reads on the
+  part of names each step by its title. The page of one piece of work (an
+  item with no parts) shows where it sits inside its card, as lines that
+  cross at the item: its epic, each feature it names, and what comes
+  before and after it. What shipped stands at the left and what has not at
+  the right, one square for each item the reader may open. A feature's
+  line names its product and opens the feature and its guide. Every item
+  that names the feature counts, whatever epic it is in
+  (`tracking/feature-keys.ts`). Its words fill the page's width, with Done
+  when beside them where there is room. Every date and time reads on the
   hub's clock, and every sentence is worked out from what the hub keeps.
 - **Item notices.** An item event becomes a notification for the people
   the item names for it, stored on the workspace and sent to Dispatch

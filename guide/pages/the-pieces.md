@@ -25,7 +25,7 @@ Open any item. Its top says where it belongs.
 ![The top of an item, with its key, its epic, and its owner numbered](pictures/start-pieces.webp)
 
 1. Its **key** is at the end of the line at the very top, after the spaces it is in and its kind. `BCN-38` is item 38 of the space whose code is BCN.
-2. **Part of** names the epic it belongs to, and how much of that epic is done.
+2. **Epic** names the larger piece of work it belongs to. Each small square beside it is one more item of that epic: green is shipped, blue is under way, and an outline is still to do.
 3. **Owner** is the one person who answers for it.
 
 ## Follow one piece of work through

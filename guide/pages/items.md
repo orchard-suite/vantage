@@ -2,8 +2,8 @@
 
 ![An item's page, with its six parts numbered](pictures/item-page.webp)
 
-1. **What it is**: a bug, a feature, or another kind of work, then how much it matters and its size. Under the title you see what it is part of.
-2. **What is happening**, in one line, and the button for the next step.
+1. **What it is**: a bug, a feature, or another kind of work, then how much it matters and its size.
+2. **What is happening**, in one line, and the button for the next step. Under it you see [where the work sits](#see-where-it-sits).
 3. **What the work is**, and why it matters.
 4. [Done when](view:proof): the list of what must be true at the end.
 5. [Notes](view:comments): what people and agents said, with what is still open first. **History**, under them, is everything that happened to the item.
@@ -12,6 +12,21 @@
 ![From an ask to the proof that it is done](view:slides-an-item)
 
 Every item also has a **key**, here `PAY-101`. Say the key to a teammate, or type it in search, to get to the item.
+
+## See where it sits
+
+The box at the top shows the work around this item. Each small square is one piece of work.
+
+![Where an item sits: its epic, the feature it changes, and what comes before and after it](pictures/item-crossing.webp)
+
+1. **The column in the middle** is this item.
+2. **Epic** is the bigger work it is part of. Work that shipped is at the left. Work that is under way or still to do is at the right.
+3. **Changes this part** names the feature the item changes, with every other item on that feature. **Open it** takes you to the feature, and **Read its guide** tells you how it works.
+4. **What comes before and after** names what this item waits on, at the left, and what waits on it, at the right.
+
+A green square shipped, a blue square is under way, and an empty square is still to do. Hold the pointer over a square to read its title. Press it to open that item.
+
+You see only the lines that the item has. An item with no epic, no feature, and nothing to wait for shows none of them.
 
 ## Have it summed up
 

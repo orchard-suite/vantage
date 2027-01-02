@@ -63,7 +63,7 @@ function Sited({ place }: { readonly place: NonNullable<ItemModel['place']> }) {
 }
 
 /** The picker: the program's features that hold the words, each one a toggle; a domain alone while no feature fits. */
-function Picker({ item, place, close }: { readonly item: string; readonly place: NonNullable<ItemModel['place']>; readonly close: () => void }) {
+export function Picker({ item, place, close }: { readonly item: string; readonly place: NonNullable<ItemModel['place']>; readonly close: () => void }) {
   const w = useWrite();
   const [q, setQ] = useState('');
   const [offer, setOffer] = useState<Offer | null>(null);

@@ -1,8 +1,9 @@
 /**
  * The page of one tracked item (VAN-5017, VAN-5084), as item-model.ts lays
- * it out. Its head is three lines (item-title.tsx): what it is, its title,
- * and what it is part of. Under it one card says where it stands, what is
- * in its way, and what to do next, and holds every act; Summarize, in the
+ * it out. Its head says what it is and its title (item-title.tsx), and for
+ * work with parts what it is part of. Under it one card says where it stands, what is
+ * in its way, and what to do next, holds every act, and for work with no
+ * parts draws where it sits (item-crossing.tsx); Summarize, in the
  * head, opens Sprout's words above it (item-summary.tsx). Then the work: what it is, its parts in the order they run, and
  * its Done when. Everything else folds to one line each (the rest of what
  * was written, what is for the agent, files, where its commits went, how it was
@@ -29,6 +30,8 @@ import type { Rests } from '../../../hub/src/web/rests.ts';
 import type { NamedList } from '../../../hub/src/identity/linked.ts';
 import { DoneWhen } from './item-done-when.tsx';
 import { Parts } from './item-parts.tsx';
+import { Crossing, crosses } from './item-crossing.tsx';
+import { Words, type Section } from './item-words.tsx';
 import { ItemTeams } from './item-teams.tsx';
 import { EpicAbout } from './item-epic.tsx';
 import { Alignment, Frontier, Insight, Standing, Steps } from './item-sections.tsx';
@@ -41,6 +44,21 @@ import { ParentLine } from './item-lead.tsx';
 import { NoBody } from './item-write-body.tsx';
 import { CameFrom } from '../frame/comments/came-from.tsx';
 import { Rail } from './item-rail.tsx';
+
+/** Words that come drawn as HTML; the one place this page takes them in as they are. */
+const Prose = ({ html }: { readonly html: string }) => <div className="rec-body" dangerouslySetInnerHTML={{ __html: html }} />;
+
+/** A section's place on the page, for a link to it. */
+const anchorOf = (id: string): string => id.replace(':', '-');
+
+/** One section of what was written, under its own heading; a brief line says a list's count alone. */
+function Written({ s, shown, brief }: { readonly s: Section; readonly shown?: boolean; readonly brief?: boolean }) {
+  return (
+    <Fold id={s.id} anchor={anchorOf(s.id)} title={s.title} n={s.n} right={brief && s.n ? undefined : s.first} {...(shown ? { shown } : {})}>
+      <Prose html={s.html} />
+    </Fold>
+  );
+}
 
 /** Whose words the body holds, over them, when someone other than the reader wrote it: their "I" is never read as the reader's own (VAN-5039). */
 function Whose({ m }: { readonly m: ItemModel }) {
@@ -59,14 +77,11 @@ function Lead({ m }: { readonly m: ItemModel }) {
       <section className="oi-lead" aria-label={m.proposal ? 'Why this came up' : 'The work'}>
         {m.proposal ? <h2>Why this came up</h2> : null}
         <Whose m={m} />
-        <div className="rec-body" dangerouslySetInnerHTML={{ __html: b.lead.html }} />
+        <Prose html={b.lead.html} />
       </section>
     );
   return b.sections.length ? <Whose m={m} /> : null;
 }
-
-/** A section's place on the page, for a link to it. */
-const anchorOf = (id: string): string => id.replace(':', '-');
 
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; readonly ask?: RequestSide | undefined; readonly named?: NamedList | undefined; readonly rests?: Rests | undefined }) {
@@ -75,19 +90,18 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
   const { onClick, viewer } = useFileViewer(m.files.flatMap((f) => (f.preview ? [{ name: f.name, href: f.href, preview: f.preview }] : [])));
   const runs = m.agents?.runs;
   const work = m.body?.kind === 'work' ? m.body : undefined;
+  // A piece of work with no parts: its card draws where it sits, and its words stand beside its Done when.
+  const one = !!m.crossing;
+  const crossed = crosses(m);
   // Nobody wrote what the work is: one line asks for it, after the parts of a parent, which say more than it does.
   const unwritten = work && !work.lead && !work.sections.length && !work.agent ? <NoBody item={m.days.edit ? m.key : undefined} /> : null;
   // What was written past its first words, each a fold.
   const written = (
     <>
-      {work?.sections.map((s) => (
-        <Fold key={s.id} id={s.id} anchor={anchorOf(s.id)} title={s.title} n={s.n} right={s.first}>
-          <div className="rec-body" dangerouslySetInnerHTML={{ __html: s.html }} />
-        </Fold>
-      ))}
+      {one ? null : work?.sections.map((s) => <Written key={s.id} s={s} brief />)}
       {work?.agent ? (
-        <Fold id="agent" title="For the agent">
-          <div className="rec-body" dangerouslySetInnerHTML={{ __html: work.agent.html }} />
+        <Fold id="agent" title="For the agent" {...(one ? { n: work.agent.n, right: work.agent.first } : {})}>
+          <Prose html={work.agent.html} />
         </Fold>
       ) : null}
     </>
@@ -98,21 +112,21 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
   const under = m.frontier?.groups.reduce((n, g) => n + g.rows.length, 0);
   return (
     <>
-      <div className="case item-case" onClick={onClick}>
-<ItemTitle m={m} title={title} acts={summary.button} under={m.partOf ? <ParentLine p={m.partOf} /> : null} />
+      <div className={one ? 'case item-case one-work' : 'case item-case'} onClick={onClick}>
+        <ItemTitle m={m} title={title} acts={summary.button} under={m.partOf && !m.crossing?.epic ? <ParentLine p={m.partOf} /> : null} />
         <div className="oi-cols">
           <div className="oi-main">
             <LockNote m={m} />
             {summary.panel}
-            <ItemCard m={m} title={title} />
+            <ItemCard m={m} title={title} foot={crossed ? <Crossing m={m} /> : undefined} />
             {ask?.jobs ? <JobsThatDoIt jobs={ask.jobs} /> : null}
             {m.from ? <CameFrom f={m.from} /> : null}
             {/* A request that shipped says its words on its card, beside what they got. */}
-            {m.got || epic ? null : <Lead m={m} />}
+            {one ? <Words m={m} lead={m.got ? null : <>{unwritten}<Lead m={m} /></>} sections={work?.sections ?? []} written={(s, shown) => <Written key={s.id} s={s} shown={shown} />} /> : m.got || epic ? null : <Lead m={m} />}
             {ask?.own ? <OwnRequestActs key={`${ask.own.title}-${ask.own.open}`} own={ask.own} /> : null}
-            {m.parts || m.got ? null : unwritten}
+            {one || m.parts || m.got ? null : unwritten}
             {m.goal ? <GoalSection g={m.goal} /> : null}
-            <Parts m={m} />
+            {one ? null : <Parts m={m} />}
             <ItemTeams m={m} />
             {epic && (work?.lead || holds.length) ? (
               <EpicAbout lead={work?.lead?.html} whose={<Whose m={m} />} holds={holds}>
@@ -120,8 +134,8 @@ export function ItemCase({ m, ask, named, rests }: { readonly m: ItemModel; read
                 <DoneWhen m={m} />
               </EpicAbout>
             ) : null}
-            {m.parts ? unwritten : null}
-            {epic ? null : <DoneWhen m={m} />}
+            {m.parts && !one ? unwritten : null}
+            {epic || one ? null : <DoneWhen m={m} />}
             <div className="oi-folds">
               {epic ? null : written}
               {m.files.length ? (

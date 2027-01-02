@@ -21,7 +21,7 @@
 import { startingWords } from '@vantage/layout';
 import { runHref, waitWords } from '../floor/words.ts';
 import { sentenceOf, titleOf } from '../tracking/card-box.ts';
-import type { AskCard, QuestionCard } from '../tracking/questions.ts';
+import type { AskCard } from '../tracking/questions.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
 import { agentSays, agentShort } from '../auth/agent-shown.ts';
@@ -33,7 +33,7 @@ import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
 import { blockedBtns, inLineLine, knowLines, LANDED, readyLine, startingLine, waitsLine, type CardLine } from './item-card-line.ts';
 import { waitOnIt } from './go-words.ts'; import { backCard, stoppedCard, wakingCard } from './item-back.ts';
-import { ended, num, nth, on, plural, shapes, since, WORDS } from './item-card-words.ts';
+import { asksOf, ended, num, nth, on, plural, shapes, since, WORDS } from './item-card-words.ts';
 import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
 import { todoOf } from './item-todo.ts'; import { askedCard, deskCard, deskFirst } from './item-desk.ts';
 
@@ -228,13 +228,6 @@ const heldWords = (n: number): string => `Started work is held up: ${waitOnIt(n)
 /** Everything in its way is work, which a start carries: no answer, approval, or day. */
 const onlyWork = (m: ItemFacts): boolean => (m.blockers?.steps ?? []).every((x) => x.id.startsWith('w:') && !x.card);
 
-/** What several open asks come to: the answers they need, and the steps. */
-function asksOf(cards: readonly QuestionCard[]): string {
-  const steps = cards.reduce((n, q) => n + (q.step ? (q.steps?.length ?? 1) : 0), 0);
-  const answers = cards.filter((q) => !q.step).length;
-  return [...(answers ? [answers === 1 ? 'an answer' : `${num(answers).toLowerCase()} answers`] : []), ...(steps ? [steps === 1 ? 'a step' : `${num(steps).toLowerCase()} steps`] : [])].join(' and ');
-}
-
 /** The one answer: the card the page draws. */
 export function oneCard(m: ItemFacts): OneCard {
   const runs = m.agents?.runs;
@@ -395,6 +388,8 @@ export function oneCard(m: ItemFacts): OneCard {
     if (m.got) return { at: 'got', pill: ['Shipped', 'ready'], say: 'What you asked for is live.', bar: [mv(backMv, 'plain', 'This is not what I meant')], ends: 'none' };
     // 14. It ended: shipped, done on a word, or dropped.
     const h = m.hero;
+    // One piece of work says it in one line: what was met stands on its Done when, and a move back in the menu.
+    if (h?.look === 'certified' && m.crossing) return { at: 'shipped', row: worked, pill: ['Done', 'done'], say: `${m.state.text} ${m.since}${h.commits ? `, in ${plural(h.commits, 'commit')}` : ''}.`, bar: [], ends: 'none' };
     if (h?.look === 'certified') return { at: 'shipped', row: worked, pill: ['Done', 'done'], say: h.head, say2: h.line, nums: h.facts, bar: [mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'word') return { at: 'word', row: worked, pill: ['Done', 'ready'], say: m.findProof ? 'Done, on your word.' : "Done, on someone's word.", say2: h.line, bar: [m.findProof ? { kind: 'proof', tone: 'primary' } : undefined, mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'unproven') {
