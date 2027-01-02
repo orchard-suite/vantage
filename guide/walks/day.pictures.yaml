@@ -86,7 +86,7 @@ pictures:
   - name: inbox-answer
     at: /inbox
     size: {width: 1300, height: 1400}
-    steps: [{press: 'text "Keep the old lines?"'}]
+    steps: [{press: 'text "Should a team that takes over a topic keep its old rules?"'}]
     of: ['css #desk-stage .sg-head', 'css #desk-stage .iq']
     pad: 14
   - name: inbox-do
@@ -105,7 +105,7 @@ pictures:
   - name: inbox-frees
     at: /inbox
     size: {width: 1300, height: 2000}
-    steps: [{press: 'text "Keep the old lines?"'}, {press: 'text "What it frees" in css #desk-stage'}]
+    steps: [{press: 'text "Should a team that takes over a topic keep its old rules?"'}, {press: 'text "What it frees" in css #desk-stage'}]
     of: 'css #desk-stage .sg-folds'
     pad: 10
   - name: inbox-upkeep

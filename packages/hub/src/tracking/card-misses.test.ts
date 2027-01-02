@@ -14,7 +14,9 @@ import { membersOf, namedBy } from './gate.ts';
 import { ask, hubAsksOf } from './questions.ts';
 import { stateById } from './store.ts';
 import { put } from './write.ts';
+import { cardTurn } from '../desk/card-pass.ts';
 import { backlogCounts, titleTurn } from '../desk/title-pass.ts';
+import type { ModelProvider } from '../revise/provider.ts';
 import { titleJudgeSetting, writeTitleJudge, type JsonAsk } from '../writing/title-judge.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -47,8 +49,8 @@ describe('misses on cards', () => {
     // The agent asks twice; one ask is refused as written, and nothing of it reaches a person.
     await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', SHAPE);
     await ask(t.ctx, agent, 'ADA-2', 'Which page shows the prices?', 'a2', { ...SHAPE, header: 'Page' });
-    expect(ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a3', { header: 'Region' })).rejects.toThrow('a question says why');
-    expect(await writerMisses(t.ctx.db, org)).toEqual([{ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 1, by: { explain: 0, 'question-back': 0, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 }, items: ['ADA-1'] }]);
+    expect(ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a3', { header: 'Region' })).rejects.toThrow('a question says what led here (why)');
+    expect(await writerMisses(t.ctx.db, org)).toEqual([{ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 1, by: { explain: 0, 'question-back': 0, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0, 'cold-write': 0 }, items: ['ADA-1'] }]);
 
     // The person leaves a card for a conversation: the question stays open, and the card's writer takes the miss.
     const id = await cardId('ADA-2');
@@ -66,40 +68,54 @@ describe('misses on cards', () => {
 
     const [top, ...rest] = await writerMisses(t.ctx.db, org);
     expect(rest).toEqual([]);
-    expect(top).toEqual({ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 2, by: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 }, items: ['ADA-1', 'ADA-2'] });
+    expect(top).toEqual({ writer: { kind: 'agent', name: 'claude-code on laptop-1' }, questions: 2, misses: 2, by: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0, 'cold-write': 0 }, items: ['ADA-1', 'ADA-2'] });
     // The telemetry reads the same week by kind of writer: questions beside misses, so a board draws misses per hundred, and the reading each asked (VAN-0028).
     expect(await cardMeasures(t.ctx.db)).toEqual([
-      { org, writer: 'agent', questions: 2, words: expect.any(Number), misses: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 } },
-      { org, writer: 'hub', questions: 1, words: 146, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } },
+      { org, writer: 'agent', questions: 2, words: expect.any(Number), misses: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0, 'cold-write': 0 } },
+      { org, writer: 'hub', questions: 1, words: 146, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0, 'cold-write': 0 } },
     ]);
     // The insight names that writer.
     const found = cardMisses.detect(await gatherFacts(t.ctx.db, org));
     expect(found.map((f) => f.title)).toEqual(['An agent wrote the most questions people could not act on this week']);
   });
 
-  test("the daily cold reader reads each open card an agent wrote once, and one that fails counts against its writer (VAN-0014 point 5)", async () => {
-    const { t, ada, agent, cardId } = await world();
-    const lead = await t.bearer('lead', { admin: true });
+  test("the card pass reads each open card an agent wrote once, says an unclear one again with both wordings kept, and leaves a card alone while the judge is down or the card is a person's (VAN-0014 point 5)", async () => {
+    const { t, ada, agent } = await world();
+    const orgId = ada.principal.orgId;
+    const PLAIN = 'Which part of the country should the saved prices sit in?';
+    let down = true;
+    const judged: string[] = [];
+    const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
+    const ai: ModelProvider = {
+      defaultModel: 'claude-haiku-5-5',
+      models: async () => ['claude-haiku-5-5'],
+      ask: async (r) => {
+        if (down) throw new Error('the model API did not answer');
+        // The writer is asked for pieces, and gives each back as it was but the question.
+        if ('pieces' in (r.tool!.schema['properties'] as object)) return { input: { pieces: [...r.prompt.matchAll(/<piece at="([^"]+)"[^>]*>([^<]*)</g)].map(([, at, text]) => ({ at, text: at === 'ask' ? PLAIN : text })) }, usage };
+        judged.push(r.prompt);
+        const ok = r.prompt.includes(PLAIN);
+        return { input: { means: 'Something about a cache', points: [1, 2, 3, 4, 5, 6, 9].map((n) => ({ n, met: ok || n !== 1, ...(ok || n !== 1 ? {} : { words: ['holds the cache'] }) })) }, usage };
+      },
+    };
+    const ctx = { ...t.ctx, ai };
     await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', SHAPE);
-    // A person's own question is not an agent's card.
-    await ask(t.ctx, ada.principal, 'ADA-2', 'Which page shows the prices?', 'a2', { ...SHAPE, header: 'Page' });
-    const unread = async () => (await t.json('/api/v1/cards/unread', { headers: lead.headers })).body['cards'] as { item: string; card: string; text: string }[];
-    const id = await cardId('ADA-1');
-    const cards = await unread();
-    expect(cards.map((c) => [c.item, c.card])).toEqual([['ADA-1', id]]);
-    expect(cards[0]!.text).toContain('Title of the card: Region');
-    expect(cards[0]!.text).toContain('It offers no choices: the reader answers in their own words.');
-    // Only a platform admin reads the day's cards or keeps a verdict.
-    const bob = await t.bearer('bob', { admin: false });
-    expect((await t.json('/api/v1/cards/unread', { headers: bob.headers })).status).toBe(403);
-    const keep = (headers: Record<string, string>, pass: boolean) => t.json('/api/v1/cards/ADA-1/read', { method: 'POST', headers, body: JSON.stringify({ card: id, pass, why: 'The box says nothing of what a typed word would do.' }) });
-    expect((await keep(bob.headers, false)).status).toBe(403);
-    expect((await keep(lead.headers, false)).status).toBe(204);
-    // A card is read once: it is not offered again, and a second verdict changes nothing.
-    expect(await unread()).toEqual([]);
-    expect((await keep(lead.headers, false)).status).toBe(204);
-    expect(await t.ctx.db.query('select miss, writer_kind, writer_name from card_misses')).toEqual([{ miss: 'cold-read', writer_kind: 'agent', writer_name: 'claude-code on laptop-1' }]);
-    expect(await t.ctx.db.query('select pass from card_reads')).toEqual([{ pass: false }]);
+    await ask(t.ctx, ada.principal, 'ADA-2', 'Which page holds the cache?', 'a2', { ...SHAPE, header: 'Page' });
+    // Off, nothing is read; down, the card waits for the judge and is never left unread for good.
+    expect(await cardTurn(ctx, orgId)).toEqual({ read: 0, mended: 0 });
+    await writeTitleJudge(ctx, ada.principal, { on: true }, 'api');
+    const tried = new Map<string, number>();
+    for (let i = 0; i < 4; i++) expect(await cardTurn(ctx, orgId, tried)).toEqual({ read: 0, mended: 0 });
+    down = false;
+    expect(await cardTurn(ctx, orgId, tried)).toEqual({ read: 1, mended: 1 });
+    expect(judged[0]).toContain('Which region holds the cache?');
+    const card = (await findItem(t.ctx, ada.principal, 'ADA-1')).item.questions[0]!;
+    expect([card.text, card.header]).toEqual([PLAIN, 'Region']);
+    expect(await t.ctx.db.query('select was from words_first')).toEqual([{ was: { ask: 'Which region holds the cache?' } }]);
+    expect(await t.ctx.db.query('select miss, writer_name from card_misses')).toEqual([{ miss: 'cold-read', writer_name: 'claude-code on laptop-1' }]);
+    // Once is enough, and a person's own card was never read.
+    expect(await cardTurn(ctx, orgId, tried)).toEqual({ read: 0, mended: 0 });
+    expect(judged.join('\n')).not.toContain('Which page');
   });
   test("the title pass reads a new title from an agent or a proposal by itself, and again when its opening changes; the backlog reads the rest, never a mirror's or another person's (VAN-3150)", async () => {
     const { t, ada, agent } = await world();

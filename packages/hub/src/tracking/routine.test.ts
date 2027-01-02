@@ -216,7 +216,7 @@ describe('undo a run', () => {
     expect(one.labels['size']).toBeUndefined();
     expect(one.links).toEqual([]);
     expect((await findItem(t.ctx, ada.principal, 'ADA-2')).item.title).toBe('Price the cart, taxes too');
-    expect((await read(t.ctx, ada.principal, ['ADA-1#notes'])).text).toContain(`Undid 2 changes run ${run} made here.`);
+    expect((await read(t.ctx, ada.principal, ['ADA-1#notes'])).text).toContain('Undid 2 changes an agent made here.');
     // Undone once, the same changes are never undone again; the one left is undone when named.
     expect((await undoRun(t.ctx, ada.principal, run, {}, 'u3')).line).toContain('nothing to undo');
     const left = /ADA-2@(\d+) changed title/.exec(preview)![1]!;

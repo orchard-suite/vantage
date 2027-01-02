@@ -32,6 +32,7 @@ import { historyModel, type StateText } from './item-history-model.ts';
 import { appNames, type LogRow, type Timeline, type TimelineEntry } from './item-timeline.ts';
 import { turnsOf, type AgentTurns, type TurnEvent } from './item-turns.ts';
 import { nameOf, requestNames } from './people.ts';
+import { firstText } from '../writing/first-words.ts';
 import { namedWords, noteRow, notesSay, shortName, type NotesModel, type NoteWrite, type NoteWriter, type Talked, type Word } from './notes-model.ts';
 
 /** An item's talk, read and named, before the keys in its words are looked up. */
@@ -84,6 +85,7 @@ function wordOf(s: Saying, r: Reading): Word {
     ...(names.length ? { names } : {}),
     ...(d.type === 'answered' ? { answer: chose ? { chose } : {} } : {}),
     ...(s.edited ? { edited: true } : {}),
+    ...(e.first && !s.edited ? { first: e.first } : {}),
     ...(CHANGES.has(d.type) && r.may(e) ? { edit: text } : {}),
     ...(r.request && (d.type === 'noted' || d.type === 'moved') ? { audience: s.audience, ...(s.audience === 'public' && r.asker(e) ? { asker: true as const } : {}) } : {}),
     ...(s.files.length ? { files: s.files } : {}),
@@ -104,6 +106,7 @@ const talked = (t: Thread, r: Reading): Talked => {
     id: String(t.root),
     anchor: noteAnchor(t.root),
     ask: t.ask,
+    ...(t.work ? { work: true as const } : {}),
     said: t.said.map((s) => wordOf(s, r)),
     ...mailTo(t),
     ...(waits ? { waits } : {}),
@@ -137,7 +140,7 @@ const claimsOf = async (ctx: AppContext, itemId: string): Promise<TurnEvent[]> =
 export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Timeline): Promise<ItemTalk> {
   const whole = tl.older === 0;
   const refOf = (e: Pick<TurnEvent, 'agentId' | 'run' | 'actorId'>): AgentRef => ({ agent: e.agentId, run: e.run, user: e.actorId });
-  const [events, held] = whole ? [tl.rows.map((r): TalkEvent => ({ position: Number(r.position), at: new Date(r.at).toISOString(), actorId: r.actor_id, agentId: r.agent_id, run: r.run, hub: isHub(r), data: r.data })), turnEvents(tl.rows)] : await Promise.all([talkOf(ctx.dbRead, f.item.id), claimsOf(ctx, f.item.id)]);
+  const [events, held] = whole ? [tl.rows.map((r): TalkEvent => ({ position: Number(r.position), at: new Date(r.at).toISOString(), actorId: r.actor_id, agentId: r.agent_id, run: r.run, hub: isHub(r), data: r.data, first: firstText(r.was) })), turnEvents(tl.rows)] : await Promise.all([talkOf(ctx.dbRead, f.item.id), claimsOf(ctx, f.item.id)]);
   const threads = threadsOf(events, { ended: isEnded(f) });
   const said = threads.flatMap((t) => [...t.said.map((s) => s.event), ...(t.settled ? [t.settled.by] : [])]);
   const asked = threads.flatMap((t): readonly Owner[] => (t.waits?.on === 'answer' ? t.waits.to : []));

@@ -26,7 +26,9 @@ export type NoteEvent =
       readonly said?: Said;
       readonly from?: string;
       readonly to?: string;
-      /** Who it is for; the team when absent, as on every note from before VAN-3155. */
+      /** On an agent's note: the item's people, or whoever works it next. An agent's note that says neither is for the next worker. */
+      readonly reader?: 'person' | 'agent';
+      /** Which readers see it; the team when absent, as on every note from before VAN-3155. */
       readonly audience?: Audience;
       readonly files?: readonly NoteFile[];
       /** The note or question it answers, by its event's position: always the one that began the thread. */

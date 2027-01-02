@@ -407,7 +407,6 @@ any case, and picks them when the hub's code, the app's, or a case
 changed, so a day main moved is a day they run. `old-who-owns-card` is the
 card that must fail: it fails its case when the judge passes it.
 `bun scripts/cold-eval.ts --text <case>` shows what the judge would read,
-with no model call. After it judged main, the daily run reads the day's
-cards from agents (`scripts/cold-cards.ts`) on the hub the runner is
-signed in to: each open card an agent wrote is judged once, and one that
-fails is a miss against its writer. A fault there is never the run's.
+with no model call. What agents write on a hub is judged by that hub, as
+it is written (`packages/hub/src/writing/words-door.ts`), and never by
+this run.

@@ -27,10 +27,10 @@ const quoted = (name: string | undefined): string => (name && /^[`"]/.test(name)
 
 /** What it says, in plain words for a person: the title names the one record to read, in full, and the line under it names the record that moved. */
 const wordsOf = (s: StaleRef): { title: string; lead: string } => {
-  if (s.why === 'superseded') return { title: `${s.record} still points to a decision that was replaced`, lead: `${s.use} replaced ${s.cited}. Point it to ${s.use}, or keep it if the mention is history.` };
-  if (s.why === 'changed') return { title: `${s.record} may be out of date: a decision it builds on has changed`, lead: `${s.by} changed after ${s.record} was written. Read ${s.by} as it stands and bring ${s.record} in line with it. Set this aside if ${s.record} still holds.` };
-  if (s.why === 'withdrawn') return { title: `${s.record} still lists a related decision that no longer holds`, lead: `${s.cited} was declined or dropped. Take ${s.cited} off its related records, or keep it if the link is history.` };
-  return { title: `${s.record} still says ${quoted(s.cited)}, a name dropped for ${quoted(s.use)}`, lead: `${s.by ? `${s.by} retired it. ` : ''}Rewrite each sentence with ${s.use} where it means the retired idea, or keep it if it means something else, quotes a person, or is history.` };
+  if (s.why === 'superseded') return { title: `${s.record} still points to a decision that was replaced`, lead: 'Point it to the decision that took its place, or keep it if it only tells what happened.' };
+  if (s.why === 'changed') return { title: `${s.record} may be out of date: a decision it builds on has changed`, lead: 'Read the decision that changed, then bring this one in line with it. Set this aside if this one is still right.' };
+  if (s.why === 'withdrawn') return { title: `${s.record} still lists a related decision that no longer holds`, lead: 'Take it off the list, or keep it if it only tells what happened.' };
+  return { title: `${s.record} still says ${quoted(s.cited)}, a name dropped for ${quoted(s.use)}`, lead: `Write ${s.use} where it means the old idea. Keep the old name where it means something else, quotes a person, or tells what happened.` };
 };
 
 /** The finding for one stale reference. */

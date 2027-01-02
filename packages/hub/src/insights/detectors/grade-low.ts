@@ -31,7 +31,7 @@ export const gradeLow: Detector = {
         subject: `job:${g.template}`,
         scope: null,
         title: `The ${g.template} job did its work worse than usual this week`,
-        lead: `A reviewer graded ${g.graded} of its runs since ${g.since} at ${pct(g.grade)}${g.before !== null ? `, against ${pct(g.before)} before` : ''}. Read the job's measures to see which runs, models, or spaces fell.`,
+        lead: `A reviewer checked ${g.graded} pieces of its work since ${g.since} and gave them ${pct(g.grade)}${g.before !== null ? `. Before that it got ${pct(g.before)}` : ''}. The job's page shows which pieces did badly.`,
         severity: g.grade < GRADE_FLOOR ? 'high' : 'medium',
         evidence: [{ line: `${g.graded} runs graded since ${g.since}: ${pct(g.grade)}${g.before !== null ? `; ${g.beforeGraded} in the weeks before: ${pct(g.before)}` : ''}`, address: `jobs/${g.template}` }],
         facts: { since: g.since, grade: Math.floor(g.grade * 10) / 10 },

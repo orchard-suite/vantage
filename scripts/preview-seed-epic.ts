@@ -49,8 +49,8 @@ export async function seedEpics(t: TestApp, call: Call, ada: { readonly headers:
     await set(shipped, 'done', 'done');
     await waits(show, ready[3]!);
     await waits(list, show);
-    await fileStep(t.ctx, ada.principal, pane, { steps: [{ title: 'Roll the pane out to every store', body: 'Open the store console and press Roll out.', needs: 'sign-in', because: 'No tool signs in there as them.', verify: 'The console lists the app as signed in.', blocks: 1, unseen: 'Only the console knows who is signed in.' }] }, `epic-step-${pane}`);
-    await fileStep(t.ctx, ada.principal, floor, { steps: [{ title: 'Upload the screen app and sign in', body: 'Open the screen console, upload the app, and sign in.', needs: 'sign-in', because: 'No tool signs in there as them.', verify: 'The console lists the app as signed in.', blocks: 1, unseen: 'Only the console knows who is signed in.' }] }, `epic-step-${floor}`);
+    await fileStep(t.ctx, ada.principal, pane, { steps: [{ title: 'Roll the pane out to every store', body: 'Open the store console and press Roll out.', needs: 'sign-in', because: 'Only you have the sign-in.', verify: 'The console lists the app as signed in.', blocks: 1, unseen: 'Only the console knows who is signed in.' }] }, `epic-step-${pane}`);
+    await fileStep(t.ctx, ada.principal, floor, { steps: [{ title: 'Upload the screen app and sign in', body: 'Open the screen console, upload the app, and sign in.', needs: 'sign-in', because: 'Only you have the sign-in.', verify: 'The console lists the app as signed in.', blocks: 1, unseen: 'Only the console knows who is signed in.' }] }, `epic-step-${floor}`);
     return { epic: top, ready };
   };
   const paused = await epic('A clerk changes a price at the till, beside the sale');

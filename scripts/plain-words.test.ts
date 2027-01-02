@@ -8,12 +8,13 @@
 import { describe, expect, test } from 'bun:test';
 import { Glob } from 'bun';
 import { join } from 'node:path';
-import { narrates, shownText } from './plain-words.ts';
+import { narrates, shownText, type Shown } from './plain-words.ts';
+import { sourceTexts } from './source-texts.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
-/** Where the words a person reads are written: the app, and the hub's models of its pages and Desk. */
-const SOURCES = ['packages/app/src/**/*.tsx', 'packages/app/src/**/*.ts', 'packages/hub/src/web/**/*.ts', 'packages/hub/src/desk/**/*.ts'];
+/** Where the words a person reads are written: the app, the hub's models of its pages and Desk, its insights, and the files where it writes a card, a notice, or a line of history itself. */
+const SOURCES = ['packages/app/src/**/*.tsx', 'packages/app/src/**/*.ts', 'packages/hub/src/web/**/*.ts', 'packages/hub/src/desk/**/*.ts', 'packages/hub/src/insights/**/*.ts', ...['answer-words', 'came-words', 'event-text', 'explain-words', 'hub-question-lines', 'moved-words', 'notices', 'notify-items', 'run-notices', 'shaken', 'target-notices', 'waited', 'waited-words', 'worked'].map((f) => `packages/hub/src/tracking/${f}.ts`)];
 
 /** Files whose text no person reads in the app: fixtures and demo data. */
 const NOT_SHOWN = [/\/testing\//, /fixture/];
@@ -60,6 +61,11 @@ const EVERYDAY = new Map<string, string>([
   ['packages/app/src/views/control-room/meter.tsx: holds it, not used', 'a tool a person has, never a person on an item (VAN-5048)'],
   ['packages/app/src/views/control-room/source-sheet.tsx: … hold it, … …', 'a tool a person has, never a person on an item (VAN-5048)'],
   ['packages/hub/src/web/admin-pane/sheets.ts: Hold it back', 'keeping an app out of Sprout for everyone, not a person on an item'],
+  ["packages/hub/src/tracking/hub-question-lines.ts: [See the run](https://catalog.example/runs/2).", "a run of an Orrery action, on Orrery's page of that name"],
+  ['packages/hub/src/tracking/waited.ts: … : told its next run', "a write's answer, which the agent that wrote reads"],
+  ['packages/hub/src/insights/detectors/dark-spot.ts: Say only what the code says, tie each claim to its files and commit (guide#evidence-and-what-may-be-stale), and never confirm the page: its owner reads it and does. The insight ends by itself once nothing is missing.', 'the act an agent takes, under the insight\'s section for agents'],
+  ['packages/hub/src/insights/detectors/dark-spot.ts: Draft it: read what `scopes/ … ` holds, its repositories, and its records, then write a page in ` … ` that says what … is for, what it runs, and where to read about each part. …', 'the act an agent takes, under the insight\'s section for agents'],
+  ["packages/hub/src/insights/raise.ts: - Fix it: … Send this one edit with vantage_patch; minor keeps the record's Last updated, and the insight ends by itself on the next run once the record no longer says it.", "the act an agent takes, under the insight's section for agents"],
   ['packages/app/src/views/your-sprout.tsx: Inbox triage, Briefing, and the rest, each with its switch.', "a job's own name"],
 ]);
 
@@ -76,11 +82,22 @@ function sources(globs: readonly string[] = SOURCES): string[] {
   return globs.flatMap((p) => [...new Glob(p).scanSync(ROOT)]).filter((f) => !/\.test\.tsx?$/.test(f) && !NOT_SHOWN.some((r) => r.test(f))).sort();
 }
 
+const read = new Map<string, Shown[]>();
+
+/** A file's shown text, read out of its source once for every test here. */
+function shown(file: string, text: string): Shown[] {
+  const had = read.get(file);
+  if (had) return had;
+  const found = shownText(file, text);
+  read.set(file, found);
+  return found;
+}
+
 describe('plain words', () => {
   test('no hub term shows bare on a page', async () => {
     const found: string[] = [];
-    for (const f of sources()) {
-      for (const s of shownText(f, await Bun.file(join(ROOT, f)).text())) {
+    for (const [f, text] of await sourceTexts(ROOT, sources())) {
+      for (const s of shown(f, text)) {
         const hit = TERMS.find((t) => t.term.test(s.text));
         if (hit && !EVERYDAY.has(`${f}: ${s.text}`)) found.push(`${f}:${s.line} "${s.text}": say ${hit.say}`);
       }
@@ -90,7 +107,7 @@ describe('plain words', () => {
 
   test("no page shows an item's next turn, which the hub words for agents", async () => {
     const found: string[] = [];
-    for (const f of sources()) if (/\bturnOf\b/.test(await Bun.file(join(ROOT, f)).text())) found.push(f);
+    for (const [f, text] of await sourceTexts(ROOT, sources())) if (/\bturnOf\b/.test(text)) found.push(f);
     expect(found).toEqual([]);
   });
 
@@ -100,8 +117,8 @@ describe('plain words', () => {
       const is = narrates(text);
       if (is && !STAYS.some((o) => o.test(text))) found.push(`${at} "${text.trim()}": ${is}; take it out (guide#the-apps-own-words)`);
     };
-    for (const f of sources(SAID)) for (const s of shownText(f, await Bun.file(join(ROOT, f)).text())) check(`${f}:${s.line}`, s.text);
-    for (const f of sources(HELP)) for (const [i, line] of (await Bun.file(join(ROOT, f)).text()).split('\n').entries()) check(`${f}:${i + 1}`, line);
+    for (const [f, text] of await sourceTexts(ROOT, sources(SAID))) for (const s of shown(f, text)) check(`${f}:${s.line}`, s.text);
+    for (const [f, text] of await sourceTexts(ROOT, sources(HELP))) for (const [i, line] of text.split('\n').entries()) check(`${f}:${i + 1}`, line);
     expect(found).toEqual([]);
   });
 

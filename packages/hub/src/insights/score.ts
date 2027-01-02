@@ -105,7 +105,7 @@ export function leftAlone(t: Tally): boolean {
 /** The words a finder turned off carries, on each finding it dismissed and in the notice. */
 export function offReason(about: string, t: Tally): string {
   const left = t.dismissed + t.ignored;
-  return `Turned off: Vantage stopped looking for when ${about}. Of its last ${t.acted + left} findings, people acted on ${t.acted} and dismissed or left ${left} (VAN-3195). An admin turns it on again.`;
+  return `Turned off: Vantage stopped looking for when ${about}. Of its last ${t.acted + left} findings, people acted on ${t.acted} and dismissed or left ${left}. An admin can turn it on again.`;
 }
 
 /** The finders that are off now, by id, with when and why. */

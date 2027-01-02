@@ -94,8 +94,12 @@ export async function listComments(db: Db, subject: CommentSubject, opts: { view
   return db.query<CommentRow>(`select * from comments where ${where} order by created_at`, params);
 }
 
+export const COMMENT_MAX = 10_000;
 /** A comment's words, as a route takes them. */
-export const COMMENT_TEXT = z.string().min(1).max(10_000);
+export const COMMENT_TEXT = z.string().min(1).max(COMMENT_MAX);
+
+/** What a comment's first words are kept under, where the hub said them again (writing/words-door.ts). */
+export const commentKey = (id: string): string => `comment:${id}`;
 
 /** The boxes a new comment points at, as a request names them. */
 export const COMMENT_TARGETS = z.array(z.string().min(1).max(200)).max(50).optional();
@@ -203,6 +207,7 @@ export async function deleteComment(db: Db, log: Logger, actor: Actor, subject: 
   await wantMentioned(db, actor, id);
   const rows = await db.query(`delete from comments where ${column(subject)} = $1 and id = $2 returning id`, [subject.id, id]);
   if (!rows.length) throw notFound('comment');
+  await db.query('delete from words_first where org_id = $1 and key = $2', [actor.orgId, commentKey(id)]);
   await announce(db, subject);
   await audit(db, log, { orgId: actor.orgId, who: actor.who, what: 'comment.delete', surface: actor.surface, target: target(subject), details: { commentId: id, ...(why ? { why } : {}) } });
 }
