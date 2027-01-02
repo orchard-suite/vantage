@@ -13,7 +13,7 @@ import { NEXT_ROUND, type EventData, type EventType, type Owner } from './state.
 import { RULE_SURFACE } from './rules.ts';
 
 /** The events a thread is read from. */
-export const TALK_EVENTS = ['noted', 'note-edited', 'note-retracted', 'note-audience', 'note-settled', 'note-reopened', 'asked', 'reworded', 'answered', 'withdrawn', 'moved', 'measured', 'attested', 'ran', 'claimed', 'run-started'] as const satisfies readonly EventType[];
+export const TALK_EVENTS = ['noted', 'note-edited', 'note-retracted', 'note-audience', 'note-settled', 'note-reopened', 'asked', 'reworded', 'answered', 'withdrawn', 'moved', 'measured', 'attested', 'ran', 'claimed', 'run-started', 'attached'] as const satisfies readonly EventType[];
 
 export interface TalkEvent {
   readonly position: number;
@@ -196,6 +196,10 @@ export function threadsOf(events: readonly TalkEvent[], { ended = false, whole =
         if (t) (t.settled = undefined), (t.again = true);
         break;
       }
+      // A file that came by mail with a note is read after the note's words, and is the note's all the same.
+      case 'attached':
+        if (d.note !== undefined) reword(d.note, (s) => ({ ...s, files: [...s.files, { id: d.fileId, name: d.name }] }));
+        break;
       case 'claimed':
       case 'run-started':
         for (const t of threads.values()) t.unread = false;
@@ -232,7 +236,7 @@ const TALK_MAX = 3000;
 /** An item's talk, oldest first, from its log. */
 export async function talkOf(db: Db, itemId: string): Promise<TalkEvent[]> {
   const rows = await db.query<{ position: string; at: Date; actor_id: string | null; actor_kind: string; agent_id: string | null; run: string | null; surface: string | null; data: EventData }>(
-    `select * from (select position, at, actor_id, actor_kind, agent_id, run, surface, data from item_events e where item_id = $1 and type = any($2::text[]) and (type not in ('moved', 'measured') or data ? 'note') order by position desc limit ${TALK_MAX}) e order by position`,
+    `select * from (select position, at, actor_id, actor_kind, agent_id, run, surface, data from item_events e where item_id = $1 and type = any($2::text[]) and (type not in ('moved', 'measured', 'attached') or data ? 'note') order by position desc limit ${TALK_MAX}) e order by position`,
     [itemId, [...TALK_EVENTS]],
   );
   return rows.map((r) => ({ position: Number(r.position), at: new Date(r.at).toISOString(), actorId: r.actor_id, agentId: r.agent_id, run: r.run, hub: isHub(r), data: r.data }));

@@ -17,6 +17,7 @@ import type { Found } from '../tracking/access.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { mayChangeNote } from '../tracking/note-fix.ts';
 import { noteAnchor } from '../tracking/note-events.ts';
+import { mailStates, type MailState } from '../tracking/note-mail.ts';
 import { isEnded, publicTalk } from '../tracking/note-pages.ts';
 import { inOrder, isHub, talkOf, threadsOf, type Saying, type TalkEvent, type Thread } from '../tracking/note-threads.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
@@ -30,7 +31,7 @@ import type { FileLookup } from './item-files.ts';
 import { historyModel, type StateText } from './item-history-model.ts';
 import { appNames, type LogRow, type Timeline, type TimelineEntry } from './item-timeline.ts';
 import { turnsOf, type AgentTurns, type TurnEvent } from './item-turns.ts';
-import { nameOf } from './people.ts';
+import { nameOf, requestNames } from './people.ts';
 import { namedWords, noteRow, notesSay, shortName, type NotesModel, type NoteWrite, type NoteWriter, type Talked, type Word } from './notes-model.ts';
 
 /** An item's talk, read and named, before the keys in its words are looked up. */
@@ -55,6 +56,8 @@ interface Reading {
   readonly labels: ReadonlyMap<string, string>;
   /** A note says who reads it. */
   readonly request: boolean;
+  /** Where each mail of a note stands, by its id. */
+  readonly mails: ReadonlyMap<string, MailState>;
   /** Said in person by one who asked for the request. */
   readonly asker: (e: TalkEvent) => boolean;
 }
@@ -63,6 +66,9 @@ interface Reading {
 const CHANGES: ReadonlySet<EventData['type']> = new Set(['noted', 'moved', 'measured', 'attested']);
 
 const listOf = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? 'someone') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/** Someone outside a request: the name the hub has for their address, else the whole of it, which tells a vendor from a person here. */
+const outsideName = (address: string): string => requestNames()?.get(address) ?? address;
 
 function wordOf(s: Saying, r: Reading): Word {
   const { event: e } = s;
@@ -81,7 +87,15 @@ function wordOf(s: Saying, r: Reading): Word {
     ...(CHANGES.has(d.type) && r.may(e) ? { edit: text } : {}),
     ...(r.request && (d.type === 'noted' || d.type === 'moved') ? { audience: s.audience, ...(s.audience === 'public' && r.asker(e) ? { asker: true as const } : {}) } : {}),
     ...(s.files.length ? { files: s.files } : {}),
+    ...(d.type === 'noted' && d.sent ? { mailed: d.sent.map((m) => ({ who: outsideName(m.to), state: r.mails.get(m.mail) ?? 'sent' })) } : {}),
+    ...(d.type === 'noted' && d.outside ? { outside: true as const } : {}),
   };
+}
+
+/** The addresses a thread goes to by mail, each once. */
+function mailTo(t: Thread): Pick<Talked, 'mailTo'> {
+  const to = [...new Set(t.said.flatMap((s) => (s.event.data.type === 'noted' ? (s.event.data.sent ?? []).map((m) => m.to) : [])))];
+  return to.length ? { mailTo: to } : {};
 }
 
 const talked = (t: Thread, r: Reading): Talked => {
@@ -91,6 +105,7 @@ const talked = (t: Thread, r: Reading): Talked => {
     anchor: noteAnchor(t.root),
     ask: t.ask,
     said: t.said.map((s) => wordOf(s, r)),
+    ...mailTo(t),
     ...(waits ? { waits } : {}),
     ...(t.settled ? { settled: { by: r.writer(t.settled.by), at: t.settled.by.at, mine: r.mine(t.settled.by), ...(t.settled.outcome ? { outcome: t.settled.outcome } : {}) } } : {}),
     ...(t.replaced ? { replaced: t.replaced } : {}),
@@ -130,18 +145,20 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
   const tokens = tokensIn(threads).filter((x) => !tl.names.has(x) && !x.includes('@'));
   const last = held.findLast((e) => e.agentId && e.data.type === 'claimed');
   const change = !f.locked && !f.managed && !f.bundled;
-  const [more, apps, owners, shown, mayAll] = await Promise.all([
+  const [more, apps, owners, shown, mayAll, mails] = await Promise.all([
     ids.length || tokens.length ? people(ctx, [...ids, ...tokens]) : new Map<string, string>(),
     appNames(ctx, f.item.orgId, ids),
     asked.length ? ownerLabels(ctx.dbRead, asked) : new Map<string, string>(),
     whole ? tl.agents : agentsShown(ctx.dbRead, f.item.orgId, [...said, ...(last ? [last] : [])].filter((e) => e.agentId).map(refOf)),
     change && threads.length ? mayChangeNote(ctx.dbRead, p, f, { actorId: null }) : false,
+    mailStates(ctx.dbRead, said.flatMap((e) => (e.data.type === 'noted' ? (e.data.sent ?? []).map((m) => m.mail) : []))),
   ]);
   const names = new Map([...tl.names, ...more, ...apps]);
   const person = (id: string): NoteWriter => ({ by: 'person', who: names.get(id) ?? 'a person', name: id === p.userId ? 'You' : nameOf(names.get(id) ?? 'A person') });
   const writer = (e: TalkEvent): NoteWriter => {
     const from = e.data.type === 'noted' ? e.data.said : undefined;
     const tracker = tl.tracker ?? 'its tracker';
+    if (e.data.type === 'noted' && e.data.outside) return { by: 'person', who: e.data.outside, name: e.actorId === p.userId ? 'You' : outsideName(e.data.outside) };
     if (from) return { by: 'tracker', who: tracker, name: from.by === p.userId ? 'You' : from.by ? nameOf(names.get(from.by) ?? from.name) : from.name, from: trackerName(tracker) };
     if (e.agentId) {
       const a = shown(refOf(e));
@@ -171,6 +188,7 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
     },
     labels: names,
     request: isRequest(f.kind.definition),
+    mails,
     asker: (e) => !e.agentId && isAsker(f.item, e.actorId),
   };
   const turns = turnsOf(held, !!f.item.claim);
@@ -200,6 +218,7 @@ export async function publicTalkOf(ctx: AppContext, p: Principal, f: Found, stre
     waits: (t) => (t.waits!.on === 'answer' ? { you: true, says: 'Waits on you, on the card above' } : t.waits!.on === 'people' ? { you: true, says: 'Waits on you' } : unanswered(t, reading)),
     labels,
     request: false,
+    mails: new Map(),
     asker: () => false,
   };
   return finish(threads, reading, { entries, older: 0 });
