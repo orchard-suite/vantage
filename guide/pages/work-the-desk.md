@@ -113,9 +113,9 @@ When they reply to the email, their words and files come into the same thread. Y
 
 1. Who the note went to. If an email did not go out, this line says so.
 2. What they answered, and the file they sent.
-3. What you can do next. **Reply by email** writes to them again. **Reply** is for your team only.
+3. What you can do next. **Reply by email** writes to them again. **Reply** writes to your team.
 
-Only your team reads this thread. The person who asked does not see it.
+This thread is a note for your team. It is not sent to the person who asked.
 
 Did you, or an agent, already write the note for the team? Press it, then **More**, then **Send by email**. You can change the words first.
 

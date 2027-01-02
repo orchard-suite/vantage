@@ -161,6 +161,8 @@ describe('plain words', () => {
       'Only your team reads it, and it stays with the request.',
       'A note for the team is read only by your team.',
       'The person who asked never sees a note that is for the team.',
+      'Only your team reads this thread. The person who asked does not see it.',
+      'What they answer comes back here, and the asker sees none of it.',
       'Only members of Ledger see it now.',
       'Exact words. Only the people who decided this see them.',
       'Only the person whose agent asked can read it there, for a short time.',
