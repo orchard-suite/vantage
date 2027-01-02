@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.213.6](https://github.com/orchard-suite/vantage/compare/v11.213.5...v11.213.6) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** take runner 24.7.1 ([d82779a](https://github.com/orchard-suite/vantage/commit/d82779a065106a3d4e2735d7bc572e85748be1b0))
+
 ## [11.213.5](https://github.com/orchard-suite/vantage/compare/v11.213.4...v11.213.5) (2027-01-02)
 
 ### Bug Fixes
