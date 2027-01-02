@@ -63,7 +63,8 @@ export interface Crossing {
   readonly at: HereAt;
   /** What the item is, inside a sentence: "feature", "bug". */
   readonly word: string;
-  readonly epic?: Around & { /** Its parts the reader may not see. */ readonly hidden: number };
+  /** What it is a part of, and the other parts of that: an epic, or a part of one that has parts of its own. */
+  readonly parent?: Around & { /** What that is, inside a sentence: "epic", "feature". */ readonly word: string; /** Its parts the reader may not see. */ readonly hidden: number };
   readonly features: readonly FeatureRow[];
   /** While something before or after it is open: each open one, and how many it waited on are over. */
   readonly waits?: { readonly before: readonly Neighbour[]; readonly over: number; readonly after: readonly Neighbour[] };
@@ -123,8 +124,8 @@ export function waitsOf(links: Related['links'], yours: ReadonlySet<string> = ne
   return { before, over: targets('Waits on').filter((t) => over(t.state?.cls)).length, after };
 }
 
-/** What the epic's read already holds of its parts (item-parent.ts). */
-export type EpicParts = Pick<Related, 'parts' | 'partsSealed' | 'partsHidden'>;
+/** What the parent's read already holds of its parts (item-parent.ts). */
+export type ParentParts = Pick<Related, 'parts' | 'partsSealed' | 'partsHidden'>;
 
 /** Whether its page is the page of one piece of work: it has no parts, and it is no goal, proposal, or insight. */
 export const oneWork = (c: Card, insight: boolean): boolean => !insight && !c.goal && !c.proposal && !c.related.partsTotal && !c.related.partsSealed.length && !c.related.partsHidden;
@@ -152,18 +153,19 @@ export async function featureRows(ctx: AppContext, p: Principal, c: Card): Promi
 }
 
 /** Where it sits, laid out for its card. Work set aside has no place among what ships, so it says none. */
-export function crossingOf(c: Card, word: string, read: { readonly features: readonly FeatureRow[]; readonly epic?: EpicParts | undefined; readonly yours?: ReadonlySet<string> }): Crossing {
+export function crossingOf(c: Card, word: string, read: { readonly features: readonly FeatureRow[]; readonly parent?: { readonly word: string; readonly around: ParentParts } | undefined; readonly yours?: ReadonlySet<string> }): Crossing {
   const at = AT[c.class];
   const said = word.toLowerCase();
   if (!at) return { at: 'later', word: said, features: [] };
-  const e = read.epic;
+  const e = read.parent?.around;
   const waits = waitsOf(c.related.links, read.yours, c.back);
   return {
     at: at === 'working' && c.back && !c.back.soon ? 'waiting' : at,
     word: said,
     ...(e
       ? {
-          epic: {
+          parent: {
+            word: read.parent!.word.toLowerCase(),
             ...around([...e.parts.filter((x) => x.key !== c.key).sort((a, b) => a.since.localeCompare(b.since)).map((x) => ({ cls: x.class, title: x.title, url: x.url })), ...e.partsSealed.map((x) => ({ cls: x.class }))]),
             hidden: e.partsHidden,
           },

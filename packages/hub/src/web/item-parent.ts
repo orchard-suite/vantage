@@ -11,17 +11,21 @@ import { findItem, findItemById, type Found } from '../tracking/access.ts';
 import { maybe } from '../db/db.ts';
 import { atWork } from '../tracking/go.ts';
 import { standsOf } from '../tracking/go-stands.ts';
+import { rootOf } from '../tracking/kinds.ts';
+import { isEpic, typeOf } from '../tracking/row-facts.ts';
 import { itemTurn } from '../tracking/item-turn.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { plainText } from '../decisions/lead.ts';
-import type { EpicParts } from './item-crossing.ts';
+import type { ParentParts } from './item-crossing.ts';
 
 /** The most parts an item's page lists; past it the page names the read for the rest. */
 export const ITEM_PAGE_PARTS = 200;
 
 export interface ParentTurn {
   /** Its parts as a page draws them, for a part's page that shows the rest of them. */
-  readonly around: EpicParts;
+  readonly around: ParentParts;
+  /** What it is, as the chip on its own page says it: "Epic", "Feature". */
+  readonly word: string;
   /** Its parts the reader may see, and how many are done. */
   readonly parts: { readonly done: number; readonly total: number };
   /** It has started, and nobody works it or anything under it now. */
@@ -65,7 +69,9 @@ export async function parentTurn(ctx: AppContext, p: Principal, id: string): Pro
   const text = asks ? f.item.questions.find((q) => q.to.some((o) => o.kind === 'user' && o.id === p.userId))?.text ?? f.item.questions[0]?.text : undefined;
   // A question leads with its ask in bold, then what it does and its risk; the card quotes the ask.
   const question = text ? plainText(text.split(/\n\s*\n/)[0] ?? text) : undefined;
-  return { around: related, parts: { done: related.partsDone, total: related.partsTotal }, ...(busy ? {} : { idle: true as const }), ...(asks ? { asks } : {}), ...(question ? { question } : {}) };
+  const root = rootOf(f.kind.definition) ?? null;
+  const word = typeOf(f.item.labels['type'], f.kind.name, root, isEpic(related, root)).text;
+  return { around: related, word, parts: { done: related.partsDone, total: related.partsTotal }, ...(busy ? {} : { idle: true as const }), ...(asks ? { asks } : {}), ...(question ? { question } : {}) };
 }
 
 /**

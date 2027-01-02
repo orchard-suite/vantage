@@ -12,6 +12,7 @@ import type { Surface } from '../audit.ts';
 import { BUDGET, countLines, headingOutline } from '@vantage/mcp';
 import { HttpError, badRequest } from '../http.ts';
 import { clockOf, dayOf } from '../day.ts';
+import { ordinal } from '../text/ordinal.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { ownSpace } from '../areas/area.ts';
 import { countNotes, dayNotes, notesText } from './notes.ts';
@@ -113,7 +114,7 @@ export async function dayPart(ctx: AppContext, p: Principal, slug: string, day: 
   const skip = Number(list![1] ?? 0);
   const all = await dayVersions(ctx, ws.id, day, skip + BUDGET.listRows + 1);
   const page = all.slice(skip, skip + BUDGET.listRows);
-  const lines = [`${address} versions, newest first${skip ? `, from the ${n(skip + 1)}th` : ''}. Read one with ${address}#version:<id>; a person rolls back on the Journal tab.`, ...page.map(versionLine)];
+  const lines = [`${address} versions, newest first${skip ? `, from the ${ordinal(skip + 1)}` : ''}. Read one with ${address}#version:<id>; a person rolls back on the Journal tab.`, ...page.map(versionLine)];
   if (!page.length) lines.push('none yet');
   if (all.length > skip + BUDGET.listRows) lines.push(`more: vantage_read ${address}#versions@${skip + BUDGET.listRows}`);
   return lines.join('\n');

@@ -4,6 +4,7 @@
  * of the acts a person says another way than the work type does.
  */
 import { whenText } from '../day.ts';
+import { ordinal } from '../text/ordinal.ts';
 import type { ItemFacts } from './item-acts.ts';
 import type { QuestionCard } from '../tracking/questions.ts';
 import type { RunOutcome } from '../tracking/run-shape.ts';
@@ -14,8 +15,8 @@ const PLACES = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'sev
 /** A count that opens a sentence: "Two", and digits past twelve. */
 export const num = (n: number): string => COUNTS[n] ?? String(n);
 
-/** A place in a row: "second", and "try 11" reads as "11th". */
-export const nth = (n: number): string => PLACES[n] ?? `${n}th`;
+/** A place in a row: "second", and digits past ten: "31st". */
+export const nth = (n: number): string => PLACES[n] ?? ordinal(n);
 
 /** What several open asks come to: the answers they need, and the steps. */
 export function asksOf(cards: readonly QuestionCard[]): string {

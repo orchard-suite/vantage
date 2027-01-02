@@ -59,7 +59,7 @@ import type { EpicRoute } from './epic-graph.ts';
 import { itemTeams, type ItemTeams } from './item-teams.ts';
 import type { GoLead } from './item-go.ts';
 import type { HeldUp } from '../tracking/held-up.ts';
-import { kindSaid, sideOf, workerSays } from './item-side.ts'; import { typeOf, type RowFact } from '../tracking/row-facts.ts';
+import { kindSaid, sideOf, workerSays } from './item-side.ts'; import { isEpic, typeOf, type RowFact } from '../tracking/row-facts.ts';
 import { agentShort, type AgentShown } from '../auth/agent-shown.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
 import type { ItemLock } from './item-lock.ts';
@@ -430,7 +430,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const flow = m.flowUrl ? { href: m.flowUrl, text: 'How it flows' } : m.lifecycleUrl ? { href: m.lifecycleUrl, text: 'How it moves' } : undefined;
   const label = (k: string): string | undefined => (typeof c.labels[k] === 'string' ? (c.labels[k] as string) : undefined);
   const horizon = c.inPlan?.horizon;
-  const size = label('size'), type = typeOf(c.labels['type'], c.kindName, m.root ?? null, !!r.partsTotal && !r.chain.length && !c.goal);
+  const size = label('size'), type = typeOf(c.labels['type'], c.kindName, m.root ?? null, isEpic(r, m.root ?? null));
   const goal = c.goal ? goalModel(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, r.workspace, c.title) : undefined;
   // A goal lists its children in its own section; its Parts keep only the way to add one.
   const shownParts = c.goal ? [] : r.parts;
@@ -470,7 +470,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(ws && r.partsTotal ? { plan: partsHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.idle ? { idle: true as const } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
-    ...(m.features ? { crossing: crossingOf(c, type.text, { features: m.features, epic: m.parent?.around, yours: new Set(m.blockers?.steps.flatMap((x) => (x.yours && x.about ? [x.about] : []))) }) } : {}),
+    ...(m.features ? { crossing: crossingOf(c, type.text, { features: m.features, parent: m.parent, yours: new Set(m.blockers?.steps.flatMap((x) => (x.yours && x.about ? [x.about] : []))) }) } : {}),
     ...(c.asker ? { asker: c.asker, ...(c.filing ? { filing: c.filing } : {}) } : {}),
     ...(m.from ? { from: m.from } : {}),
     ...(m.got ? { got: { ...m.got, words: workBody(c.key, m.body, m.keys, m.files).lead?.html ?? `<p>${keyedHtml(c.title, m.keys)}</p>` } } : {}),
@@ -547,7 +547,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),
     ...(m.showcaseAsk ? { showcaseAsk: m.showcaseAsk } : {}), ...(m.presses?.length ? { presses: m.presses } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
-    ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}), ...(m.route ? { route: m.route } : {}),
+    ...(isEpic(r, m.root ?? null) ? { epic: true as const } : {}), ...(m.route ? { route: m.route } : {}),
     ...(m.run ? { run: m.run } : {}), ...(split ? { split } : {}),
     ...(m.go ? { go: m.go.move === 'run' && haltsOf(m) ? { ...m.go, says: `Its agent ${haltsOf(m)}.` } : m.go } : {}),
     ...(m.starting ? { starting: m.starting } : {}),

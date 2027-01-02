@@ -1,6 +1,6 @@
 /**
  * Where one piece of work sits, inside its card: a line for what it waits
- * on and holds up, one for its epic, and one for each feature it names.
+ * on and holds up, one for what it is part of, and one for each feature it names.
  * A line of work is one run of small squares, with the item itself among
  * them: what shipped comes before it, what has not after. A square is a
  * link, and says its title on hover and on focus.
@@ -22,7 +22,7 @@ const IS_WORDS: Readonly<Record<NonNullable<Neighbour['is']>, string>> = { now: 
 const NAMED = 3;
 
 /** Whether the card has a crossing to draw. */
-export const crosses = (m: ItemModel): boolean => !!m.crossing && (!!(m.crossing.epic && m.partOf) || m.crossing.features.length > 0 || !!m.crossing.waits);
+export const crosses = (m: ItemModel): boolean => !!m.crossing && (!!(m.crossing.parent && m.partOf) || m.crossing.features.length > 0 || !!m.crossing.waits);
 
 function Squares({ all }: { readonly all: readonly Square[] }) {
   return (
@@ -63,20 +63,20 @@ function Row({ c, kind, name, sub, around: a, hidden }: { readonly c: Model; rea
   );
 }
 
-/** Its epic, with the steps above it on a press and a mark when the epic's move is the reader's. */
-function EpicRow({ c, epic, up }: { readonly c: Model; readonly epic: NonNullable<Model['epic']>; readonly up: NonNullable<ItemModel['partOf']> }) {
+/** What it is part of, named as that page names itself, with the steps above it on a press and a mark when its move is the reader's. */
+function ParentRow({ c, parent, up }: { readonly c: Model; readonly parent: NonNullable<Model['parent']>; readonly up: NonNullable<ItemModel['partOf']> }) {
   const [open, setOpen] = useState(false);
   const p = up.parent;
   return (
     <Row
       c={c}
-      around={epic}
-      hidden={epic.hidden}
+      around={parent}
+      hidden={parent.hidden}
       kind={
         <>
-          Part of the epic
+          {`Part of the ${parent.word}`}
           {up.above.length ? (
-            <button type="button" className="cx-up" aria-expanded={open} aria-label="What this epic is part of" onClick={() => setOpen(!open)}>
+            <button type="button" className="cx-up" aria-expanded={open} aria-label={`What this ${parent.word} is part of`} onClick={() => setOpen(!open)}>
               <Icon name="more" size={15} />
             </button>
           ) : null}
@@ -228,7 +228,7 @@ export function Crossing({ m }: { readonly m: ItemModel }) {
     <div className="cx" role="group" aria-label="Where it sits">
       <div className="cx-g">
         {c.waits ? <WaitsRow c={c} w={c.waits} /> : null}
-        {c.epic && m.partOf ? <EpicRow c={c} epic={c.epic} up={m.partOf} /> : null}
+        {c.parent && m.partOf ? <ParentRow c={c} parent={c.parent} up={m.partOf} /> : null}
         {c.features.map((f, i) => (
           <FeatureLine key={f.key} c={c} f={f} change={i ? null : change} />
         ))}
