@@ -138,13 +138,14 @@ describe('System reader, System admin, and Platform admin (VAN-2034)', () => {
     expect(await text(admin, `hub/people/${bob.userId}/words`)).toContain(secret);
     expect((await opened()).sort()).toEqual([platform, admin, admin].map((x) => x.principal.userId).sort());
 
-    // Who is no administrator learns nothing of another person, not even that they are here.
+    // Who is no administrator learns nothing of another person, not even that they are here. A refusal may say the id it was asked for, whose random letters can spell a name.
+    const said = (body: string): string => body.replaceAll(bob.userId, '');
     for (const who of [orgReader, plain]) {
       for (const path of places) {
         const r = await get(who, path);
-        expect([path, r.status, r.body.includes('bob')]).toEqual([path, 403, false]);
+        expect([path, r.status, said(r.body).includes('bob')]).toEqual([path, 403, false]);
       }
-      for (const address of [...texts, `hub/people/${bob.userId}/words`, 'hub/sources/org']) expect([address, /bob|characters/i.test(await text(who, address))]).toEqual([address, false]);
+      for (const address of [...texts, `hub/people/${bob.userId}/words`, 'hub/sources/org']) expect([address, /bob|characters/i.test(said(await text(who, address)))]).toEqual([address, false]);
     }
   });
 });
