@@ -113,7 +113,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const asking = (x: Pick<Goal, 'key' | 'title'>, q: OpenQuestion): void => show({ what: q.step ? 'needs' : 'asks', key: x.key, title: x.title, question: q.id });
   /** A question is news once, while it is open: one the last wake told of, or answered before this pass, is none. */
   const fresh = (x: Pick<Goal, 'questions'>, id: string): OpenQuestion | undefined => (said.has(id) ? undefined : x.questions.find((q) => q.id === id));
-  // One of the four events the conversation that started it hears of (VAN-5041 point 15): an item shipped, a run stopped for good, a question waits, the work is done.
+  // What starts a turn in the conversation that started the work (VAN-5041 point 15): a run stopped for good, a question waits, the work is done. An item that shipped is shown, and starts none.
   let heard = false;
   const stopped = new Map<string, Goal>();
   const quiet = new Map<string, { goal: Goal; position: string }>();
@@ -131,7 +131,6 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
     if (pt && d.type === 'moved' && d.class === 'done' && !pt.part.doneStates.includes(d.from)) {
       say('shipped', `${named(pt.part)}, a part of ${pt.goal.key}, is done.`, pt.goal);
       shipped(pt.part, pt.goal);
-      heard = true;
     }
     // A question on a part waits on the person as one on the item does.
     const partAsks = pt && d.type === 'asked' ? fresh(pt.part, d.id) : undefined;
@@ -148,7 +147,6 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
     if (d.type === 'moved' && d.class === 'done' && !g.doneStates.includes(d.from)) {
       say('shipped', `${named(g)} is done.`, g);
       shipped(g);
-      heard = true;
       tries.delete(g.id);
     } else if (d.type === 'moved' && d.class === 'parked') {
       say('next', `${named(g)} was dropped.`, g);
@@ -312,7 +310,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
     }
   }
   const ids = [...new Set([...open.flatMap((g) => [...g.questions, ...g.parts.flatMap((x) => x.questions)].map((q) => q.id)), ...placed.flatMap((x) => (x.whose === 'yours' ? (x.news ?? []).map((n) => n.id) : []))])];
-  // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
+  // The conversation is woken only for what it must act on or answer, and for a worker on its own machine only it can open or wake.
   const speaks = heard || waking.length > 0 || start.some((g) => whereOf(g) === undefined);
   const stalled = stuck && open.every((g) => g.waits) && !open.every(onProof) ? open.map((g) => `${g.key}>${g.stands.map((s) => s.key).sort().join(',')}`) : undefined;
   // An item that waits for a yes is held while it waits on other work too, so the yes can come before it is needed.

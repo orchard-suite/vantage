@@ -3150,7 +3150,7 @@ export interface IndexTarget {
   19): it starts from the person's Desk and journal, serves every program
   they run, starts each item they name on their word, with their words
   kept on its go, and opens a worker where the hub cannot, speaks when
-  the hub wakes it on one of the four events of the work they started, and writes news as a note to the run that holds an item. Its title is the
+  the hub wakes it on one of the three events of the work they started, and writes news as a note to the run that holds an item. Its title is the
   day's ("Chief of staff, Wednesday, December 9"); the list holds today's
   above every section, an earlier day's among the rest, marked, and search
   finds it. One-off conversations stay, and any of them opens in the dock.
@@ -3187,8 +3187,8 @@ export interface IndexTarget {
   share of answers turned back, and the insight of that name offers the
   heaviest kind as one work item.
   A conversation is compacted at 333,000 tokens, and one quiet for eleven
-  twelfths of its cache's life, whose last turn read 50,000 tokens or
-  more, is sent `/compact` by the hub then, so the next message reads it
+  twelfths of its cache's life, whose host said its session holds
+  100,000 tokens or more, is sent `/compact` by the hub then, so the next message reads it
   short; the chat shows that compaction as the hub's, never as a message
   of the person's. A compaction the hub made in a turn that folds is said
   on the fold's line, and shows in its place when the fold opens. The rail has a Sprout place that opens
@@ -6378,8 +6378,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   released), or `held` (a limit holds it); a plan adds them up on its
   page. A person pauses started work by aborting it (it keeps its go,
   `paused`) and starts it again with Start, which gives it a fresh go.
-  A pass speaks on four events only (an item shipped, a run stopped
-  for good, a question waits on the person, the started work is done),
+  A pass speaks on three events only (a run stopped for good, a
+  question waits on the person, the started work is done),
   and when a worker on the person's machine must be opened or woken and
   the hub cannot start it itself. The hub starts the next item itself,
   on the host it belongs to, so no conversation has to stay open to

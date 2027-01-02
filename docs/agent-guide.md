@@ -12055,9 +12055,12 @@ it, and you do not watch it.
   (guide#plans).
 - Each step the hub takes is a line in the item's history (a `told`
   event, marked `quiet` when nobody was told). The hub wakes the
-  conversation the work was started from on four events: an item
-  shipped, a run stopped for good, a question waits on the person, or
-  the started work is done. The message opens `Vantage: the work you
+  conversation the work was started from on three events: a run
+  stopped for good, a question waits on the person, or the started
+  work is done. An item that shipped while others go on wakes nobody:
+  a Sprout conversation shows its line at once, with whether the change
+  is live yet, and your next message there, or the next wake on a
+  machine, names it. The message opens `Vantage: the work you
   started` and names what moved in three parts, `Shipped:`, `Next:`,
   and `Waits on you:`, each said even when empty. Every open item says
   where it stands: who moves it next, or, for an item that waits on
