@@ -36,11 +36,14 @@ import type { HeldUp } from '../tracking/held-up.ts';
 
 import type { ParentTurn } from './item-parent.ts';
 import type { EpicRoute } from './epic-graph.ts';
+import type { FeatureRow } from './item-crossing.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
   /** Where an epic fits in the plan (epic-route.ts). */
   readonly route?: EpicRoute | undefined;
+  /** For a piece of work with no parts: the other work on each feature it names, which its card draws (item-crossing.ts). */
+  readonly features?: readonly FeatureRow[] | undefined;
   /** What changed under it since its approval, when it is stale (footing-changes.ts). */
   readonly changed?: FootingChanges | undefined;
   /** Its parent's parts and what it waits on the reader to do (item-parent.ts). */

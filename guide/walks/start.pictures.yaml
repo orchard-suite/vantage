@@ -6,13 +6,13 @@ pictures:
     at: /w/beacon/work/BCN-48
     of: css aside.oi-side
     pad: 14
-    marks: [{after: 'text "Decisions"'}, {after: 'text "+ Add a link"'}]
+    marks: [{after: 'text "Decisions it follows"'}, {after: 'text "+ Add a link"'}]
   - name: start-pieces
     at: /w/beacon/work/BCN-38
     of: ['css header.topbar', css main]
     pad: 0
-    crop: {height: 255}
-    marks: [{after: 'text "BCN-38" in css header.topbar'}, {after: 'text "0 of 2 done"'}, {after: 'text "Owner"'}]
+    crop: {height: 365}
+    marks: [{after: 'text "BCN-38" in css header.topbar'}, {after: 'css .cx-l small >> nth=0'}, {after: 'text "Owner"'}]
   - name: start-today-line
     at: /
     of: ['css header.topbar .phead', css .td-facts]

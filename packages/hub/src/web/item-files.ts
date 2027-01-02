@@ -4,6 +4,7 @@
  * page of an item draws a file by these, so its name, its words, and where
  * it opens are the same in its list, its body, and its notes.
  */
+import type { EvidenceRow } from './work-evidence.ts';
 import type { AttachedFile } from '@vantage/render';
 import { dayOf, nearDay } from '../day.ts';
 import { captionOf, fileNamedIn } from '../tracking/file-names.ts';
@@ -50,4 +51,13 @@ export function filesSay(files: readonly ItemFile[], showcase: string | null | u
   if (!files.length) return undefined;
   if (showcase && files.some((f) => f.id === showcase)) return files.length === 1 ? 'A showcase' : `A showcase and ${files.length - 1} more`;
   return files.length === 1 ? files[0]!.name : '';
+}
+
+/** Where its commits went, in a few words, for the fold that holds them. */
+export function commitsSays(evidence: readonly EvidenceRow[]): string | undefined {
+  const shas = new Set(evidence.map((x) => x.sha)).size;
+  if (!shas) return undefined;
+  const releases = evidence.filter((x) => x.kind === 'release');
+  const released = new Set(releases.map((x) => x.sha)).size;
+  return released === shas ? `All released in ${releases[0]!.name}` : released ? `${shas} landed, ${released} released` : `${shas} landed, none released yet`;
 }

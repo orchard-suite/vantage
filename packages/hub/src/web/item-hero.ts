@@ -23,6 +23,8 @@ export interface Hero {
   readonly line: string;
   /** Each fact as its number and what it counts. */
   readonly facts: readonly { readonly big: string; readonly small: string }[];
+  /** How many commits it took. */
+  readonly commits?: number;
   /** Its commits landed and no release carries every one yet: it ships when its release lands. */
   readonly ships?: true;
 }
@@ -55,7 +57,7 @@ export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { reado
   const facts = factsOf(c, evidence, parts, c.class === 'done');
   if (look === 'certified') {
     const release = evidence.find((x) => x.kind === 'release');
-    return { look, eyebrow: 'Certified complete', head: `${state}${c.grade ? ` and ${c.grade}` : ''}.`, line: `${release ? `Released in ${release.name}. ` : ''}${state} ${on(day)}.`, facts };
+    return { look, eyebrow: 'Certified complete', head: `${state}${c.grade ? ` and ${c.grade}` : ''}.`, line: `${release ? `Released in ${release.name}. ` : ''}${state} ${on(day)}.`, facts, commits: new Set(evidence.map((x) => x.sha)).size };
   }
   if (look === 'unproven' && !c.awaitsProof && o.request) return { look: 'word', eyebrow: 'Answered', head: `${state}.`, line: `${state} ${on(day)}.`, facts };
   // Named proof that has not landed stays amber; an item that named none is done on a word, said calmly (VAN-3207).

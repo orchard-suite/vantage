@@ -110,6 +110,28 @@ export async function factsOf(ctx: AppContext, p: Principal, features: readonly 
   }
 }
 
+/** What a person opens from a feature: the guide page that explains it, and the product it belongs to, by name. */
+export interface FeatureDoors {
+  readonly guide?: string;
+  readonly product?: string;
+}
+
+/** The kind a hub's guide pages have in the catalog, each joined to the features it explains. */
+const GUIDE_KIND = 'vantage_guide_page';
+
+/** Each feature's guide page and product. Asked apart from the facts, since a catalog that keeps no guide pages refuses the question, and a name must never be lost to it. */
+export async function featureDoors(ctx: AppContext, p: Principal, features: readonly string[]): Promise<ReadonlyMap<string, FeatureDoors>> {
+  const r = features.length ? await readerFor(ctx, p) : undefined;
+  if (!r) return new Map();
+  try {
+    const rows = await rowsOf(r.call, FEATURE_KIND, [among('$key', [...new Set(features)])], ['$key', 'r:domain.program', `r:<-${GUIDE_KIND}:features@url`]);
+    return new Map(rows.map(([key, product, guide]) => [String(key), { ...(text(guide) ? { guide: text(guide)! } : {}), ...(text(product) ? { product: text(product)! } : {}) }]));
+  } catch (e) {
+    ctx.log.warn('catalog.doors', { error: e instanceof Error ? e.message : String(e) });
+    return new Map();
+  }
+}
+
 /** A program's domains and every feature in them, for a picker and a count; none when the hub reads no catalog. */
 export async function programFeatures(ctx: AppContext, p: Principal, program: string): Promise<{ readonly domains: readonly DomainFact[]; readonly features: readonly FeatureFact[] } | undefined> {
   const r = await readerFor(ctx, p);

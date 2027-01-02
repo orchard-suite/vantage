@@ -5,6 +5,7 @@
  */
 import { whenText } from '../day.ts';
 import type { ItemFacts } from './item-acts.ts';
+import type { QuestionCard } from '../tracking/questions.ts';
 import type { RunOutcome } from '../tracking/run-shape.ts';
 
 const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'] as const;
@@ -15,6 +16,13 @@ export const num = (n: number): string => COUNTS[n] ?? String(n);
 
 /** A place in a row: "second", and "try 11" reads as "11th". */
 export const nth = (n: number): string => PLACES[n] ?? `${n}th`;
+
+/** What several open asks come to: the answers they need, and the steps. */
+export function asksOf(cards: readonly QuestionCard[]): string {
+  const steps = cards.reduce((n, q) => n + (q.step ? (q.steps?.length ?? 1) : 0), 0);
+  const answers = cards.filter((q) => !q.step).length;
+  return [...(answers ? [answers === 1 ? 'an answer' : `${num(answers).toLowerCase()} answers`] : []), ...(steps ? [steps === 1 ? 'a step' : `${num(steps).toLowerCase()} steps`] : [])].join(' and ');
+}
 
 export const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 

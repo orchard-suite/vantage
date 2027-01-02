@@ -58,7 +58,7 @@ export interface BodySection {
   readonly title: string;
   /** How many things it lists, when it is a list. */
   readonly n?: number;
-  /** How it opens, when it is prose: its first sentence. */
+  /** How it opens: its first sentence, or the first thing it lists. */
   readonly first?: string;
   readonly html: string;
 }
@@ -70,21 +70,21 @@ export interface WorkBody {
   /** Its first sentence, in plain words: what the work is for. */
   readonly purpose?: string;
   readonly sections: readonly BodySection[];
-  readonly agent?: Prose;
+  readonly agent?: Prose & { readonly n?: number; readonly first?: string };
 }
 
 /** The longest opening a fold line says before it cuts it. */
 const FIRST_MAX = 80;
 
-/** How a section reads on its fold line: the count of what it lists, or its first sentence in plain words. */
+/** How a section reads on its fold line: the count of what it lists, and its first sentence in plain words. */
 function glance(text: string): { n?: number; first?: string } {
   const lines = text.split('\n').filter((l) => l.trim());
-  const items = lines.filter((l) => /^([-*+]|\d+[.)])\s/.test(l)).length;
-  if (items && /^([-*+]|\d+[.)])\s/.test(lines[0]!)) return { n: items };
-  const plain = (lines[0] ?? '').replace(/[`*_>#]|!?\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+  const listed = /^([-*+]|\d+[.)])\s+/;
+  const n = listed.test(lines[0] ?? '') ? lines.filter((l) => listed.test(l)).length : 0;
+  const plain = (lines[0] ?? '').replace(listed, '').replace(/[`*_>#]|!?\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
   const sentence = /^(.+?[.!?])(\s|$)/.exec(plain)?.[1] ?? plain;
   const first = sentence.length > FIRST_MAX ? `${sentence.slice(0, FIRST_MAX - 1).replace(/\s+\S*$/, '')}\u2026` : sentence.replace(/[.\s]+$/, '');
-  return first ? { first } : {};
+  return { ...(n ? { n } : {}), ...(first ? { first } : {}) };
 }
 
 /** The first sentence of the words it opens with; none where it opens with a list, a table, or code. */
@@ -120,7 +120,7 @@ export function workBody(key: string, body: string, links: KeyLinks, files: read
     kind: 'work',
     ...(p.lead ? { lead: html('b', p.lead), ...purposeOf(p.lead) } : {}),
     sections: p.sections.filter((x) => x.text).map((x, i) => ({ id: id(x.title), title: x.title, ...glance(x.text), html: html(`s${i}`, x.text).html })),
-    ...(p.agent ? { agent: html('bg', p.agent) } : {}),
+    ...(p.agent ? { agent: { ...html('bg', p.agent), ...glance(p.agent) } } : {}),
   };
 }
 

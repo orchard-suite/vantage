@@ -292,7 +292,7 @@ const STATIC = [
   '--fs-xs:11px', '--fs-s:12px', '--fs-m:13px', '--fs-l:14px', '--fs-xl:16px', '--fs-2xl:22px', '--fs-3xl:28px',
   '--caps:500 11px/1.2 var(--font)', '--caps-track:.01em',
   '--tight:-.022em', '--w-medium:510', '--w-strong:590',
-  '--r-2xs:2px', '--r-xs:4px', '--r-s:6px', '--r-m:8px', '--r-node:10px', '--r-ml:10px', '--r-l:12px', '--r-card:14px', '--r-xl:16px', '--r-cover:20px', '--r-2xl:24px', '--r-pill:999px',
+  '--r-2xs:2px', '--r-mark:3px', '--r-xs:4px', '--r-s:6px', '--r-m:8px', '--r-node:10px', '--r-ml:10px', '--r-l:12px', '--r-card:14px', '--r-xl:16px', '--r-cover:20px', '--r-2xl:24px', '--r-pill:999px',
   '--control-h:32px', '--grid-pitch:48px',
   `--logo-coral:${BRAND.coral}`, `--logo-amber:${BRAND.amber}`, `--logo-blue:${BRAND.blue}`,
   // The mark's three shapes drawn large: the sign-in art and the empty states.

@@ -7,6 +7,7 @@
  * and counts in words, and the hub's own counts.
  * Every write goes through the hub's API.
  */
+import { featuresAnswer } from './preview-seed-crossing.ts';
 
 const CATALOG = 'https://catalog.example.com';
 const HOUR = 3_600_000;
@@ -176,6 +177,8 @@ export function panelsEndpoint(next: typeof fetch): typeof fetch {
       if (p === '/v1/blueprints/service') return Response.json({ id: 'service', title: 'Service', fields: FIELDS });
       if (p === '/v1/datasets') return Response.json({ datasets: [{ id: 'gateway_requests', title: 'AI gateway requests', columns: GATEWAY_COLUMNS.map(({ id, title }) => ({ id, title, type: id === 'requests' ? 'number' : 'string' })), fresh: 'live', range: { last: '30d', step: '1d' } }, ...Object.entries(TABLES).map(([id, t]) => ({ id, title: t.title, columns: t.columns.map((c) => ({ id: c['id'], title: c['title'], type: c['kind'] ?? 'string' })), fresh: 'live' }))] });
       if (p === '/v1/query' && init?.method === 'POST' && String(init.body ?? '').includes('"agent_run"')) return next(input, init);
+      const features = p === '/v1/query' && init?.method === 'POST' ? featuresAnswer(JSON.parse(String(init.body ?? '{}')) as Asked) : undefined;
+      if (features) return features;
       if (p === '/v1/query' && init?.method === 'POST') return query(JSON.parse(String(init.body ?? '{}')) as Asked, Number(url.searchParams.get('limit') ?? 25));
       const offers = p === '/v1/entities' ? offered(url.searchParams) : undefined;
       if (offers) return offers;
