@@ -61,7 +61,7 @@ function Shelf({ badges, view: m, choosing, choose, done }: { readonly badges: B
           ))}
         </ul>
       )}
-      {m.mine && m.hide?.all ? <p className="pf-none">Only you see your badges now.</p> : null}
+      {m.mine && m.hide?.all ? <p className="pf-none">Your badges are not on the page others see.</p> : null}
     </section>
   );
 }

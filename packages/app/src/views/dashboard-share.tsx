@@ -43,7 +43,7 @@ export function ShareDashboard({ workspace, slug, space }: { readonly workspace:
           </button>
         </form>
         <div className="hb-hid">
-          <p>{readers.length ? 'They see this dashboard beside Today, and nothing else here.' : `Only members of ${space} see it now.`}</p>
+          <p>{readers.length ? 'They see this dashboard beside Today, and nothing else here.' : `Shared with the members of ${space}.`}</p>
           {readers.map((r) => (
             <button key={r.key} type="button" className="btn sm" disabled={w.busy} aria-label={`Stop sharing with ${r.name}`} onClick={() => void w.run<DashboardShare>('POST', api, { remove: [r.key] }, setShare)}>
               <Icon name="close" size={12} />

@@ -35,7 +35,7 @@ interface Kinded {
 }
 
 /** Who opens a person's own space, at any level it may take. */
-const OWN_WHO = 'only its person and Platform admins';
+const OWN_WHO = 'its person';
 
 /** Who can see a workspace of this kind at a level. */
 export const whoSees = (ws: Kinded, level: Level): string => (ws.kind === 'personal' ? 'its person' : LEVEL_WHO[level]);
@@ -48,7 +48,7 @@ export const levelsFor = (ws: Kinded): readonly Level[] => (ws.kind === 'persona
 
 /** The refusal for a level a workspace of this kind never takes. */
 export function mayTake(ws: Kinded & { readonly slug: string }, level: string | null): void {
-  if (level !== null && !levelsFor(ws).some((l) => l === level)) throw badRequest(`${ws.slug} is a person's own space, already private to them, so it is never ${level} (VAN-2022): what must not leave the hub goes in the restricted area inside it, which a Platform admin turns on`);
+  if (level !== null && !levelsFor(ws).some((l) => l === level)) throw badRequest(`${ws.slug} is a person's own space, so it is never ${level} (VAN-2022): what must not leave the hub goes in the restricted area inside it, which a Platform admin turns on`);
 }
 
 export const levelOf = (v: string | null | undefined): Level => LEVELS.find((l) => l === v) ?? DEFAULT_LEVEL;
