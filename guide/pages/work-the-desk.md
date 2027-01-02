@@ -38,7 +38,7 @@ The ticket that is the longest past its time is at the top. Next is the one that
 
 ### Call back someone you missed {#call-back}
 
-A missed call to your desk is in the list too. It says who called, and whether your phones rang.
+A missed call to your desk is in the list too. It says who called, whether your phones rang, and what else they have open.
 
 1. Press **Call back**. Your phone app opens with the number in it.
 2. When you have spoken, the call leaves the list by itself. That can take a few minutes.

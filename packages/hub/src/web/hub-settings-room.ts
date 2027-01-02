@@ -8,6 +8,7 @@
  * only the deployment sets is listed under the hub's own, read only.
  */
 import type { Config } from '../config.ts';
+import type { ReportsTo } from '../admin-desk/desk.ts';
 import type { FavoritesSetting } from '../favorites/model.ts';
 import type { NoticesSetting } from '../notify/reach.ts';
 import type { Prefs, PrefName } from '../prefs/model.ts';
@@ -61,6 +62,8 @@ export interface AdminHubModel {
   /** Every workspace a pin may name: enabled ones, team workspaces first, by name. */
   readonly targets: readonly { readonly slug: string; readonly name: string }[];
   readonly notices: NoticesSetting;
+  /** Where Tell an admin sends what people report, by slug, and every space it may name. */
+  readonly reports: { readonly to?: string; readonly places: readonly { readonly slug: string; readonly name: string }[] };
   readonly defaults: readonly DefaultRow[];
   readonly writing: Writing;
   /** The organization's publishing voice, on the Writing tab (VAN-5097). */
@@ -142,6 +145,7 @@ export interface HubSettingsFacts {
   readonly follows: readonly PolicyKey[];
   readonly favorites: FavoritesSetting;
   readonly notices: NoticesSetting;
+  readonly reports: ReportsTo;
   readonly orgPrefs: Partial<Prefs>;
   readonly hubPrefs: Prefs;
   /** Whether this hub runs Sprout, whose chat has defaults of its own. */
@@ -166,6 +170,7 @@ export function adminHubModel(f: HubSettingsFacts, now = Date.now()): AdminHubMo
       .sort((a, b) => Number(a.kind === 'personal') - Number(b.kind === 'personal') || a.name.localeCompare(b.name))
       .map((w) => ({ slug: w.slug, name: w.name })),
     notices: f.notices,
+    reports: { ...(f.reports.to ? { to: f.reports.to.slug } : {}), places: f.reports.places.map((w) => ({ slug: w.slug, name: w.name })) },
     ...(f.voice ? { voice: f.voice } : {}),
     defaults: defaultRows(f.orgPrefs, f.hubPrefs, f.sprout),
     writing: f.writing,

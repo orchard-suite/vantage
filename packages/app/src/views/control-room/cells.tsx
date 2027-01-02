@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { GridColumn } from '@orchard-suite/ui';
 import type { Apart, PaneModel, PanePerson } from '../../../../hub/src/web/admin-pane/shape.ts';
 import { deptPath, fails, kin, lastSaid, leftOut, markOf, money, nameOf, pl, showsUse, sum, untold, used, usedLately, type Mark, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
+import { callsIn, failedIn } from '../../../../hub/src/web/admin-pane/trend.ts';
 import type { Across, GroupBy } from '../../../../hub/src/web/admin-pane/paths.ts';
 import { DAY, SPACE, TOOL, type Fixed } from '../../../../hub/src/web/admin-pane/rows.ts';
 import { markSays } from './bits.tsx';
@@ -27,7 +28,8 @@ const HEAD_PAD = 19;
 const LEAST = 62;
 
 const count = (n: number): string => (n >= 10_000 ? `${(n / 1000).toFixed(1)}k` : n.toLocaleString('en-US'));
-const failSaid = ([n, bad]: readonly [number | null, number]): string => `${bad}/${Math.max(n ?? 0, bad)}`;
+/** How many of its calls failed for them in two weeks. */
+const failSaid = (p: Pick<PanePerson, 'trend'>, id: string): string => `${failedIn(p.trend?.[id] ?? [])}/${callsIn(p.trend?.[id] ?? [])}`;
 
 /** The narrowest a name stands on two lines: as wide as the longer half of its best break. */
 function twoLines(name: string): number {
@@ -37,7 +39,7 @@ function twoLines(name: string): number {
 function toolWidth(name: string, people: readonly PanePerson[], id: string, sorted: boolean): number {
   const cell = (p: PanePerson): number => {
     const k = markOf(p, id);
-    return k === 'fail' ? failSaid(p.hold[id]!).length * DIGIT + 40 : k === 'use' ? count(p.hold[id]![0]!).length * DIGIT + 28 : 0;
+    return k === 'fail' ? failSaid(p, id).length * DIGIT + 40 : k === 'use' ? count(p.hold[id]![0]!).length * DIGIT + 28 : 0;
   };
   return Math.round(Math.max(LEAST, twoLines(name) * LETTER + HEAD_PAD + (sorted ? 12 : 0), ...people.map(cell)));
 }
@@ -75,10 +77,10 @@ export const YES = icon('M2.2 6.5l2.6 2.6 5-5.8');
 export const NO = icon('M2.5 2.5l7 7M9.5 2.5l-7 7');
 
 /** What a person holds of a tool: a check and how many times, a cross where it fails for them, a plus where they miss it. */
-function Hold({ is, h = [null, 0] }: { readonly is: Mark; readonly h?: readonly [number | null, number] }) {
+function Hold({ is, h = [null, 0], failed }: { readonly is: Mark; readonly h?: readonly [number | null, number]; readonly failed?: string }) {
   if (is === 'none') return null;
   if (is === 'gap') return <span className="m g">+</span>;
-  if (is === 'fail') return <span className="m f">{NO}{failSaid(h)}</span>;
+  if (is === 'fail') return <span className="m f">{NO}{failed}</span>;
   return <span className={is === 'use' ? 'm' : 'm o'}>{YES}{is === 'held' ? null : count(h[0] ?? 0)}</span>;
 }
 
@@ -131,7 +133,7 @@ export function PersonCell({ m, p, c, indent, onOpen, onDept }: { readonly m: Pa
   if (c.of === 'failed') return <Edge m={m} c={c}><Faint on={!fails(p)}>{fails(p).toLocaleString('en-US')}</Faint></Edge>;
   if (c.of === 'day') return <Day rows={[p]} day={c.day} most={FULL.one} />;
   if (c.of === 'space') return p.spaces[c.ref] ? <span className={`rl ${p.spaces[c.ref]}`}>{ROLE[p.spaces[c.ref]!]}</span> : null;
-  return <Hold is={markOf(p, c.ref)} {...(p.hold[c.ref] ? { h: p.hold[c.ref]! } : {})} />;
+  return <Hold is={markOf(p, c.ref)} {...(p.hold[c.ref] ? { h: p.hold[c.ref]! } : {})} failed={failSaid(p, c.ref)} />;
 }
 
 /** What a cell says when it is pointed at. */
@@ -231,7 +233,7 @@ export function Legend({ x, across }: { readonly x: Shown; readonly across: Acro
       {counts ? <Key mark={<Hold is="use" h={[836, 0]} />}>used, times in 30 days</Key> : null}
       {counts ? <Key mark={<Hold is="idle" h={[0, 0]} />}>holds it, not used</Key> : null}
       {blind ? <Key mark={<Hold is="held" />}>holds it, use not counted</Key> : null}
-      {counts ? <Key mark={<Hold is="fail" h={[5, 5]} />}>fails for them</Key> : null}
+      {counts ? <Key mark={<Hold is="fail" failed="5/5" />}>fails for them now, of its calls in two weeks</Key> : null}
       <Key mark={<Hold is="gap" />}>their {kin(x.m)} has it, they do not</Key>
       <span>blank: does not hold it</span>
     </div>

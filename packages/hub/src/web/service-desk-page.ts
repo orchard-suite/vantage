@@ -96,6 +96,8 @@ export const SERVICE_DESK_CSS = `
 .qd-list .btn{position:relative}
 .qd-acts{flex:none;display:flex;align-items:center;gap:6px}
 @media (max-width:640px){.qd-list li:has(.qd-acts){flex-wrap:wrap}.qd-list .qd-t{flex-basis:200px}.qd-list .qd-acts{flex-basis:100%;padding-left:42px}}
+.qd-box{min-width:0;container-type:inline-size}
+@container (max-width:640px){.qd-box .qd-list li{flex-wrap:wrap}.qd-box .qd-list .qd-t{flex-basis:calc(100% - 42px)}.qd-box .qd-t>span{white-space:normal}.qd-box .qd-who{margin-left:42px}.qd-box .qd-list .btn{margin-left:auto}}
 .qd-own{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--ink2);font-size:var(--fs-m)}
 .qd-due,.qd-need{flex:none;padding:2px 9px;border-radius:var(--r-pill);font:var(--w-medium) var(--fs-s)/18px var(--font);white-space:nowrap}
 .qd-due.plain{background:var(--well);color:var(--ink2)}

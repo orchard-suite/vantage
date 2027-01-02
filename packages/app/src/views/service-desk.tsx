@@ -9,8 +9,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { dayOf, rowTime } from '../../../hub/src/day.ts';
 import { dialHref } from '../../../hub/src/day/phone.ts';
-import { byOwed, CUTS, inCut, timeOf, type Cut, type DeskRow } from '../../../hub/src/service-desk/rows.ts';
-import type { OnPhones } from '../../../hub/src/service-desk/team-shape.ts';
+import { byOwed, CUTS, inCut, lengthText, timeOf, type Cut, type DeskRow } from '../../../hub/src/service-desk/rows.ts';
+import type { Customer } from '../../../hub/src/service-desk/customers/shape.ts';
+import { countWord, type OnPhones } from '../../../hub/src/service-desk/team-shape.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -48,12 +49,15 @@ export function useMinute(at: string): number {
   return read.hub + Math.max(0, here - read.here);
 }
 
+/** Who a call or a mail came from, and when: Acme, 9:58 AM, 40 seconds. */
+const cameText = (r: DeskRow, now: number): string => [r.from, rowTime(r.since, dayOf(now)), r.seconds ? (r.seconds < 60 ? `${r.seconds} seconds` : lengthText(r.seconds * 1000, 24)) : undefined].filter(Boolean).join(', ');
+
 /** What a row says of itself under its title, each part a sentence. */
 function saysOf(r: DeskRow, now: number): string {
-  const who = r.who ? nameOf(r.who) : undefined;
-  const parts = r.kind === 'mail' ? [`${r.from}, ${rowTime(r.since, dayOf(now))}`] : r.kind === 'call' ? [rowTime(r.since, dayOf(now))] : r.waits ? [`Waits on ${who ?? 'the one who asked'}`] : [who];
+  const who = r.kind === 'ticket' && r.customer ? r.customer.name : r.who ? nameOf(r.who) : undefined;
+  const parts = r.kind !== 'ticket' ? [cameText(r, now)] : r.waits ? [`Waits on ${who ?? 'the one who asked'}`] : [who];
   // A name the sentence after it starts with is said once.
-  const once = !r.waits && who && r.says?.startsWith(`${who.split(' ')[0]!} `) ? [] : parts;
+  const once = !r.waits && !r.customer && who && r.says?.startsWith(`${who.split(' ')[0]!} `) ? [] : parts;
   return [...once, r.desk, r.priority].filter(Boolean).map((s) => `${s}.`).concat(r.says ?? []).join(' ');
 }
 
@@ -92,7 +96,7 @@ const RowIcon = ({ r }: { readonly r: DeskRow }) => (
   </span>
 );
 
-function Rows({ rows, desks, dayHours, now }: { readonly rows: readonly DeskRow[]; readonly desks: Desks; readonly dayHours: number; readonly now: number }) {
+export function Rows({ rows, desks, dayHours, now }: { readonly rows: readonly DeskRow[]; readonly desks: Desks; readonly dayHours: number; readonly now: number }) {
   const call = rows.find((r) => r.kind === 'call');
   return (
     <ul className="qd-list">
@@ -119,7 +123,7 @@ function PhoneRows({ rows, desks, dayHours, now }: { readonly rows: readonly Des
   const first = left[0] ?? rows[0];
   if (!first) return null;
   const then = [...left.filter((r) => r !== first), ...rows.filter((r) => r !== first && past.includes(r.id))];
-  const who = [first.kind === 'mail' ? `${first.from}, ${rowTime(first.since, dayOf(now))}` : first.kind === 'call' ? rowTime(first.since, dayOf(now)) : first.who ? nameOf(first.who) : undefined, first.priority, first.desk].filter(Boolean).join(', ');
+  const who = [first.kind !== 'ticket' ? cameText(first, now) : first.customer ? first.customer.name : first.who ? nameOf(first.who) : undefined, first.priority, first.desk].filter(Boolean).join(', ');
   return (
     <>
       <section className="qd-first" aria-label="First">
@@ -173,6 +177,20 @@ function NewTicket({ desks }: { readonly desks: ViewOf<'service-desk'>['desks'] 
   );
 }
 
+/** The longest name a row says a second time, in letters. */
+const SHORT = 14;
+
+/** The rows with whose customer each ticket is, and on each call what else its customer has open. */
+function withCustomers(rows: readonly DeskRow[], named: Readonly<Record<string, Customer>>): DeskRow[] {
+  const open = new Map<string, number>();
+  for (const r of rows) if (r.kind === 'ticket' && named[r.id]) open.set(named[r.id]!.key, (open.get(named[r.id]!.key) ?? 0) + 1);
+  return rows.map((r) => {
+    if (r.kind === 'ticket') return named[r.id] ? { ...r, customer: named[r.id]! } : r;
+    const n = r.kind === 'call' && r.customer ? open.get(r.customer.key) : undefined;
+    return n ? { ...r, says: `${r.says ?? ''} ${r.customer!.name.length > SHORT ? 'They have' : `${r.customer!.name} has`} ${countWord(n)} open ${n === 1 ? 'ticket' : 'tickets'}.`.trim() } : r;
+  });
+}
+
 export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-desk'> }) {
   const now = useMinute(m.at);
   const phone = usePhone();
@@ -181,7 +199,8 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
   const [busy, setBusy] = useState(false);
   const calls = useQuery({ queryKey: ['desk-calls'], queryFn: ({ signal }) => get<{ calls: readonly DeskRow[]; phones?: readonly OnPhones[] }>('/api/v1/service-desk/calls', signal), enabled: m.calls === true, refetchInterval: MINUTE, retry: false });
   const mail = useDeskMail(m.mail === true);
-  const rows = [...m.tickets, ...(calls.data?.calls ?? []), ...(mail.data?.mail ?? [])].sort(byOwed(now));
+  const named = useQuery({ queryKey: ['desk-tickets-named'], queryFn: ({ signal }) => get<{ tickets: Readonly<Record<string, Customer>> }>('/api/v1/service-desk/customers/tickets', signal), enabled: m.calls === true || m.mail === true, refetchInterval: 5 * MINUTE, retry: false });
+  const rows = withCustomers([...m.tickets, ...(calls.data?.calls ?? []), ...(mail.data?.mail ?? [])], named.data?.tickets ?? {}).sort(byOwed(now));
   const count = (c: Cut): number => rows.filter((r) => inCut(r, c)).length;
   const shown = rows.filter((r) => inCut(r, cut));
   const next = rows.find((r) => inCut(r, 'mine'));

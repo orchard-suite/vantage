@@ -3,6 +3,7 @@
  * page's model, and the app draws it with the view here. The table is
  * typed so a kind the hub sends always has its view.
  */
+import { SproutToolsView } from './your-tools.tsx';
 import type { ComponentType } from 'react';
 import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
 import { SearchView } from './search.tsx';
@@ -99,6 +100,7 @@ import { SproutConsoleView } from './sprout-console/page.tsx';
 import { FilesView } from './files.tsx';
 import { FileView } from './file.tsx';
 import { GoView } from './go.tsx';
+import { DeskCustomersView, DeskCustomerView } from './desk-customers.tsx';
 import { DeskNumbersView } from './desk-numbers.tsx';
 import { DeskPersonView } from './desk-person.tsx';
 import { DeskTeamView } from './desk-team.tsx';
@@ -129,6 +131,8 @@ const VIEWS: Views = {
   asked: AskedView,
   stakeholder: StakeholderView,
   'service-desk': ServiceDeskView,
+  'desk-customers': DeskCustomersView,
+  'desk-customer': DeskCustomerView,
   'desk-team': DeskTeamView,
   'desk-numbers': DeskNumbersView,
   'desk-person': DeskPersonView,
@@ -163,6 +167,7 @@ const VIEWS: Views = {
   'sprout-words': SproutWordsView,
   'sprout-engine': SproutEngineView,
   'sprout-reads': SproutReadsView,
+  'sprout-tools': SproutToolsView,
   'team-voice': TeamVoiceView,
   notify: NotifyView,
   tokens: TokensView,

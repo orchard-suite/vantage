@@ -10,6 +10,7 @@
  */
 import { Hono } from 'hono';
 import { VIEWPORT } from '@vantage/render';
+import { catalogFrames } from '../catalog/setting.ts';
 import type { AppContext } from '../context.ts';
 import { FILE_ICONS } from '../files/icons.ts';
 import { notFound, unauthorized } from '../http.ts';
@@ -36,7 +37,7 @@ export function besideRoutes(ctx: AppContext): Hono<HubEnv> {
     const b = appBuild(BESIDE_ENTRY);
     const head = `<script nonce="${nonce}" src="/telemetry.js?v=${HUB_VERSION}" data-version="${HUB_VERSION}"></script><link rel="stylesheet" href="/app.css?v=${HUB_VERSION}">${b.styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('')}`;
     const body = `<div id="root"></div><script type="application/json" id="${BESIDE_MEMBERS}">${scriptJson(members)}</script><script nonce="${nonce}" type="module" src="${escapeHtml(b.script)}"></script>`;
-    return c.html(page('Sprout', head, body), 200, { 'content-security-policy': csp(nonce, { embedIn: members, frames: ctx.config.SPROUT_FILES_PREVIEWS, images: [FILE_ICONS] }) });
+    return c.html(page('Sprout', head, body), 200, { 'content-security-policy': csp(nonce, { embedIn: members, frames: [...ctx.config.SPROUT_FILES_PREVIEWS, ...catalogFrames(ctx.config)], images: [FILE_ICONS] }) });
   });
 
   // The sign-in window's last page: it came through the hub's own sign-in, so the browser holds it now, and the panel looks again.

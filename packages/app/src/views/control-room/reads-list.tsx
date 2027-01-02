@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { adminPersonHref, paneHref, type Scope } from '../../../../hub/src/web/admin-pane/paths.ts';
 import { nameOf, type Shown } from '../../../../hub/src/web/admin-pane/facts.ts';
-import { toolName } from '../../../../hub/src/web/admin-pane/person-facts.ts';
+import { appOf, toolName } from '../../../../hub/src/web/admin-pane/person-facts.ts';
 import { hueOf, isFull, piecesOf, wrongOf } from '../../../../hub/src/web/admin-pane/reads-facts.ts';
 import type { PaneReads, PaneSource } from '../../../../hub/src/web/admin-pane/reads-shape.ts';
 import { ordered, sortOf } from '../../../../hub/src/web/admin-pane/rows.ts';
@@ -95,7 +95,7 @@ export function Sources({ m, s, reads }: { readonly m: PaneModel; readonly s: Sc
             <span className="t">
               {x.tools.length || x.skills.length ? null : <None />}
               {x.tools.slice(0, NAMED).map((t) => (
-                <PlainTag key={t} name={toolName(m, t)} />
+                <PlainTag key={t} name={toolName(m, t)} app={appOf(m, t)} />
               ))}
               {x.tools.length > NAMED ? <small className="sk">and {x.tools.length - NAMED} more</small> : null}
               {x.skills.length ? <small className="sk">{x.skills.length === 1 ? '1 skill' : `${x.skills.length} skills`}</small> : null}

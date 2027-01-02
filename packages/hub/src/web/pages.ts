@@ -22,6 +22,7 @@ import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
 import { spaceActivityHref } from './space-words.ts';
 import { yourSproutPages } from './your-sprout-routes.ts';
 import { readLayered, readPrefs } from '../prefs/repo.ts';
+import { startsAtDesk } from '../service-desk/roster.ts';
 import { worked } from '../service-desk/queue.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
@@ -53,6 +54,7 @@ import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
 import { DESK_PAGE, serviceDeskRoutes } from './service-desk-page.ts';
 import { playbookRoutes } from './playbook-page.ts';
+import { deskCustomersRoutes } from './desk-customers-page.ts';
 import { deskNumbersRoutes } from './desk-numbers-page.ts';
 import { deskTeamRoutes } from './desk-team-page.ts';
 import { stakeholderRoutes } from './stakeholder-page.ts';
@@ -143,7 +145,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const start = prefs['start.page'];
     if (!show && c.req.header('sec-fetch-site') === 'none') {
       // Someone who works a service desk starts there until they, or the organization, picked another page (VAN-5108).
-      if ((start === 'desk' || sources['start.page'] === 'default') && (await worked(ctx, p)).length) return c.redirect(DESK_PAGE);
+      if (start === 'desk' || sources['start.page'] === 'default') {
+        const desks = await worked(ctx, p);
+        if (start === 'desk' ? desks.length : startsAtDesk(desks)) return c.redirect(DESK_PAGE);
+      }
       const slug = start.startsWith('space:') ? start.slice(6) : undefined;
       if (slug && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
       if (start === 'inbox') return c.redirect(INBOX);
@@ -218,6 +223,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   // A space opens for its stakeholder on its queue and its roadmap (VAN-3155).
   app.route('/', stakeholderRoutes(ctx));
   app.route('/', serviceDeskRoutes(ctx));
+  app.route('/', deskCustomersRoutes(ctx));
   app.route('/', deskTeamRoutes(ctx));
   app.route('/', deskNumbersRoutes(ctx));
   app.route('/', playbookRoutes(ctx));

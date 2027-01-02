@@ -29,6 +29,7 @@ import { AssistantMessageRow, AssistantMetaTimelineRow } from './assistant-messa
 import { ContextCompactionRow } from './compaction-row.tsx';
 import { EventTimelineRow } from './event-row.tsx';
 import { SecretAskCtx, type OnSecret } from './secret-request-card.tsx';
+import { FormCtx, FormRow, type OnForm } from './form-row.tsx';
 import { OfferCtx, OfferRow, type OnOffer } from './offer-row.tsx';
 import { HeldActCtx, HeldActRow, TuneCtx, type OnAct, type OnTune } from './held-act-row.tsx';
 import { TunedRow } from './tuned-row.tsx';
@@ -86,6 +87,7 @@ export interface MessagesTimelineProps {
   readonly onAct?: OnAct | undefined;
   /** The person's Start on a card that offers work, or their press that puts it away. */
   readonly onOffer?: OnOffer | undefined;
+  readonly onForm?: OnForm | undefined;
   readonly onTune?: OnTune | undefined;
   /** Saves or declines the secret Sprout waits on, from its private card. */
   readonly onSecret?: OnSecret | undefined;
@@ -209,6 +211,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <ProposedPlanRow row={row} />;
     case 'act':
       return <HeldActRow row={row} />;
+    case 'form':
+      return <FormRow row={row} />;
     case 'offer':
       return <OfferRow row={row} />;
     case 'tuned':
@@ -245,7 +249,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, con
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onOffer, onTune, onSecret, onStop, onCite, onAskInSideChat, rewind, onRate, footer, find = null, view = DEFAULT_CHAT_VIEW, asked, chief = false }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onOffer, onForm, onTune, onSecret, onStop, onCite, onAskInSideChat, rewind, onRate, footer, find = null, view = DEFAULT_CHAT_VIEW, asked, chief = false }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -325,6 +329,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
               {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
               <MarkdownFindContext value={find !== null}>
               <HeldActCtx value={onAct ?? null}>
+                <FormCtx value={onForm ?? null}>
                 <OfferCtx value={onOffer ?? null}>
                 <TuneCtx value={onTune ?? null}>
                 <ToolCardStopCtx value={onStop ?? null}>
@@ -344,6 +349,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                 </ToolCardStopCtx>
                 </TuneCtx>
                 </OfferCtx>
+                </FormCtx>
               </HeldActCtx>
               </MarkdownFindContext>
               <ThreadNow {...now} />

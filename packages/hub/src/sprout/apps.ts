@@ -57,8 +57,8 @@ const ALSO: Readonly<Record<string, keyof typeof APPS>> = { hub: 'vantage', cata
 /** Each app as one value, so two readings of one step are the same. */
 const NAMED: ReadonlyMap<string, SourceApp> = new Map([...known].map(([app, { name, site }]) => [app, { app, name, ...(site ? { site } : {}) }] as const));
 export const appNamed = (app: keyof typeof APPS): SourceApp => NAMED.get(app)!;
-/** The host an app's logo is asked for by. */
-export const siteOfApp = (app: string): string | undefined => known.get(app)?.site;
+/** The host an app's logo is asked for by; an app named by its own web address is that address. */
+export const siteOfApp = (app: string): string | undefined => known.get(app)?.site ?? (app.includes('.') ? app : undefined);
 
 const ICON_AT: ReadonlyMap<string, string | undefined> = new Map([...known.values()].flatMap((a) => (a.site ? [[a.site, a.icon] as const] : [])));
 /** Whether an app's logo is asked for by this host. */

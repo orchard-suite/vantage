@@ -3,6 +3,7 @@
  * its frame, and what the app draws it with. A new page is one more member
  * here, one route that sends it, and one view in the app.
  */
+import type { YourToolsModel } from './your-tools.ts';
 import type { FrictionModel } from './friction-page.ts';
 import type { FrictionRoomModel } from './friction-room.ts';
 import type { SearchModel } from './search-model.ts';
@@ -91,6 +92,7 @@ import type { Asked } from '../tracking/asked.ts';
 import type { ServiceDeskPage } from './service-desk-page.ts';
 import type { TicketPage } from './ticket-page.ts';
 import type { PlaybookPage } from './playbook-page.ts';
+import type { DeskCustomerPage, DeskCustomersPage } from './desk-customers-page.ts';
 import type { DeskNumbersPage, DeskPersonPage } from './desk-numbers-page.ts';
 import type { DeskTeamPage } from './desk-team-page.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
@@ -120,6 +122,8 @@ export type View =
   /** The queue of a service desk's people (VAN-5108). */
   | ({ readonly kind: 'service-desk' } & ServiceDeskPage)
   /** Who works a desk now, and what each has. */
+  | ({ readonly kind: 'desk-customers' } & DeskCustomersPage)
+  | ({ readonly kind: 'desk-customer' } & DeskCustomerPage)
   | ({ readonly kind: 'desk-team' } & DeskTeamPage)
   | ({ readonly kind: 'desk-numbers' } & DeskNumbersPage)
   | ({ readonly kind: 'desk-person' } & DeskPersonPage)
@@ -164,7 +168,8 @@ export type View =
   | ({ readonly kind: 'sprout-voice' } & SproutVoiceModel)
   | ({ readonly kind: 'sprout-words' } & SproutWordsModel)
   | ({ readonly kind: 'sprout-engine' } & SproutEngineModel)
-  | ({ readonly kind: 'sprout-reads' } & SproutReadsModel)
+  | ({ readonly kind: 'sprout-tools' } & YourToolsModel)
+  | ({ readonly kind: 'sprout-reads'; readonly tabs: readonly ViewTab[] } & SproutReadsModel)
   | ({ readonly kind: 'team-voice' } & TeamVoiceModel)
   | ({ readonly kind: 'hub' } & PaneModel)
   | ({ readonly kind: 'admin-workspaces'; readonly areas?: readonly AreaLine[] } & AdminWorkspacesModel)

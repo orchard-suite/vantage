@@ -17,6 +17,9 @@ import { find, type Row } from '../tracking/read.ts';
 import { kindNamed, stateOf } from '../tracking/kinds.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import { spaces } from '../shared/facts.ts';
+import { customerStory } from '../service-desk/customers/story.ts';
+import { customerKinds } from '../service-desk/customers/whose.ts';
+import { worked } from '../service-desk/queue.ts';
 import { catalogThing, type CatalogThing } from './thing.ts';
 
 /** How many items one page of the list holds. */
@@ -84,7 +87,27 @@ function itemsText(ctx: AppContext, t: ThingRef, items: ThingItems): string[] {
   ];
 }
 
-function thingText(ctx: AppContext, t: CatalogThing, items: ThingItems): string {
+/** The most of a customer's time one read says. */
+const STORY_SAID = 20;
+
+/** What the desks its reader works know of a customer: what waits, and what happened, the newest first. */
+async function customerText(ctx: AppContext, p: Principal, t: ThingRef): Promise<string[]> {
+  if (!customerKinds(ctx).includes(t.kind)) return [];
+  const s = await customerStory(ctx, p, await worked(ctx, p), `${t.kind}:${t.key}`);
+  if (!s) return [];
+  return [
+    '## With the desk',
+    '',
+    ...(s.again ? [`They called ${s.again} times${s.last ? ' since anyone was in touch' : ''}, and nobody answered.`] : []),
+    ...(s.last ? [`Last in touch: ${s.last.me ? 'your person' : s.last.who}, by ${s.last.how}, ${atText(s.last.at)}.`] : []),
+    ...s.open.map((r) => `- Open: ${r.href ? link(ctx, r.title, r.href) : r.title}${r.says ? `. ${r.says}` : ''}`),
+    ...s.past.slice(0, STORY_SAID).map((x) => `- ${atText(x.at)}: ${x.href ? link(ctx, x.title, x.href) : x.title}${x.says ? `. ${x.says}` : ''}`),
+    ...(s.past.length > STORY_SAID ? [`- ${s.past.length - STORY_SAID} more in the last ${s.days} days, on its page`] : []),
+    '',
+  ];
+}
+
+function thingText(ctx: AppContext, t: CatalogThing, items: ThingItems, desk: readonly string[]): string {
   return [
     `# ${t.title}`,
     '',
@@ -92,6 +115,7 @@ function thingText(ctx: AppContext, t: CatalogThing, items: ThingItems): string 
     ...(t.health ? ['', `Health: ${t.health.level}${t.health.reasons.length ? `, ${t.health.reasons.join('; ')}` : ''}`] : []),
     ...(t.missing ? ['', 'The catalog no longer finds it where it came from.'] : []),
     '',
+    ...desk,
     ...itemsText(ctx, t, items),
     `An item says it is about this thing with a link: vantage_item {"actions":[{"item":"<key>","link":{"rel":"about","target":"${aboutThing(t)}"}}]}`,
     '',
@@ -112,7 +136,8 @@ function thingText(ctx: AppContext, t: CatalogThing, items: ThingItems): string 
 /** A thing as text: its items, its facts, what it is tied to, and its history. */
 export async function catalogThingText(ctx: AppContext, p: Principal, t: ThingRef): Promise<Omit<TextThing, 'kind'>> {
   const thing = await catalogThing(ctx, p, t);
-  const text = thingText(ctx, thing, await itemsAbout(ctx, p, t));
+  const [items, desk] = await Promise.all([itemsAbout(ctx, p, t), customerText(ctx, p, t)]);
+  const text = thingText(ctx, thing, items, desk);
   return { address: thingPath(t), version: (await sha256(text)).slice(0, 16), text, link: thingLink(ctx, t) };
 }
 

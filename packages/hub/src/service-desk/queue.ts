@@ -20,20 +20,21 @@ import { openTickets, type Ticket } from './tickets.ts';
 
 const capital = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1).toLowerCase();
 
-const firstName = (who: string): string => nameOf(who).split(' ')[0]!;
+/** Turns an address into a name, as the page or the route that asks names people. */
+type Namer = (raw: string) => string;
 
 /** What the desk does when a customer stays quiet, before its time. */
 const WILL: Readonly<Record<NonNullable<Step['then']>, (when: string) => string>> = { ask: (when) => `We ask again ${when}.`, call: (when) => `We call them ${when}.`, close: (when) => `It closes ${when} if they say nothing.` };
 
 /** Where a ticket stands, in one whole sentence. */
-function saysOf(step: Step, talk: Talk | undefined, about: { readonly who: string; readonly mine: boolean; /** Someone on the desk, as the sentence starts. */ readonly us: (by: string | null | undefined) => string }, now: number): string {
+function saysOf(step: Step, talk: Talk | undefined, about: { readonly who: string; readonly mine: boolean; /** Someone on the desk, as the sentence starts. */ readonly us: (by: string | null | undefined) => string; readonly first: Namer }, now: number): string {
   const { who, mine, us } = about;
   const since = talk?.ours ? whenSaid(talk.ours.at, now) : '';
   switch (step.what) {
     case 'first':
       return 'Nobody has answered yet.';
     case 'reply':
-      return `${talk!.theirs!.outside ? firstName(talk!.theirs!.outside) : who} ${mine ? 'answered you' : 'wrote back'} ${whenSaid(talk!.theirs!.at, now)}.`;
+      return `${talk!.theirs!.outside ? about.first(talk!.theirs!.outside) : who} ${mine ? 'answered you' : 'wrote back'} ${whenSaid(talk!.theirs!.at, now)}.`;
     case 'write':
       return step.said ? `${us(step.said.by)} said ${us(step.said.by) === 'We' ? 'we' : us(step.said.by) === 'You' ? 'you' : 'they'} would write by ${dayTime(step.at, now)}.` : `${us(talk?.ours?.by)} last wrote ${since}.`;
     case 'wait':
@@ -64,7 +65,8 @@ const USUAL_DAY = 8;
 export const worked = async (ctx: AppContext, p: Principal): Promise<readonly MyDesk[]> => (await desksOf(ctx.dbRead, p)).filter(works);
 
 /** Every open ticket of these desks, the one owed most first; or the ones named alone. */
-export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly MyDesk[], now = Date.now(), only?: readonly string[]): Promise<DeskQueue> {
+export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly MyDesk[], now = Date.now(), only?: readonly string[], name: Namer = nameOf): Promise<DeskQueue> {
+  const firstName = (who: string): string => name(who).split(' ')[0]!;
   const ids = desks.map((d) => d.id);
   const [tickets, away] = await Promise.all([openTickets(ctx.dbRead, p.orgId, ids, now, { only }), awayOn(ctx.dbRead, ids, dayOf(now))]);
   const [looks, labels] = await Promise.all([looksOf(ctx.dbRead, tickets.map((t) => t.id)), ownerLabels(ctx.dbRead, tickets.flatMap((t) => [t.owner, t.askerId ? { kind: 'user' as const, id: t.askerId } : null]))]);
@@ -94,7 +96,7 @@ export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly M
       ...(who ? { who } : {}),
       ...(t.high ? { priority: capital(t.priority!) } : {}),
       ...(look ? { look } : {}),
-      says: [saysOf(step, t.talk, { who: who ? firstName(who) : 'The one who asked', mine, us: (by) => (by === p.userId ? 'You' : by && owner?.kind === 'user' && owner.id === by && label ? firstName(label) : 'We') }, now), ...(gone ? [gone] : []), ...(look ? [`${LOOK_TEXT}: ${blankSays(look)}.`] : [])].join(' '),
+      says: [saysOf(step, t.talk, { who: who ? firstName(who) : 'The one who asked', mine, first: firstName, us: (by) => (by === p.userId ? 'You' : by && owner?.kind === 'user' && owner.id === by && label ? firstName(label) : 'We') }, now), ...(gone ? [gone] : []), ...(look ? [`${LOOK_TEXT}: ${blankSays(look)}.`] : [])].join(' '),
       ...(desks.length > 1 ? { desk: desk.name } : {}),
       ...(owner ? { owner: label ?? 'someone' } : way.rules.given && desk.standing !== 'manager' ? { held: true as const } : {}),
       ...(mine || covered ? { mine: true as const } : {}),

@@ -64,6 +64,10 @@ interface Made {
   readonly open?: boolean;
   /** It is going on now. */
   readonly live?: true;
+  /** The contact who called, when their customer has more than one. */
+  readonly who?: readonly [key: string, name: string];
+  /** How long the message they left is, in seconds. */
+  readonly message?: number;
 }
 
 const BOTH = ['Ada', 'Bob'] as const;
@@ -105,6 +109,10 @@ const CALLS: readonly Made[] = [
   { min: -96, line: 'support', from: 'umbrella', by: 'Gus', talk: 420, rang: ['Gus', 'Fay'] },
   { min: -71, line: 'support', from: 'hooli-south', by: 'Gus', talk: 180, rang: ['Gus', 'Fay'] },
   { min: -4.2, line: 'support', from: 'acme', by: 'Gus', rang: ['Gus', 'Fay'], live: true },
+  // What the support line still owes: Bob, whose ticket is open, and a store that called twice.
+  { min: -88, line: 'support', from: 'acme', who: ['bob-acme', 'Bob Sample'], voicemail: true, message: 40, open: true },
+  { min: -58, line: 'support', from: 'hooli-north', open: true },
+  { min: -22, line: 'support', from: 'hooli-north', rang: ['Fay'], open: true },
   // Ada's own afternoon: taken, taken by a teammate, and a number nobody knows.
   { min: -304, from: 'globex', by: 'Ada', talk: 360, rang: BOTH },
   { min: -244, number: '+13125550149', by: 'Bob', talk: 240, rang: BOTH },
@@ -144,12 +152,12 @@ const callOf = (c: Made, i: number): Thing => {
       ...(c.live ? {} : { ended_at: at(c.min + (c.talk ?? 40) / 60) }),
       ...(missed ? { outcome: 'unanswered', callback: c.open ? 'open' : c.back?.how } : { outcome: 'answered', ...(c.talk === undefined ? {} : { talk_seconds: c.talk }) }),
       caller_number: c.number ?? NUMBERS[c.from!],
-      ...(c.voicemail ? { voicemail: 'left' } : {}),
+      ...(c.voicemail ? { voicemail: 'left', ...(c.message ? { voicemail_seconds: c.message } : {}) } : {}),
       ...(c.back?.min !== undefined ? { returned_at: at(c.back.min) } : {}),
       ...(c.back?.talk !== undefined ? { returned_talk_seconds: c.back.talk } : {}),
       no_store: false,
     },
-    relations: { queue: [ref('call_queue', line.key, line.title)], agents: c.by ? [person(c.by)] : [], rang: (c.rang ?? []).map(person), returned_by: c.back?.by ? [person(c.back.by)] : [], store: c.from ? [store(c.from)] : [], contact: c.from === 'initech-east' ? [ref('store_contact', 'fay-initech', 'Fay Sample')] : [] },
+    relations: { queue: [ref('call_queue', line.key, line.title)], agents: c.by ? [person(c.by)] : [], rang: (c.rang ?? []).map(person), returned_by: c.back?.by ? [person(c.back.by)] : [], store: c.from ? [store(c.from)] : [], contact: c.who ? [ref('store_contact', ...c.who)] : c.from === 'initech-east' ? [ref('store_contact', 'fay-initech', 'Fay Sample')] : [] },
   };
 };
 
@@ -191,6 +199,10 @@ const THINGS: Thing[] = [
   contact('fay-initech', 'Fay Sample', 'initech-east', 'hal@globex.example', [NUMBERS['initech-east']!]),
   contact('gus-hooli', 'Gus Sample', 'hooli-north', 'gus@hooli.example', [NUMBERS['hooli-north']!]),
   contact('eve-hooli', 'Eve Sample', 'hooli-north', 'eve@hooli.example', [NUMBERS['hooli-north']!]),
+  // The people who ask the support desk for help, by the address they ask from.
+  contact('bob-acme', 'Bob Sample', 'acme', 'bob@example.com', []),
+  contact('dee-umbrella', 'Dee Sample', 'umbrella', 'dee@example.com', []),
+  contact('eve-initech-east', 'Eve Sample', 'initech-east', 'eve@example.com', []),
   { blueprint: 'screen', key: 'screen-7', title: 'Showroom screen', fields: { connection: 'offline', since: at(-185) }, relations: { store: [store('initech-east')] } },
   { blueprint: 'ticket', key: 'TICKET-41', title: 'Screen is dark', fields: { summary: 'screen is dark', status: 'open', created_at: at(-DAY * 4) }, relations: { store: [store('initech-east')] } },
 ];
@@ -229,6 +241,8 @@ export function callsEndpoint(next: typeof fetch): typeof fetch {
         const t = THINGS.find((x) => x.blueprint === one[1] && x.key === decodeURIComponent(one[2]!));
         return t ? Response.json(t) : Response.json({ error: 'not found' }, { status: 404 });
       }
+      const plan = /^\/v1\/blueprints\/([^/]+)$/.exec(url.pathname)?.[1];
+      if (plan === 'store') return Response.json({ id: 'store', title: 'Store', fields: { phones: { title: 'Phone numbers', type: 'array' } } });
       if (url.pathname === '/v1/actions/name_caller') return Response.json({ id: 'name_caller', title: 'Name a caller', blueprint: 'queue_call', inputs: {} });
       if (url.pathname === '/v1/actions/name_caller/run') {
         const asked = JSON.parse(String(init?.body ?? '{}')) as { entity: { key: string }; inputs: { customer?: string; none?: boolean } };

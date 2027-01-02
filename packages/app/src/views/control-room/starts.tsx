@@ -8,7 +8,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { adminPersonHref, BUILDER, CHIEF, SEES, type One, type See } from '../../../../hub/src/web/admin-pane/paths.ts';
-import { firstOf, lacks, sourceRows, toolRows, type SourceRow, type ToolRow } from '../../../../hub/src/web/admin-pane/person-facts.ts';
+import { appOf, firstOf, lacks, sourceRows, toolRows, type SourceRow, type ToolRow } from '../../../../hub/src/web/admin-pane/person-facts.ts';
 import type { PersonPage, PersonStack, PersonWords } from '../../../../hub/src/web/admin-pane/person-shape.ts';
 import { isFull } from '../../../../hub/src/web/admin-pane/reads-facts.ts';
 import type { PaneModel, PanePerson } from '../../../../hub/src/web/admin-pane/shape.ts';
@@ -18,6 +18,7 @@ import { get } from '../../lib/api.ts';
 import { CallText, giving } from './acts.tsx';
 import { Dot, Meter, n, PlainTag, TagKey, ToolTag } from './meter.tsx';
 import { PopButton } from './pop.tsx';
+import { Bars, Stand, TrendKey } from './trend.tsx';
 import { Words } from './words.tsx';
 
 export const ONE = 'pane-one';
@@ -107,7 +108,7 @@ const Read = ({ own, chars, className }: { readonly own: OwnWords; readonly char
 /** Where a row leads: its source's sheet, or for a builder's own words the page they are written on. */
 const leadsTo = (p: PanePerson, one: One, r: SourceRow): string | undefined => (r.key.startsWith('role:') ? sproutHref('agents') : r.source && r.key !== 'hand' && (r.chars || r.tools.length || r.skills) ? adminPersonHref(p.id, { ...one, sheet: `source:${r.source}` }) : undefined);
 
-function BySource({ rows, p, page, one, own }: Omit<Of, 'm'> & { readonly rows: readonly SourceRow[] }) {
+function BySource({ m, rows, p, page, one, own }: Of & { readonly rows: readonly SourceRow[] }) {
   const row = (r: SourceRow): ReactNode => {
     const href = leadsTo(p, one, r);
     const inside = (
@@ -120,7 +121,7 @@ function BySource({ rows, p, page, one, own }: Omit<Of, 'm'> & { readonly rows: 
         <span className="w">{r.chars === undefined ? '' : n(r.chars)}</span>
         <span className="t">
           {r.tools.map((t) => (
-            <ToolTag key={t.id} t={t} />
+            <ToolTag key={t.id} t={t} days={m.lately} />
           ))}
           {r.skills ? <small className="sk">{r.skills === 1 ? '1 skill' : `${r.skills} skills`}</small> : null}
           {r.own && page?.fixes.words ? <Read own={own} chars={r.chars ?? 0} className="lnk lk" /> : null}
@@ -141,31 +142,33 @@ function BySource({ rows, p, page, one, own }: Omit<Of, 'm'> & { readonly rows: 
   return (
     <>
       <div className="srl">{rows.map(row)}</div>
-      {one.agent?.startsWith(BUILDER) ? <p className="tkey">A builder holds what its own list gives, not what {firstOf(p)} holds</p> : <TagKey marks={new Set(rows.flatMap((r) => r.tools.map((t) => t.mark)))} />}
+      {one.agent?.startsWith(BUILDER) ? <p className="tkey">A builder holds what its own list gives, not what {firstOf(p)} holds</p> : <TagKey tags={rows.flatMap((r) => r.tools)} />}
     </>
   );
 }
 
-function ToolLine({ r, p, page }: { readonly r: ToolRow; readonly p: PanePerson; readonly page: PersonPage | undefined }) {
+function ToolLine({ m, r, p, page }: { readonly m: PaneModel; readonly r: ToolRow; readonly p: PanePerson; readonly page: PersonPage | undefined }) {
   const me = [`user:${p.id}`];
   const taken = r.mark === 'taken';
   const signin = r.act && 'signin' in r.act && page?.fixes.signin?.kind === 'call' ? page.fixes.signin : undefined;
   return (
     <div className="tr">
       <span>
-        <ToolTag t={{ name: r.name, mark: r.mark, says: '0' }} says={r.mark === 'idle'} />
+        <ToolTag t={{ name: r.name, mark: r.mark, app: r.app }} />
       </span>
       <span>
         {r.from}
         {r.sub ? <small>{r.sub}</small> : null}
       </span>
-      <span className="e">{taken ? '' : r.uses === undefined ? <span className="mut">not counted</span> : n(r.uses)}</span>
-      <span className="e">{r.failed ? <b className="bad">{n(r.failed)}</b> : (r.failed ?? '')}</span>
+      <span>{taken || !r.trend || (!r.trend.length && r.uses) ? null : <Bars t={r.trend} days={m.lately} size="row" />}</span>
+      <span>{taken ? null : r.uses === undefined || !r.trend ? <span className="mut">Not counted</span> : r.trend.length ? <Stand t={r.trend} days={m.lately} under={used(r.uses)} /> : <span className="stand">{used(r.uses)}</span>}</span>
       <span>{taken ? '' : r.where}</span>
       <span className="e">{signin ? <CallText className="lnk" label={signin.label} call={signin} /> : r.act && 'give' in r.act ? <CallText className="lnk" label="Give it back" call={giving(me, { give: [r.act.give] })} /> : r.act && 'take' in r.act ? <CallText className="lnk" label="Take it" call={giving(me, { take: [r.act.take] })} /> : null}</span>
     </div>
   );
 }
+
+const used = (times: number): string => (times ? `Used ${n(times)} ${times === 1 ? 'time' : 'times'} in 30 days` : 'Not used in 30 days');
 
 const NAMED = 4;
 export function ByTool({ m, p, page, one, stack }: Omit<Of, 'own'> & { readonly stack: PersonStack | undefined }) {
@@ -179,18 +182,18 @@ export function ByTool({ m, p, page, one, stack }: Omit<Of, 'own'> & { readonly 
       <div className="tr hdx">
         <span>Tool</span>
         <span>Comes from</span>
-        <span className="e">Used, 30 days</span>
-        <span className="e">Failed</span>
+        <span>Last 14 days</span>
+        <span>Now</span>
         <span>Where</span>
         <span />
       </div>
       {rows.map((r) => (
-        <ToolLine key={`${r.mark}:${r.id}`} r={r} p={p} page={page} />
+        <ToolLine key={`${r.mark}:${r.id}`} m={m} r={r} p={p} page={page} />
       ))}
       {waits.map((t) => (
         <div key={t.id} className="tr">
           <span>
-            <PlainTag name={t.name} />
+            <PlainTag name={t.name} app={appOf(m, t.id)} />
           </span>
           <span>Waits for a second yes</span>
           <span />
@@ -205,13 +208,14 @@ export function ByTool({ m, p, page, one, stack }: Omit<Of, 'own'> & { readonly 
           </span>
         </div>
       ))}
+      {rows.some((r) => r.trend?.length) ? <TrendKey /> : null}
       {rows.length || waits.length ? null : <p className="mut em">{builder ? 'Its list gives it no tools.' : `${firstOf(p)} holds no tools.`}</p>}
       {none.length ? (
         <div className="tr no">
           <span className="mut">{firstOf(p)} does not hold</span>
           <span className="w2">
             {none.slice(0, NAMED).map((t) => (
-              <PlainTag key={t.id} name={t.name} />
+              <PlainTag key={t.id} name={t.name} app={appOf(m, t.id)} />
             ))}
             {none.length > NAMED ? <small>and {none.length - NAMED} more</small> : null}
           </span>
@@ -302,7 +306,7 @@ export function StartsWith({ m, p, page, one, own }: Of) {
             {near ? <span className="lf">{n(Math.max(0, stack.budget - stack.total))} left</span> : null}
             <Meter pieces={rows.flatMap((r) => (r.chars ? [{ hue: r.hue, name: r.name, chars: r.chars }] : []))} budget={stack.budget} />
           </div>
-          {see === 'tools' ? <ByTool m={m} p={p} page={page} one={one} stack={stack} /> : see === 'words' ? <ByWords rows={rows} page={page} own={own} p={p} /> : <BySource rows={rows} p={p} page={page} one={one} own={own} />}
+          {see === 'tools' ? <ByTool m={m} p={p} page={page} one={one} stack={stack} /> : see === 'words' ? <ByWords rows={rows} page={page} own={own} p={p} /> : <BySource m={m} rows={rows} p={p} page={page} one={one} own={own} />}
         </>
       ) : null}
     </section>

@@ -172,9 +172,9 @@ describe('the Control room (VAN-5048)', () => {
     expect(said(JSON.stringify(m))).not.toMatch(/zed|books|ledger|finance|vault|700/i);
     // Their own numbers and their report's, and one line for the other three.
     expect([m.people.filter((x) => used(x)).map((x) => [x.name, used(x)]).sort(), m.apart.map((a) => [a.people, used(a)])]).toEqual([[['dan', 2], ['steward', 1]], [[3, 70]]]);
-    expect(m.people.filter((x) => x.hidden).every((x) => x.last === null && !x.asked.length && !x.counted && x.limit === null && Object.values(x.hold).every(([n, bad]) => n === null && !bad))).toBe(true);
+    expect(m.people.filter((x) => x.hidden).every((x) => x.last === null && !x.asked.length && !x.counted && x.limit === null && !x.trend && Object.values(x.hold).every(([n, bad]) => n === null && !bad))).toBe(true);
     // Mail is counted for all five; Press, which only Ann has, is not.
-    expect([m.everybody?.tools['mail'], m.everybody?.tools['press'], failing(shownOf(m, {})).fails, m.everybody?.asked.at(-1)]).toEqual([[73, 5], [0, 0], 5, 73]);
+    expect([m.everybody?.trend['mail'], m.everybody?.trend['press'], failing(shownOf(m, {})).fails, m.everybody?.asked.at(-1)]).toEqual([[[13, 73, 5]], [], 5, 73]);
     expect([m.parts, m.changes, m.answers, m.seats, m.gives, Object.values(m.whole).flat()]).toEqual([[], [], [], {}, false, []]);
 
     const bot = await agent(t, steward);
@@ -192,7 +192,7 @@ describe('the Control room (VAN-5048)', () => {
     // With two left, their total would say whose it is; with a grant on the scope, each is theirs to see.
     await t.ctx.db.query("update person_places set scope = 'ledger' where org_id = $1 and address = 'cy@example.com'", [orgId]);
     const few = await page();
-    expect([few.apart, [...few.people].reduce((n, x) => n + used(x), 0), few.everybody?.asked.at(-1), few.everybody?.tools['mail'], few.says.at(-1)?.includes('leave out 2 people')]).toEqual([[], 3, 3, [3, 2], true]);
+    expect([few.apart, [...few.people].reduce((n, x) => n + used(x), 0), few.everybody?.asked.at(-1), few.everybody?.trend['mail'], few.says.at(-1)?.includes('leave out 2 people')]).toEqual([[], 3, 3, [[13, 3, 2]], true]);
     await t.ctx.db.query("insert into analytics_grants (id, org_id, scope, subject_kind, subject_id, granted_by) values ('g1', $1, 'payments', 'user', $2, $2)", [orgId, ids.steward]);
     const granted = await page();
     expect([granted.everybody, granted.people.map((x) => used(x)).sort((a, b) => a - b), JSON.stringify(granted).includes('zed')]).toEqual([undefined, [1, 2, 10, 20], false]);
@@ -339,7 +339,7 @@ describe('the Control room (VAN-5048)', () => {
 
   test('a number the page narrows is about somebody else, a person stands twice or under a department that is not theirs, or its cuts lose money; and an old address leads nowhere', async () => {
     const person = (id: string, team: string, spend: number[], more: Partial<PanePerson> = {}): PanePerson => ({ id, name: id, teams: [team], depts: [], title: '', role: '', hold: {}, gaps: [], spaces: {}, last: 0, spend, rep: spend.map(() => 0), seen: [], asked: [], counted: 0, limit: null, cuts: { space: {}, model: {}, job: {} }, ...more });
-    const people = [person('ann', 'a', [3, 4], { depts: ['web', 'tech'], teams: ['a', 'b'], hold: { mail: [10, 5] }, cuts: { space: { Shop: 6 }, model: {}, job: {} } }), person('ben', 'a', [1, 0], { depts: ['tech'], hold: { mail: [4, 0] }, spaces: { shop: 'read' } }), person('cat', 'b', [2, 2], { gaps: ['mail'], spaces: { shop: 'edit' } })];
+    const people = [person('ann', 'a', [3, 4], { depts: ['web', 'tech'], teams: ['a', 'b'], hold: { mail: [10, 5] }, trend: { mail: [[13, 10, 5]] }, cuts: { space: { Shop: 6 }, model: {}, job: {} } }), person('ben', 'a', [1, 0], { depts: ['tech'], hold: { mail: [4, 0] }, trend: { mail: [[13, 4, 0]] }, spaces: { shop: 'read' } }), person('cat', 'b', [2, 2], { gaps: ['mail'], spaces: { shop: 'edit' } })];
     const need = (id: string, x: Partial<PaneNeed>): PaneNeed => ({ id, tone: 'warn', title: id, detail: '', ...x });
     const m = { people, teams: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], departments: [{ id: 'tech', name: 'Technology' }, { id: 'web', name: 'Web', parent: 'tech' }], tools: [{ id: 'mail', name: 'Mail', on: 'both' }], spaces: [{ id: 'shop', slug: 'shop', name: 'Shop' }], apart: [{ id: 'app', name: 'An app', spend: [5, 5], rep: [0, 0] }], needs: [need('hub', {}), need('mail', { tool: 'mail', tone: 'bad' }), need('cat', { person: 'cat' }), need('shop', { spaces: ['shop'] })], changes: [], days: ['1', '2'], months: [], month: '', monthName: 'May' } as unknown as PaneModel;
     const at = (s: Scope) => {

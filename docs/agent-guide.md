@@ -8939,7 +8939,7 @@ reads the person's own words.
 
 #### See the stack {#see-the-stack}
 
-Preferences, Your Sprout, What Sprout reads (`/settings/sprout/reads`)
+Preferences, Your Sprout, What it reads (`/settings/sprout/reads`)
 shows the stack as it would load, for any space or area you may open, or
 a builder a start there may take: each layer, its version, its size, and
 who sets it. An admin sees it for any builder and any entry of the shed.
@@ -9701,6 +9701,19 @@ audited with what each value was before. Turning approvals on stops
 every connector or publication no admin approved yet; turning them off
 lets those start at their next run. A new grace applies to spaces
 deleted from then on.
+
+### Vantage's own service desk {#admin-desk}
+
+Each organization has a space for the care of Vantage itself, Vantage
+Administration (VAN-3225). It is an ordinary service desk. The Platform
+admins manage it through their role; others are added by hand. A person
+who presses Tell an admin on Preferences, Your Sprout, What your agent can
+do files a request of their own there. Only the person does, in their
+browser: for an agent, file the request yourself in that space's request
+list. Hub settings, Notices names another space to take these
+(`PUT /admin/reports` with `space`). A problem the hub finds stays in the
+Control room until an admin sends the tool on
+(`POST /admin/pane/tool/<tool>/send`).
 
 ### Delegations and proposals
 
@@ -11282,6 +11295,13 @@ desk's. The space's owner and Platform admins change it.
   subject. `POST /api/v1/service-desk/mail/bring` makes it a ticket with
   its words and its files, and only the person it came to may. A customer's
   later mail on that thread joins the ticket.
+- **Their customers are at `/desk/customers`**: what each waits for, and
+  who was last in touch. `GET /api/v1/service-desk/customers` is the list,
+  and `GET /api/v1/service-desk/customers/<key>` one of them, with what is
+  open now and their calls, mail, and requests in order. A customer the
+  catalog knows is also its text, `catalog/<kind>/<key>`. Read it before
+  you write to a customer: a reply on a request of the person who called
+  answers their missed call too.
 - **Their team is at `/desk/team/<space>`**: who is there, what each has,
   and when calls are missed. `GET /api/v1/service-desk/team/<space>` is
   the part read from the catalog. The manager gives work out with `POST

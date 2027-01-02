@@ -29,6 +29,7 @@ import { sendSettings } from './settings-send.ts';
 import { spaceSettingsHref, YOUR_SPROUT } from './settings-model.ts';
 import type { View } from './views.ts';
 import { cardOf, readsMeter, sproutPages, sproutReadsModel, sproutSections, yourSproutModel, YOUR_SPROUT_PATH, type TeamVoiceModel } from './your-sprout.ts';
+import { agentTabs, TOOLS_PATH, yourTools } from './your-tools.ts';
 
 /** What a voice's page holds beside its words, for whoever may change it. */
 async function waitsOn(ctx: AppContext, p: Principal, o: Owner, voice: Parameters<typeof openSuggestions>[3]): Promise<Pick<TeamVoiceModel, 'versions' | 'suggestions' | 'study'>> {
@@ -68,11 +69,16 @@ export function yourSproutPages(ctx: AppContext): Hono<HubEnv> {
     return send(c, p, form, {}, { kind: 'your-sprout', ...yourSproutModel({ form, cards: prefs['sprout.cards'], ...(voice ? { voice: voice.voice } : {}), waits, reads: readsMeter(stack, BUDGET.standing.stack) }) });
   });
 
+  app.get(TOOLS_PATH, async (c) => {
+    const { p, form } = await reader(c);
+    return send(c, p, form, { id: 'tools' }, { kind: 'sprout-tools', ...(await yourTools(ctx, p)) });
+  });
+
   app.get('/settings/sprout/reads', async (c) => {
     const { p, form } = await reader(c);
     const [who, at] = [c.req.query('who') ?? '', c.req.query('at') ?? ''];
     const [stack, picks] = await Promise.all([stackAsked(ctx, p, who, at), stackPicks(ctx, p)]);
-    return send(c, p, form, { title: 'What Sprout reads' }, { kind: 'sprout-reads', ...sproutReadsModel(stack, readsMeter(stack, BUDGET.standing.stack), { who, at, picks }) });
+    return send(c, p, form, { id: 'tools', title: 'What your agent reads', past: TOOLS_PATH }, { kind: 'sprout-reads', tabs: agentTabs('reads'), ...sproutReadsModel(stack, readsMeter(stack, BUDGET.standing.stack), { who, at, picks }) });
   });
 
   app.get('/settings/sprout/talk', async (c) => {

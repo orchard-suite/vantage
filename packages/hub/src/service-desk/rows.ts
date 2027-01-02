@@ -4,6 +4,7 @@
  * that draws it say the same words.
  */
 import { dayOf, minuteText, nearDay, shortDay } from '../day.ts';
+import type { Customer } from './customers/shape.ts';
 
 /** What a row owes, and by when. */
 export interface Owed {
@@ -30,8 +31,14 @@ export interface DeskRow {
   readonly number?: string;
   /** Who asked, as the hub names them. */
   readonly who?: string;
-  /** Who wrote a mail, and from where: Dee at Ember. */
+  /** Who wrote a mail, and from where: Dee at Ember. On a call from someone by name, their customer. */
   readonly from?: string;
+  /** Whose customer a call or a mail is. */
+  readonly customer?: Customer;
+  /** The person at the customer, by the catalog's key. */
+  readonly contact?: string;
+  /** How long a voicemail is, in seconds. */
+  readonly seconds?: number;
   readonly priority?: string;
   /** What else a row says of itself, in whole sentences. */
   readonly says?: string;

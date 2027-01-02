@@ -32,6 +32,20 @@ const TOOLS = [
   ['mcp_server', 'browser', '1.0.3'],
   ['cli', 'dev', '4.0.0'],
 ] as const;
+/** What people read for each: two wear the logo of the app they work in. */
+const WORDS = [
+  { tool: 'vantage', title: 'Vantage', about: 'Reads and writes your pages, decisions, and work here.', app: 'vantage' },
+  { tool: 'code-search', title: 'Code search', about: "Finds where something is written in your team's code.", app: 'github' },
+  { tool: 'tickets', title: 'Tickets', about: 'Finds, files, and updates support tickets.' },
+  { tool: 'catalog', title: 'Systems catalog', about: 'Looks up what runs where, and who owns it.', app: 'orrery' },
+  { tool: 'orders', title: 'Orders', about: 'Looks up an order and where it is.', app: 'postgres' },
+  { tool: 'reports', title: 'Reports', about: 'Opens the sales reports and reads their numbers.' },
+  { tool: 'browser', title: 'Browser', about: 'Opens a web page and works in it for you.' },
+  { tool: 'dev', title: 'Dev', about: 'Starts and stops a test copy of an app.' },
+  { tool: 'mail', title: 'Mail', about: 'Reads your mail and writes drafts.', app: 'outlook' },
+  { tool: 'calendar', title: 'Calendar', about: 'Reads your calendar and finds a time.', app: 'outlook' },
+  { tool: 'files', title: 'Files', about: 'Finds and opens your files.', app: 'onedrive' },
+];
 /** The tool with a key of its own: giving it waits for somebody else's yes. */
 const KEYED = 'mcp_server/browser';
 const kindOf = (name: string): string => TOOLS.find(([, n]) => n === name)![0];
@@ -51,6 +65,7 @@ const PACKS: readonly Pack[] = [
   { name: 'payments', tools: ['orders', 'reports'], to: PAYMENTS, laptop: false },
   { name: 'leaders', tools: [], to: ['ada@'], laptop: false },
   { name: 'eve@example.com', tools: ['reports'], to: ['eve@'], laptop: false },
+  { name: 'ada@example.com', tools: ['reports'], to: ['ada@'], laptop: false },
 ];
 
 /** What each entry hands out beside its tools: its layer, and its builders. */
@@ -60,8 +75,9 @@ const ENTRIES: readonly FakeEntry[] = [
   { name: 'leaders', under: 'technology', layer: 'leaders' },
   { name: 'platform', under: 'technology', unit: 'Platform', layer: 'platform', builders: [{ name: 'platform-builder', template: 'code-builder' }] },
   { name: 'payments', under: 'technology', unit: 'Payments', layer: 'payments', builders: [{ name: 'payments-builder', template: 'code-builder' }] },
-  // One person's own: the page calls it by her name.
+  // One person's own: the page calls it by their name.
   { name: 'eve@example.com' },
+  { name: 'ada@example.com' },
 ];
 const holds = (p: Pack, person: string): boolean => !p.to || p.to.some((x) => person.startsWith(x));
 /** The shed's own answers: a person's entries are the packs they hold, so their layers and their tools always agree. */
@@ -131,6 +147,7 @@ function packsOf(person: string): { laptop: object[]; session: object[]; taken: 
 
 const shed = () => ({
   tools: TOOLS.map(([kind, name, version]) => ({ kind, name, version })),
+  words: WORDS,
   packs: [
     ...PACKS.map((p) => ({ name: p.name, tools: p.tools.map(partOf), rings: [{ name: 'all', ...(p.to ? { groups: [p.name] } : {}) }] })),
     ...TOOLS.map(([kind, name]) => ({ name: `only-${name}`, given: true, tools: [`${kind}/${name}`], rings: [{ name: 'own', people: ['named@example.com'] }] })),
@@ -254,6 +271,13 @@ export async function seedToolUses(db: Db, orgId: string): Promise<void> {
      on conflict (org_id, day, user_id, what, key) do update set n = excluded.n, total = excluded.total`,
     [orgId],
   );
+  // Ada's own page shows each way a tool stands: her tickets fail lately, and her reports wait for her to sign in.
+  await db.query(
+    `insert into sprout_person_counts (org_id, day, user_id, what, key, n, total)
+     select $1, (now() at time zone 'UTC')::date - d, u.id, 'app', 'tickets', 4, 3 from users u, generate_series(0, 2) d where u.org_id = $1 and u.email = 'ada@example.com' on conflict do nothing`,
+    [orgId],
+  );
+  await db.query("insert into sprout_tool_fails (org_id, user_id, at, app, act, kind, past, job, version) select $1, u.id, now() - interval '1 day', 'reports', 'open', 'signin', false, false, 1 from users u where u.org_id = $1 and u.email = 'ada@example.com'", [orgId]);
 }
 
 /** How long some people's own instructions are, one near what an agent may start with, and a computer that still holds an older copy of a layer. */

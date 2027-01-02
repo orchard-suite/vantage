@@ -25,6 +25,7 @@ import { columnSources, middle, missedBy, piecesOf, piecesSay, readsOf, readsSen
 import type { PaneSource } from './reads-shape.ts';
 import { ordered } from './rows.ts';
 import type { PaneModel, PanePerson } from './shape.ts';
+import { callsIn, failedIn, standSays, type Trend } from './trend.ts';
 import { sourcePage } from './source.ts';
 
 export const PEOPLE_AT = 'hub/people/';
@@ -66,6 +67,7 @@ export function readsLines({ m, people }: Shown): readonly string[] {
 }
 export const readsSays = (x: Shown): string => (x.m.reads ? `${pl(columnSources(x.m.reads).length, 'layer')}, and how long each person's are` : 'not read');
 
+const trendText = (t: Trend, days: readonly string[]): string => `${standSays(t, days)}${failedIn(t) ? `: ${n(failedIn(t))} of ${pl(callsIn(t), 'call')} failed in two weeks` : ''}`;
 const pillText = (t: Pill): string => `${t.name}${t.mark === 'taken' ? ' (taken away)' : t.mark === 'fail' ? ` (${t.says})` : t.says ? ` ${t.says}` : ''}`;
 const lineText = (l: PersonLine): string => `- ${l.k}: ${l.v}${l.sub ? `. ${l.sub}` : ''}`;
 const pieceText = (x: StackPiece): readonly string[] => ['', `### ${x.name}, ${n(x.chars)} characters`, '', x.layer === 'person' ? 'A System or Platform admin opens their own words at the address below.' : x.shut ? 'You may not open this space, so its words stay there.' : (x.text ?? '')];
@@ -111,9 +113,9 @@ async function personThing(ctx: AppContext, reader: Principal, rest: string): Pr
     '',
     '## Tools',
     '',
-    'Each with where it comes from, and its uses in 30 days.',
+    'Each with where it comes from, its uses in 30 days, and how it did in two weeks.',
     '',
-    ...toolRows(m, person, page, stack, agent).map((t) => `- ${t.name}: from ${t.from}${t.sub ? `. ${t.sub}` : ''}. ${t.uses === undefined ? 'Its use is not counted' : `${pl(t.uses, 'use')}${t.failed ? `, ${n(t.failed)} failed` : ''}`}. ${t.where}.`),
+    ...toolRows(m, person, page, stack, agent).map((t) => `- ${t.name}: from ${t.from}${t.sub ? `. ${t.sub}` : ''}. ${t.uses === undefined ? 'Its use is not counted' : `${pl(t.uses, 'use')}${t.trend?.length ? `. ${trendText(t.trend, m.lately)}` : ''}`}. ${t.where}.`),
     '',
     '## The words',
     ...stack.parts.flatMap(pieceText),

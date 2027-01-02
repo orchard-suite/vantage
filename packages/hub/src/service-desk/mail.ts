@@ -20,6 +20,7 @@ import { mailOf } from '../tracking/space-mail.ts';
 import { ownerLabels } from '../tracking/owner.ts';
 import { bareSubject } from '../tracking/mail-thread.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { customerRef } from './customers/known.ts';
 import { deskMail } from './mail-setting.ts';
 import { waysOf } from './playbook/answers.ts';
 import { staffOf, type MyDesk, type Staff } from './roster.ts';
@@ -160,6 +161,8 @@ export async function mailRows(ctx: AppContext, p: Principal, desks: readonly My
         kind: 'mail',
         title: m.subject,
         from: fromWhom(m),
+        customer: customerRef(m.customer)!,
+        ...(m.contact ? { contact: m.contact.key } : {}),
         since: new Date(m.at).toISOString(),
         says: `It came to ${mine ? 'your own mailbox' : m.to.length ? 'their own mailbox' : "the desk's address, and no ticket took it"}.`,
         ...(desks.length > 1 ? { desk: m.desk.name } : {}),

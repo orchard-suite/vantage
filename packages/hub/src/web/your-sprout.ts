@@ -26,7 +26,9 @@ export const VOICE_FOUND = `${YOUR_SPROUT_PATH}/voice/found`;
 /** The cards that are not forms, in their place among the ones that are. */
 const VOICE = { id: 'voice', title: 'My writing voice', read: 'Read when it writes as you', blank: 'How agents write what goes out as you.' };
 const WORDS = { id: 'words', title: 'In my own words', read: 'Read always', blank: 'Anything the cards do not ask.' };
-const ENGINE = { id: 'engine', title: 'Engine and tools', read: 'Settings, not words', blank: 'Model, computer, chat view, tools, jobs.' };
+const ENGINE = { id: 'engine', title: 'Engine', read: 'Settings, not words', blank: 'Model, computer, chat view, jobs.' };
+/** A page beside the cards: it is read, not filled in. */
+const TOOLS = { id: 'tools', title: 'What your agent can do' };
 
 export interface SproutCard {
   readonly id: string;
@@ -62,8 +64,8 @@ export function readsMeter(stack: Stack, budget: number): ReadsMeter {
 
 /** Every page of Your Sprout an organization asks, in the order of its cards. */
 export function sproutPages(form: Form): readonly { readonly id: string; readonly title: string }[] {
-  const at = new Map<string, { readonly id: string; readonly title: string }>([...cardsOf(form).map((c) => [c.id, c] as const), ...(form.off.includes('voice') ? [] : [['voice', VOICE] as const]), ['words', WORDS], ['engine', ENGINE]]);
-  return ['about', 'talk', 'voice', 'mail', 'work', 'week', 'words', 'engine'].flatMap((id) => at.get(id) ?? []);
+  const at = new Map<string, { readonly id: string; readonly title: string }>([...cardsOf(form).map((c) => [c.id, c] as const), ...(form.off.includes('voice') ? [] : [['voice', VOICE] as const]), ['words', WORDS], ['engine', ENGINE], ['tools', TOOLS]]);
+  return ['about', 'talk', 'voice', 'mail', 'work', 'week', 'words', 'engine', 'tools'].flatMap((id) => at.get(id) ?? []);
 }
 
 /** The pages as the nav lists them under Your Sprout. */
@@ -77,7 +79,7 @@ export interface YourSproutModel {
 export function yourSproutModel(o: { readonly form: Form; readonly cards: Cards; readonly voice?: PersonVoice; readonly waits: number; readonly reads: ReadsMeter }): YourSproutModel {
   const forms = new Map<string, CardSpec>(cardsOf(o.form).map((c) => [c.id, c]));
   const own = new Map([[VOICE.id, VOICE], [WORDS.id, WORDS], [ENGINE.id, ENGINE]]);
-  const cards = sproutPages(o.form).map(({ id }): SproutCard => {
+  const cards = sproutPages(o.form).filter((x) => x.id !== TOOLS.id).map(({ id }): SproutCard => {
     const spec = forms.get(id);
     const at = spec ?? own.get(id)!;
     const summary = spec ? summaryOf(spec, o.cards[spec.id]) : id === 'voice' && o.voice ? voiceSummary(o.voice) : undefined;

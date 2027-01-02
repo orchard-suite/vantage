@@ -85,6 +85,7 @@ import { namesPass } from '../identity/names-pass.ts';
 import { readSaved } from '../sites/saved.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { continueHeld, reconcileIndex } from '../indexing/reconcile.ts';
+import { adminDesks } from '../admin-desk/desk.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
 import { rekeySpace } from '../tracking/rekey.ts';
 import { relayShipped } from '../tracking/register.ts';
@@ -523,6 +524,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
         log.info('worker.kind-changes', { written: await convertWhole(ctx) });
         log.info('worker.shipped-kinds', { changed: await relayShipped(ctx.db, log) });
         log.info('worker.space-lists', { made: await backfillLists(ctx) });
+        // Vantage's own desk is there before the first person reports anything to it (VAN-3225).
+        await adminDesks(ctx);
         await judgeChecks(ctx);
         // The guide this release ships: which of its features changed since each page was last right (VAN-5098).
         for (const org of await ctx.db.query<{ id: string }>(HOMES)) await seePages(ctx.db, org.id, shippedGuide(), new Map(shippedCovered().map((f) => [f.id, f])));

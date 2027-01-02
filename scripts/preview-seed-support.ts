@@ -152,7 +152,9 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
       const took = Math.max(1, f.ago - 15);
       await db.query("update item_events set at = now() - $2 * interval '1 minute' where item_id = $1 and type = 'assigned'", [row!.id, took]);
       await db.query("update desk_takes set at = now() - $2 * interval '1 minute' where item_id = $1", [row!.id, took]);
-      if (f.said && !f.told) await db.query("update item_events set at = now() - $2 * interval '1 minute' where item_id = $1 and type in ('noted', 'next')", [row!.id, Math.max(1, f.ago - 40)]);
+      if (f.said && !f.told) await db.query("update item_events set at = now() - $2 * interval '1 minute' where item_id = $1 and type in ('noted', 'next', 'asked')", [row!.id, Math.max(1, f.ago - 40)]);
+      // A solved one was solved earlier this morning.
+      if (f.solved) await db.query("update item_events set at = at - interval '50 minutes' where item_id = $1 and type not in ('created', 'assigned')", [row!.id]);
     }
     await db.query("update item_rows set created_at = created_at - $2 * interval '1 minute' where id = $1", [row!.id, f.ago]);
   }

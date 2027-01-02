@@ -114,6 +114,7 @@ export function hub(): Hub {
     rename: async (id: string, title: string) =>
       void calls.push(`rename ${id} ${title}`),
     offerFacts: async () => ({ makers: [{ name: "deck-builder", title: "Build a deck" }], runs: { at: 1, of: 3 }, places: [{ id: "shop/work", name: "Shop, in Work" }], place: "shop/work" }),
+    formNow: async () => ({ fill: { entity: null, inputs: {} } }),
     remove: async (id: string) => void calls.push(`remove ${id}`),
   };
   return h;

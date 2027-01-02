@@ -907,6 +907,17 @@ features:
     - POST /api/v1/held-mail/:id/drop
     pages: [/desk]
     jobs: [held-mail]
+- id: desk-customers
+  title: The customers of a desk
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/service-desk/customers
+    - GET /api/v1/service-desk/customers/:key
+    - GET /api/v1/service-desk/customers/ticket/:ticket
+    - GET /api/v1/service-desk/customers/tickets
+    pages: [/desk/customers, '/desk/customers/:key']
 - id: desk-team
   title: The team of a desk
   domain: desk
@@ -1025,6 +1036,7 @@ features:
     - GET /api/sprout/conversations/:id/builders
     - GET /api/sprout/conversations/:id/events
     - POST /api/sprout/conversations/:id/fork
+    - GET /api/sprout/conversations/:id/forms/:form
     - GET /api/sprout/conversations/:id/history
     - GET /api/sprout/conversations/:id/news
     - GET /api/sprout/conversations/:id/offer
@@ -1071,9 +1083,10 @@ features:
   status: released
   surfaces:
     api:
+    - POST /api/v1/me/sprout/problems
     - PUT /api/v1/me/sprout/cards/:card
     - POST /api/v1/me/sprout/cards/:card/undo
-    pages: [/settings/sprout, /settings/sprout/reads, /settings/sprout/talk, /settings/sprout/words, /settings/sprout/engine, /settings/sprout/:card]
+    pages: [/settings/sprout, /settings/sprout/reads, /settings/sprout/tools, /settings/sprout/talk, /settings/sprout/words, /settings/sprout/engine, /settings/sprout/:card]
 - id: voice
   title: Writing voices
   domain: sprout
@@ -1735,6 +1748,14 @@ features:
   status: released
   surfaces:
     pages: [/admin/organization]
+- id: admin-desk
+  title: Vantage's own service desk
+  domain: administration
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/admin/pane/tool/:tool/send
+    - PUT /api/v1/admin/reports
 - id: hub-settings
   title: Hub settings
   domain: administration

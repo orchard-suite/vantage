@@ -18,7 +18,7 @@ import { listed } from '../playbook/words.ts';
 import { lengthText } from '../rows.ts';
 import { capital, countWord } from '../team-shape.ts';
 import { joinCases, NOTHING, readCalls, readMail, type CatalogCases, type Subject } from './catalog.ts';
-import { customersOf } from './customers.ts';
+import { customersOf } from '../customers/whose.ts';
 import { daysAt, inDays, type NumbersDesk } from './look.ts';
 import { knownIn, MAIL_WEEKS, ruleOf } from './numbers.ts';
 import { hadBy, recordOf, type Case, type DeskRecord, type RecordTicket } from './record.ts';

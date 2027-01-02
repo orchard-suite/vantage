@@ -2003,8 +2003,11 @@ export interface IndexTarget {
     the person to pick between two answers side by side, with fine tuning
     and a preview. My writing voice is below. In my own words is the
     standing instructions, What each session reads is the whole stack in
-    order, and Engine and tools holds the model, the computer, the chat's
-    look, the tools, and the jobs. Tune, at the top of every Sprout
+    order, and Engine holds the model, the computer, the chat's
+    look, and the jobs. What your agent can do lists each tool the person
+    holds under where it comes from, in plain words, with their own use; one
+    that gives trouble says so with no count, and Tell an admin makes it
+    their request (VAN-3225). Tune, at the top of every Sprout
     conversation, opens the page. In a conversation the person is in,
     their agent changes a card when they ask, and a row there says what
     changed, with Undo; no agent writes one anywhere else. An admin sets
@@ -3379,7 +3382,7 @@ export interface IndexTarget {
   screen reader hears how a turn stands ("Working", "Needs your input",
   "Done", "Failed", "Stopped"), and a person may choose to hear each message
   Sprout finishes on the way too, or those and every step (`sprout.aloud`,
-  on their Engine and tools page; a change replays nothing already said); the conversation itself is a named region
+  on their Engine page; a change replays nothing already said); the conversation itself is a named region
   and not a live one, so an answer is not read out word by word as it
   streams. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily
@@ -5721,6 +5724,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   no list of the organization's people, and every notice on their
   requests goes out with the desk's own address to answer to, so their
   next mail joins the ticket.
+- **A desk's customers** (`/desk/customers`, VAN-5108,
+  `service-desk/customers/`). Every customer of the desks a person works,
+  with what is open, how long the oldest of it waits for the desk, and who
+  last reached them and how: first whoever called again and again since and
+  got nobody. A customer is a thing of the estate's catalog, found from
+  what a request is about, its asker's address, a call, or a mail
+  (`customers/whose.ts`); an asker the catalog does not know stands under
+  their own name, and a number nobody knows stands only while its call
+  waits. One the catalog knows has one page, the catalog's
+  (`/catalog/:kind/:key`, VAN-3222): for someone who works a desk it opens
+  on what is open and on 90 days of calls, mail, and requests in order
+  (`customers/story.ts`). Anyone else is at `/desk/customers/:key`. A
+  ticket shows the customer beside the talk, with what else they wait for.
+  A word to the caller on their own request answers the call they made
+  before it, in the queue and in the numbers. Calls and mail are read as
+  the person who looks and kept nowhere.
 - **A desk's team** (`/desk/team/:space`, `service-desk/team.ts`,
   `web/desk-team-page.ts`). Each person who works the desk, whether they
   are free, on a call, away, or off, what they have to do, what of it
