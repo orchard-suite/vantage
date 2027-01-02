@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.192.0](https://github.com/orchard-suite/vantage/compare/v11.191.0...v11.192.0) (2027-01-02)
+
+### Features
+
+* **vantage:** let a desk ask a request's asker ([8fc0a46](https://github.com/orchard-suite/vantage/commit/8fc0a4663ccd2e105e84cfb8270db0235f2072bc))
+
+### Bug Fixes
+
+* **vantage:** keep the note box's buttons in rows ([cdb0978](https://github.com/orchard-suite/vantage/commit/cdb09783d3bea58f258692cfdff795b115bc207d))
+
 ## [11.191.0](https://github.com/orchard-suite/vantage/compare/v11.190.1...v11.191.0) (2027-01-02)
 
 ### Features
