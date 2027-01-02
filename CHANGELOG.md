@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.198.0](https://github.com/orchard-suite/vantage/compare/v11.197.0...v11.198.0) (2027-01-02)
+
+### Features
+
+* **vantage:** run a desk from its playbook ([b8f00be](https://github.com/orchard-suite/vantage/commit/b8f00bec54208396c0b7f62c5b331101ee5c2d58))
+* **vantage:** show a ticket the steps to solve it ([b474120](https://github.com/orchard-suite/vantage/commit/b4741209570ca2a8af3218b44c631167a38478b5))
+* **vantage:** tell the desk what changed ([630de78](https://github.com/orchard-suite/vantage/commit/630de7853c6969b95d4dc35c1be36056dc8e9f9f))
+* **vantage:** ask if a closed request is solved ([a69423f](https://github.com/orchard-suite/vantage/commit/a69423f59f1ff49c7832162c08cff1a9abc70feb))
+* **vantage:** rate how a solved ticket went ([eccfe97](https://github.com/orchard-suite/vantage/commit/eccfe9774d7338d1d38eae16ae3ec931dbead0d5))
+
+### Bug Fixes
+
+* **vantage:** keep an answered back request open ([3245829](https://github.com/orchard-suite/vantage/commit/32458293b4c141dfb4632c39bdcf99dc81676329))
+* **vantage:** mend what the landing check found ([fd03e6f](https://github.com/orchard-suite/vantage/commit/fd03e6f4793f964aa0e8c36b76915971b6ad518a))
+
 ## [11.197.0](https://github.com/orchard-suite/vantage/compare/v11.196.4...v11.197.0) (2027-01-02)
 
 ### Features
