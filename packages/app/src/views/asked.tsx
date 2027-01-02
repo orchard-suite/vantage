@@ -22,6 +22,7 @@ import { AskedBy, JoinButton } from './item-askers.tsx';
 import { Fact } from './item-lead.tsx';
 import { OwnRequestActs } from './item-own.tsx';
 import { ItemQuestion } from './item-question.tsx';
+import { RateCard } from './item-solved.tsx';
 
 /** The look of the state's mark, by how far along it is. */
 const LOOK: Readonly<Record<PublicItemModel['cls'], string>> = { 'not-started': 'plain', 'in-progress': 'work', done: 'done', parked: 'plain' };
@@ -146,6 +147,7 @@ export function AskedCase({ m }: { readonly m: PublicItemModel }) {
         <div className="oi-cols">
           <div className="oi-main">
             <Card m={m} />
+            {m.asking ? <RateCard a={m.asking} /> : null}
             {m.body ? (
               <section className="oi-lead" aria-label={m.plan ? 'What it is' : 'What was asked'}>
                 <div className="rec-body" dangerouslySetInnerHTML={{ __html: m.body.html }} />

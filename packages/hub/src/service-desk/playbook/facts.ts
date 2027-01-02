@@ -11,6 +11,8 @@ import { HOUR_MS } from '../../time/working.ts';
 import { ownerKey, ownerLabels } from '../../tracking/owner.ts';
 import { namesFor } from '../../web/people.ts';
 import { byOwed, type DeskRow } from '../rows.ts';
+import { ratingsText } from '../../tracking/rating-shape.ts';
+import { toldSince } from '../../tracking/solved.ts';
 import { openTickets, type Ticket } from '../tickets.ts';
 import { tried, type DeskWay } from './answers.ts';
 import type { Answer } from './questions.ts';
@@ -129,7 +131,12 @@ export async function factOf(db: Db, orgId: string, place: { readonly id: string
       const late = all.filter((t) => t.owed.late !== undefined && t.owed.what !== 'chase').length;
       return n ? share(late, n, `open tickets ${has(late, 'is', 'are')} past the time you said.`, `${tickets(n)} ${has(n, 'is', 'are')} open. ${word(late)} ${has(late, 'is', 'are')} past the time you said.`) : undefined;
     }
-    case 'asked':
+    case 'asked': {
+      const t = await toldSince(db, orgId, [place.id], new Date(now - MONTH * DAY_MS));
+      if (!t.asked) return factOf(db, orgId, place, 'read', all, way, now);
+      const rated = t.rates ? ` ${ratingsText(t.rates, t.stars)}.` : '';
+      return share(t.yes, t.asked, `${has(t.asked, 'person', 'people')} asked in the last ${MONTH} days said yes.${rated}`, `In the last ${MONTH} days you asked ${t.asked} ${has(t.asked, 'person', 'people')} if it was solved. ${t.yes} said yes, and ${t.no} said no.${rated}`);
+    }
     case 'read': {
       const { took } = await past();
       return took.length ? count(took.length, `ticket${took.length === 1 ? ' was' : 's were'} solved in the last ${MONTH} days.`, `${tickets(took.length)} ${has(took.length, 'was', 'were')} solved in the last ${MONTH} days.`) : undefined;

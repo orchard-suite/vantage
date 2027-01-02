@@ -281,6 +281,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'note-settled':
         push('settled a note', [], d.outcome ? { text: d.outcome } : {});
         break;
+      case 'rated':
+        push(`gave it ${d.stars} of 5`, [], d.text ? { text: d.text } : {});
+        break;
       case 'note-reopened':
         push('opened a note again');
         break;

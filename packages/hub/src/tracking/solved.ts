@@ -25,6 +25,7 @@ import type { Appended } from './notify-items.ts';
 import { askedEvent, asks } from './questions.ts';
 import type { EventData, ItemState, Question } from './state.ts';
 import { append, HUB } from './store.ts';
+import { ratingsText } from './rating-shape.ts';
 import type { Pending } from './write.ts';
 
 const DAY_MS = 86_400_000;
@@ -63,7 +64,7 @@ export async function askSolved(tx: Db, def: KindDef, s: ItemState, by: string |
   const members = await membersOf(tx, s.orgId, def);
   let now = s;
   for (const id of people.filter((u) => !lately.has(u))) {
-    const q = solvedQuestion(s.key, s.class === 'done' ? 'resolved' : 'answered');
+    const q = solvedQuestion(s.key, s.class === 'done' ? 'resolved' : 'answered', what === 'rating');
     const before = now;
     const data = askedEvent(null, q.text, [{ kind: 'user', id }], q.shape);
     now = await append(tx, { orgId: s.orgId, itemId: s.id, before, data, actor: HUB, key: undefined, answer: `${s.key}: asked whether it is solved`, named: (x) => namedBy(def, x, members) });
@@ -121,6 +122,9 @@ interface Ended {
   readonly id: string;
   readonly type: string | null;
   readonly fate: Fate | 'declined';
+  /** How many people were asked to rate it, and what each who did gave. */
+  readonly rates: number;
+  readonly stars: readonly number[] | null;
 }
 
 /** How far back the count looks. */
@@ -136,23 +140,50 @@ async function endedSince(db: Db, orgId: string, kindId: string, since: Date, de
   return db.query<Ended>(
     `select i.id, i.labels ->> 'type' as type,
             case when m.data ->> 'class' = 'parked' then 'declined'
-                 when a.no then 'no' when a.yes then 'yes' when a.asked then 'silent' else 'unasked' end as fate
+                 when a.no then 'no' when a.yes then 'yes' when a.asked then 'silent' else 'unasked' end as fate,
+            a.rates, a.stars
        from items i
        cross join lateral (select e.position, e.data from item_events e where e.item_id = i.id and e.type = 'moved' and e.data ->> 'quiet' is null and e.at >= $3
                               and ((e.data ->> 'class' = 'done' and not exists (select 1 from item_events w where w.item_id = i.id and w.position > e.position and w.type = 'moved' and w.data ->> 'class' = 'done'))
                                 or (e.data ->> 'to' = any($4::text[]) and i.state = any($4::text[])))
                             order by e.position desc limit 1) m
        cross join lateral (select coalesce(bool_or(x.type = 'asked' and x.data ->> 'header' = $5), false) as asked,
+                                  count(*) filter (where x.type = 'asked' and (x.data ->> 'rate')::boolean)::int as rates,
+                                  array_agg((x.data ->> 'stars')::int) filter (where x.type = 'rated') as stars,
                                   coalesce(bool_or(x.type = 'answered' and x.data ->> 'answer' = $6), false) as yes,
                                   coalesce(bool_or((x.type = 'answered' and x.data ->> 'answer' = $7)
                                     or (x.type = 'moved' and x.data ->> 'from' = m.data ->> 'to' and x.data ->> 'class' <> 'done' and (x.actor_id = i.asker_id or i.askers ? x.actor_id))), false) as no
-                             from item_events x where x.item_id = i.id and x.position > m.position and x.type in ('asked', 'answered', 'moved')) a
+                             from item_events x where x.item_id = i.id and x.position > m.position and x.type in ('asked', 'answered', 'moved', 'rated')) a
       where i.org_id = $1 and i.kind_id = $2 and i.asker_id is not null and i.updated_at >= $3 and (i.class in ('done', 'parked') or a.no)`,
     [orgId, kindId, since, [...declined], SOLVED_HEAD, SOLVED, NOT_SOLVED],
   );
 }
 
-type Tally = Record<Fate | 'declined', number>;
+/** What the people a space asked since a moment said: how many it asked, how many said yes or no, and the ratings they gave. */
+export interface Told {
+  readonly asked: number;
+  readonly yes: number;
+  readonly no: number;
+  /** How many of them were asked for a rating too. */
+  readonly rates: number;
+  readonly stars: readonly number[];
+}
+
+export async function toldSince(db: Db, orgId: string, spaces: readonly string[], since: Date): Promise<Told> {
+  const row = await maybe<Omit<Told, 'stars'> & { readonly stars: number[] | null }>(
+    db,
+    `select count(*)::int as asked, count(*) filter (where a.data ->> 'answer' = $5)::int as yes, count(*) filter (where a.data ->> 'answer' = $6)::int as no,
+            count(*) filter (where (q.data ->> 'rate')::boolean)::int as rates, array_agg((r.data ->> 'stars')::int) filter (where r.data is not null) as stars
+       from items i join item_events q on q.item_id = i.id and q.type = 'asked' and q.at > $3 and q.data ->> 'header' = $4 and q.actor_kind = 'system'
+       left join item_events a on a.item_id = i.id and a.type = 'answered' and a.data ->> 'asked' = q.data ->> 'id'
+       left join item_events r on r.item_id = i.id and r.type = 'rated' and r.data ->> 'asked' = q.data ->> 'id'
+      where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.updated_at > $3`,
+    [orgId, [...spaces], since, SOLVED_HEAD, SOLVED, NOT_SOLVED],
+  );
+  return { asked: row?.asked ?? 0, yes: row?.yes ?? 0, no: row?.no ?? 0, rates: row?.rates ?? 0, stars: row?.stars ?? [] };
+}
+
+type Tally = Record<Fate | 'declined' | 'rates', number> & { stars: number[] };
 
 /** How many of a kind's resolved requests were solved, by lane and type, beside those it declined: its `#solved` part. */
 export async function solvedPart(db: Db, orgId: string, at: string, def: KindDef, kindId: string, now = Date.now()): Promise<string> {
@@ -162,11 +193,13 @@ export async function solvedPart(db: Db, orgId: string, at: string, def: KindDef
   const by = new Map<string, Tally>();
   for (const r of rows) {
     const row = `${lanes.get(r.id)?.[0]?.name ?? 'no lane'}  ${r.type ?? 'no type'}`;
-    const t = by.get(row) ?? by.set(row, { yes: 0, no: 0, silent: 0, unasked: 0, declined: 0 }).get(row)!;
+    const t = by.get(row) ?? by.set(row, { yes: 0, no: 0, silent: 0, unasked: 0, declined: 0, rates: 0, stars: [] }).get(row)!;
     t[r.fate]++;
+    t.rates += r.rates;
+    t.stars.push(...(r.stars ?? []));
   }
   const head = `${at} resolved requests and whether they were solved, by lane and type, for the last ${COUNT_DAYS} days (as of ${clockOf(now)}; guide#solved)`;
   if (!by.size) return `${head}: none was resolved or declined`;
-  const words = (t: Tally): string => `${t.yes} solved by the word of who asked, ${t.no} answered back, ${t.silent} asked and not answered${t.unasked ? `, ${t.unasked} not asked` : ''}; ${t.declined} declined`;
+  const words = (t: Tally): string => `${t.yes} solved by the word of who asked, ${t.no} answered back, ${t.silent} asked and not answered${t.unasked ? `, ${t.unasked} not asked` : ''}; ${t.declined} declined${t.rates ? `; ${ratingsText(t.rates, t.stars)}` : ''}`;
   return [`${head}:`, ...[...by].sort((a, b) => a[0].localeCompare(b[0])).map(([row, t]) => `  ${row}: ${words(t)}`)].join('\n');
 }

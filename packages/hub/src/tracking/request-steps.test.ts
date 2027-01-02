@@ -6,7 +6,9 @@ import { decide, placeOf } from '../service-desk/playbook/decide.ts';
 import type { Principal } from '../auth/principal.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import { setChannels } from '../notify/notify.ts';
-import { findItem } from './access.ts';
+import { publicItem } from '../web/public-item.ts';
+import { findItem, findReadable } from './access.ts';
+import { publicLog } from './public-log.ts';
 import { align } from './align.ts';
 import { join } from './asker-join.ts';
 import { watchAsked } from './asker-watch.ts';
@@ -16,7 +18,8 @@ import { NOT_SOLVED, SOLVED, SOLVED_HEAD } from './hub-questions.ts';
 import { kindById, kindNamed } from './kinds.ts';
 import { get } from './read.ts';
 import { reshape } from './reshape.ts';
-import { askSolved, solvedPart } from './solved.ts';
+import { askSolved, solvedPart, toldSince } from './solved.ts';
+import { rateIt } from './rating.ts';
 import { rebuild, stateById } from './store.ts';
 import { tick } from './tick.ts';
 import { rework } from './worked.ts';
@@ -373,6 +376,38 @@ describe('whether a resolved request is solved', () => {
       if (i < 2) await answerQuestion(ctx, bob.principal, key, { option: i ? NOT_SOLVED : SOLVED }, k());
     }
     expect(await solvedPart(ctx.db, ada.principal.orgId, 'ASK', kind.definition, kind.id)).toContain('change: 1 solved by the word of who asked, 1 answered back, 1 asked and not answered; 1 declined');
+  });
+
+  test('a rating is asked for before a yes, kept twice, given by an agent, or read by the public', async () => {
+    const { t, ada, bob, cy, slug, k, mailed } = await asked();
+    const { ctx } = t;
+    await ctx.db.query("insert into desk_people (id, org_id, workspace_id, subject_kind, subject_id, standing) select 'd1', org_id, id, 'user', $2, 'agent' from workspaces where slug = $1", [slug, ada.principal.userId]);
+    await decide(ctx, ada.principal, 'ada@example.com', await placeOf(ctx, ada.principal, slug), 'asked', { pick: ['rating'], with: { often: 'each' } });
+    await join(ctx, cy.principal, 'ASK-1', true, k());
+    await move(ctx, ada.principal, 'ASK-1', { to: 'resolved', note: 'It is on the site.' }, k());
+    const now = await open(t, ada, 'ASK-1');
+    const page = async (who: { principal: Principal }) => (await publicItem(ctx, who.principal, await findReadable(ctx, who.principal, 'ASK-1'))).asking!.rate ?? false;
+    expect(await page(bob)).toBe(false);
+    await expect(rateIt(ctx, bob.principal, 'ASK-1', { stars: 5 }, k())).rejects.toThrow('no rating');
+    // The mail's yes leads to it on the same press, with no sign-in.
+    const [mail] = await mailed('bob@example.com');
+    const yes = new URL(mail!.links[0]!.url).pathname;
+    const post = async (path: string, body: Record<string, string>) => { const r = await t.app.request(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) }); return [r.status, await r.text()] as const; };
+    const rate = yes.replace('/yes/', '/rate/');
+    expect((await post(yes, {}))[1]).toContain(`action="${rate}"`);
+    expect([(await post(rate, {}))[0], (await post(`${rate}x`, { stars: '4' }))[0], await page(bob)]).toEqual([400, 404, true]);
+    expect((await post(rate, { stars: '4', words: 'Quick.' }))[1]).toContain('Thank you');
+    expect((await post(rate, { stars: '1' }))[1]).toContain('already');
+    expect(await page(bob)).toBe(false);
+    await answerQuestion(ctx, cy.principal, 'ASK-1', { option: SOLVED, question: mine(now, cy) }, k());
+    expect(await page(cy)).toBe(true);
+    const kind = (await kindNamed(ctx.db, ada.principal.orgId, 'ASK'))!;
+    expect(await solvedPart(ctx.db, ada.principal.orgId, 'ASK', kind.definition, kind.id)).toContain('1 of 2 asked for a rating gave one (1 gave 4)');
+    expect(await toldSince(ctx.db, ada.principal.orgId, [now.workspaceId], new Date(Date.now() - 60_000))).toEqual({ asked: 2, yes: 2, no: 0, rates: 2, stars: [4] });
+    // What one person gave is for the team, not for everyone who reads the request.
+    expect(JSON.stringify(await publicLog(ctx.db, now, { userId: cy.principal.userId, teamIds: [] }))).not.toContain('Quick.');
+    const { folded, stored } = await rebuild(ctx.db, now.id);
+    expect(folded).toEqual(stored);
   });
 
   test("the hub's own answer, once its asker says it was enough, leaves the request open", async () => {

@@ -28,12 +28,13 @@ export const NOT_SOLVED = 'No, not yet';
 export const isSolvedAsk = (q: { readonly by?: string | null | undefined; readonly header?: string | undefined }): boolean => (q.by ?? null) === null && q.header === SOLVED_HEAD;
 
 /** Whether what was done solved it, asked of a person who asked for it: `resolved` by its team, or `answered` by the hub alone while the team still has it. */
-export function solvedQuestion(key: string, by: 'resolved' | 'answered'): HubQuestion {
+export function solvedQuestion(key: string, by: 'resolved' | 'answered', rate = false): HubQuestion {
   const done = by === 'resolved';
   return {
     text: done ? `**Did this solve it?** The team closed ${key}, and only you know if it works now.` : `**Did this solve it?** ${key} has an answer, and only you know if it is enough.`,
     shape: {
       header: SOLVED_HEAD,
+      ...(rate ? { rate: true as const } : {}),
       why: 'Only the person who asked can say if it is solved.',
       before: done ? `You asked for ${key}, and the team says it is done.` : `You asked for ${key}, and it was answered from the help pages before anyone took it up.`,
       silent: done ? `With no answer, ${key} stays solved.` : `With no answer, ${key} stays with the team.`,

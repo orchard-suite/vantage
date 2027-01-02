@@ -138,6 +138,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `edited note ${d.note}: ${line(d.text)}${d.was ? ` (it said: ${line(d.was)})` : ''}`;
     case 'note-settled':
       return `settled note ${d.note}: ${line(d.outcome)}`;
+    case 'rated':
+      return `rated it ${d.stars} of 5${d.text ? `: ${line(d.text)}` : ''}`;
     case 'note-reopened':
       return `opened note ${d.note} again`;
     case 'note-audience':

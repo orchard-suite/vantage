@@ -8,6 +8,7 @@
 import { escapeHtml, page } from './html.ts';
 import { BRAND_BASE, LOCKUP, MARK } from './look.ts';
 import { ico } from './icons.ts';
+import { STARS } from '../tracking/rating-shape.ts';
 
 
 function frame(title: string, task: string, nonce: string): string {
@@ -97,4 +98,12 @@ export function solvedHtml(said: 'yes' | 'no', nonce: string): string {
 <form method="post" id="solved"><button class="btn primary lg">Yes, it did</button></form><script nonce="${nonce}">document.getElementById('solved').submit()</script>`, nonce);
   return frame('It is not solved yet', `<div><h1>What is still wrong?</h1><p class="lede">It opens again, and the team reads what you write.</p></div>
 <form method="post"><label for="words">In your own words</label><textarea class="field" id="words" name="words" rows="4" autofocus></textarea><button class="btn primary lg">Send it back to the team</button></form>`, nonce);
+}
+
+/** What a yes leads to on a desk that asks how it went: one number, and words when there are some. */
+export function rateHtml(token: string, nonce: string, wrong?: string): string {
+  const picks = STARS.map((says, i) => `<label><input type="radio" name="stars" value="${i + 1}" required aria-label="${i + 1}, ${says}"><span>${i + 1}</span></label>`).join('');
+  return frame('How did it go?', `<div><h1>Good. How did it go?</h1><p class="lede">It stays solved. One number, if you have a moment.</p></div>
+${wrong ? alert(wrong) : ''}
+<form method="post" action="/solved/rate/${escapeHtml(token)}"><fieldset class="rate"><legend class="sr-only">How did it go, from 1 to ${STARS.length}?</legend>${picks}<small>${STARS[0]}</small><small>${STARS.at(-1)}</small></fieldset><label for="words">Anything to add?</label><textarea class="field" id="words" name="words" rows="3"></textarea><button class="btn primary lg">Send</button></form>`, nonce);
 }

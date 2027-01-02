@@ -27,6 +27,7 @@ import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
 import { stepAfter, type NextEvent, type StandingStep } from './next-step.ts';
 import { playAfter, type PlayEvent, type TicketPlay } from './ticket-play.ts';
+import type { RatedEvent } from './rating-shape.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 import type { Audience, AudienceEvent } from './audience.ts';
@@ -251,6 +252,7 @@ export type EventData =
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. `why` is one line on a wait the hub or a planner worked out (VAN-3211). */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy; readonly why?: string; /** The commit it links says the item is done (VAN-3170). */ readonly closes?: true }
   /** A question asked on the item, of the people `to` names (VAN-3137); it moves nothing. */
+  | RatedEvent
   | ({ readonly type: 'asked'; readonly id: string; readonly text: string; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string } & QuestionShape)
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
@@ -582,7 +584,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next': case 'play':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next': case 'play': case 'rated':
       return s;
   }
 }

@@ -292,6 +292,10 @@ function eventNotices(input: NoticeInput): Notice[] {
       if (data.text) mention(data.text);
       break;
     }
+    case 'rated':
+      // A good mark with nothing said is a number for the count; one that says something, or a low one, is for whoever worked it.
+      if (data.text || data.stars <= 2) out.push({ kind: 'answered', to: [...(after.owner ? ownerPeople(after.owner, teams) : []), ...after.holders], title: `${by} gave ${k} ${data.stars} of 5: ${title}`, text: clip(data.text || 'They said nothing more.') });
+      break;
     case 'withdrawn': {
       // A withdrawal tells the people the question asked, so it leaves their Desk with a reason, and the item's holders.
       const q = before?.questions.find((x) => x.id === data.asked);
