@@ -2,7 +2,7 @@
  * What a chief of staff's conversation has for its person, read without
  * opening it: each question and step of theirs that still waits and that they did not snooze, and each
  * item that stopped or shipped (VAN-5041 point 15). It is worked out from
- * the conversation's wakes each time and kept nowhere. An item says only
+ * the conversation's news each time and kept nowhere. An item says only
  * the last thing that happened to it, and one that stopped is no news once
  * it ended or somebody works it again.
  */
@@ -26,7 +26,7 @@ async function movedOn(ctx: AppContext, orgId: string, keys: readonly string[]):
 
 export async function chiefNews(ctx: AppContext, p: Principal, conversationId: string): Promise<ChiefNews> {
   const [wakes, asked] = await Promise.all([
-    ctx.db.query<{ news: readonly NewsLine[]; at: Date }>("select body->'news' as news, at from sprout_events where conversation_id = $1 and body->>'kind' = 'sent' and jsonb_array_length(coalesce(body->'news', '[]')) > 0 order by seq desc", [conversationId]),
+    ctx.db.query<{ news: readonly NewsLine[]; at: Date }>("select body->'news' as news, at from sprout_events where conversation_id = $1 and body->>'kind' in ('sent', 'news') and jsonb_array_length(coalesce(body->'news', '[]')) > 0 order by seq desc", [conversationId]),
     askedIn(ctx, p, conversationId),
   ]);
   const open = asked.filter((q) => q.state === 'open' && !q.snoozed);

@@ -15,6 +15,7 @@ import { dialled, playShort, stepNote, type Play, type PlayBody } from '../servi
 import { playsIn, timesUsed, typesIn } from '../service-desk/playbook/plays-store.ts';
 import { mayDecide, placeOf, type Place } from '../service-desk/playbook/decide.ts';
 import { factOf, type Fact } from '../service-desk/playbook/facts.ts';
+import { recordOf } from '../service-desk/numbers/record.ts';
 import { agendaOf, keptOn, talkDay } from '../service-desk/playbook/kept.ts';
 import { someoneToTell, unread, whoKnows, type Known, type News } from '../service-desk/playbook/news.ts';
 import type { Answer, Choice, Detail } from '../service-desk/playbook/questions.ts';
@@ -169,13 +170,13 @@ async function partsPage(ctx: AppContext, p: Principal, place: Place, top: Top, 
   const talk = standsOf(b).find((s) => s.q.id === 'talk');
   const day = place.desk && talk ? talkDay(talk.answer, talk.at, now) : undefined;
   const others = place.desk && b.people.some((h) => h.id !== p.userId);
-  const [fact, plays, used, know, kept] = await Promise.all([next ? factFor(ctx, p, place, b, next.q.id) : undefined, playsIn(ctx.dbRead, p.orgId, place.id), timesUsed(ctx.dbRead, p.orgId, place.id), others ? whoKnows(ctx.dbRead, place.id, now) : undefined, day ? keptOn(ctx.dbRead, p.orgId, [place.id], now - KEPT_DAYS * 86_400_000, now) : undefined]);
+  const [fact, plays, used, know, kept] = await Promise.all([next ? factFor(ctx, p, place, b, next.q.id) : undefined, playsIn(ctx.dbRead, p.orgId, place.id), timesUsed(ctx.dbRead, p.orgId, place.id), others ? whoKnows(ctx.dbRead, place.id, now) : undefined, day ? recordOf(ctx.dbRead, p.orgId, [place.id], now - KEPT_DAYS * 86_400_000, now) : undefined]);
   return {
     ...top,
     at: 'parts',
     add: playbookHref(place.slug, 'plays/new'),
     ...(know ? { know } : {}),
-    ...(day ? { talk: { on: dateText(day), line: agendaOf(kept?.get(place.id)) } } : {}),
+    ...(day ? { talk: { on: dateText(day), line: agendaOf(kept && keptOn(kept, place.id)) } } : {}),
     ...(next ? { next: { ask: next.q.ask, line: fact?.says ?? next.q.why, href: playbookHref(place.slug, next.q.id) } } : {}),
     parts: b.parts.flatMap(({ part, stands }): PartCard[] => {
       if (part.n === PLAYS_PART) return [{ n: part.n, name: part.name, ...playsCard(plays, used), href: playbookHref(place.slug, 'plays') }];

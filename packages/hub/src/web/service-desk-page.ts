@@ -12,6 +12,8 @@ import { catalogAsk } from '../catalog/setting.ts';
 import { takesAnswers } from '../notify/reply-token.ts';
 import { deskMail } from '../service-desk/mail-setting.ts';
 import { ticketsOf, worked } from '../service-desk/queue.ts';
+import { numbersHref } from '../service-desk/numbers/shape.ts';
+import { desksOf } from '../service-desk/roster.ts';
 import { unread } from '../service-desk/playbook/news.ts';
 import type { DeskRow } from '../service-desk/rows.ts';
 import { sendPage } from './app-page.ts';
@@ -44,6 +46,9 @@ export function serviceDeskRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const desks = await worked(ctx, p);
+    // Who only reads a desk's numbers starts on them.
+    const [reads] = desks.length ? [] : await desksOf(ctx.dbRead, p);
+    if (reads) return c.redirect(numbersHref(reads.slug));
     if (!desks.length) throw new HttpError(404, 'You do not work a service desk. The owner of a space says who works its desk.');
     const now = Date.now();
     const [{ rows, dayHours }, { tabs }, news] = await Promise.all([ticketsOf(ctx, p, desks, now), deskTabs(ctx, p, 'queue'), unread(ctx.dbRead, p.userId, desks.map((d) => d.id), now)]);

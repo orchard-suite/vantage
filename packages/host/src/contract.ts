@@ -243,8 +243,8 @@ export type HostEvent =
   | { readonly kind: 'asked'; readonly turn: string; readonly call: string; readonly ask: HostAsk }
   /** The turn neared the limit `why` and goes on, on the bigger budget its send named. `costUsd` is what it had spent by then, where the host knows. */
   | { readonly kind: 'turn.grew'; readonly turn: string; readonly why: LimitHit; readonly usd: number; readonly steps: number; readonly costUsd?: number }
-  /** `point` is the newest entry of the session the turn wrote, where a resume may go on from; `limit` the limit that ended it; `resumable` a turn the host cut short, which its person may go on with; `running`, from a host that named `hold`, that a command or a subagent the agent left going still runs, so its work is not over. */
-  | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly point?: string; readonly limit?: LimitHit; readonly resumable?: true; readonly running?: true }
+  /** `point` is the newest entry of the session the turn wrote, where a resume may go on from; `limit` the limit that ended it; `resumable` a turn the host cut short, which its person may go on with; `running`, from a host that named `hold`, that a command or a subagent the agent left going still runs, so its work is not over; `context` what the session holds now, in tokens, and how long the model keeps it cached, where the agent said. */
+  | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly point?: string; readonly limit?: LimitHit; readonly resumable?: true; readonly running?: true; readonly context?: { readonly tokens: number; readonly cacheMs: number } }
   /** The agent's guess at its person's next message. */
   | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string }
   /** Work the agent handed a subagent or a command in the background, and its end. `link` opens the subagent's own conversation, where the host keeps it one. */
@@ -438,7 +438,7 @@ function eventFits(o: Fields): boolean {
     case 'turn.grew':
       return filled(o, 'turn') && (o['why'] === 'cost' || o['why'] === 'steps') && isBudget(o) && (o['costUsd'] === undefined || num(o, 'costUsd'));
     case 'turn.ended':
-      return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && optStr(o, 'point') && (o['limit'] === undefined || o['limit'] === 'cost' || o['limit'] === 'steps') && (o['resumable'] === undefined || o['resumable'] === true) && (o['running'] === undefined || o['running'] === true);
+      return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && optStr(o, 'point') && (o['limit'] === undefined || o['limit'] === 'cost' || o['limit'] === 'steps') && (o['resumable'] === undefined || o['resumable'] === true) && (o['running'] === undefined || o['running'] === true) && (o['context'] === undefined || (isObject(o['context']) && count(o['context'], 'tokens') && count(o['context'], 'cacheMs')));
     case 'suggestion':
       return filled(o, 'turn') && filled(o, 'text');
     case 'task.started':
@@ -460,7 +460,8 @@ function eventFits(o: Fields): boolean {
   }
 }
 
-const KNOWN: ReadonlySet<string> = new Set<HostEventKind>(['turn.started', 'text', 'thinking', 'tool.started', 'tool.ended', 'todos', 'asked', 'turn.ended', 'steered', 'session.ended', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits', 'pushed']);
+/** Every kind this hub knows, each once: the type refuses one left out. */
+const KNOWN: Readonly<Record<HostEventKind, true>> = { 'turn.started': true, text: true, thinking: true, 'tool.started': true, 'tool.ended': true, todos: true, asked: true, 'turn.grew': true, 'turn.ended': true, steered: true, 'session.ended': true, suggestion: true, 'task.started': true, 'task.ended': true, compacted: true, limits: true, pushed: true };
 
 function replyFits(o: Fields): boolean {
   if (!str(o, 're')) return false;
@@ -497,7 +498,7 @@ export function parseFromHost(line: string): FromHost | undefined {
   const e = o['event'];
   if (eventFits(e)) return o as unknown as EventFrame;
   // A kind this side does not know is a newer host's: its place is kept, and nothing else. A known kind that does not fit is no frame.
-  if (filled(e, 'kind') && !KNOWN.has(String(e['kind']))) return { conversation: String(o['conversation']), n: o['n'] as number, event: { kind: 'passed', was: String(e['kind']) } };
+  if (filled(e, 'kind') && !Object.hasOwn(KNOWN, String(e['kind']))) return { conversation: String(o['conversation']), n: o['n'] as number, event: { kind: 'passed', was: String(e['kind']) } };
   return undefined;
 }
 

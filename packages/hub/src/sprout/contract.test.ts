@@ -37,6 +37,8 @@ const EVERY: readonly EventBody[] = [
   { kind: 'resume.dropped', turn: 'trn_1' },
   { kind: 'turn.ended', turn: 'trn_3', outcome: 'failed', model: 'claude-test', tokens: TOKENS, costUsd: 0, ms: 900, error: 'Cut.', resumable: true },
   { kind: 'turn.ended', turn: 'trn_2', outcome: 'stopped', model: 'claude-test', tokens: TOKENS, costUsd: 2.1, ms: 900, error: 'Stopped.', limit: 'cost' },
+  { kind: 'turn.ended', turn: 'trn_4', outcome: 'done', model: 'claude-test', tokens: TOKENS, costUsd: 0.1, ms: 900, context: { tokens: 120_000, cacheMs: 300_000 }, upkeep: true },
+  { kind: 'news', id: 'nws_1', news: [{ what: 'shipped', key: 'SB-1', title: 'Cache the prices' }] },
   { kind: 'state', state: 'waiting' },
   { kind: 'model', model: 'claude-test' },
   { kind: 'titled', title: 'A talk' },

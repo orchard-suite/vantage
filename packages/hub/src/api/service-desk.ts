@@ -1,5 +1,5 @@
 /** A service desk over HTTP (VAN-5108, VAN-3224): the calls its people owe, and taking the next ticket. */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { callsOwed, phonesToPick } from '../service-desk/calls.ts';
@@ -9,6 +9,13 @@ import { worked } from '../service-desk/queue.ts';
 import { handOn } from '../service-desk/hand.ts';
 import { setAway } from '../service-desk/away.ts';
 import { giveOut } from '../service-desk/give.ts';
+import { casesOf } from '../service-desk/numbers/cases.ts';
+import { beforeOf, numbersDesks } from '../service-desk/numbers/look.ts';
+import { setMonthly } from '../service-desk/numbers/monthly.ts';
+import { liveNumbersOf } from '../service-desk/numbers/numbers.ts';
+import { personNumbersOf } from '../service-desk/numbers/person.ts';
+import { WHATS, type What } from '../service-desk/numbers/shape.ts';
+import { keepNote, NOTE_MAX, personOn } from '../service-desk/numbers/talk-note.ts';
 import { onThePhones, teamLive } from '../service-desk/team-calls.ts';
 import { calledInVain } from '../service-desk/called.ts';
 import { checkedAnswer, decide, mayDecide, placeOf } from '../service-desk/playbook/decide.ts';
@@ -40,6 +47,9 @@ const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a day is YYYY-MM-DD');
 const AwayBody = z.object({ desk: z.string().min(1).max(200), who: z.string().min(1).max(200).optional(), back: Day.nullable(), starts: Day.optional(), cover: z.string().min(1).max(200).nullable().optional() }).strict();
 const GiveBody = z.object({ desk: z.string().min(1).max(200), give: z.array(z.object({ id: z.string().min(1).max(300), to: z.string().min(1).max(200).nullable() }).strict()).min(1).max(100) }).strict();
 
+const NoteBody = z.object({ desk: z.string().min(1).max(200), who: z.string().min(1).max(64), text: z.string().max(NOTE_MAX) }).strict();
+const MonthlyBody = z.object({ on: z.boolean() }).strict();
+
 const CalledBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
 
 const TELL_WORDS = { new: `what is new, in one line of at most ${NEWS_MAX.line} characters, which each person on the desk reads until they press Got it; needed when the change is real and somebody else works the desk`, why: 'why, as it finishes "they changed it because" (optional)' };
@@ -49,6 +59,11 @@ const DraftBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
 
 export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
+  /** The desks a request counts, and how far back. */
+  const looked = async (c: Context<HubEnv>) => {
+    const { desk, all } = await numbersDesks(ctx, principal(c), c.req.param('space'));
+    return { desks: c.req.query('all') && desk.mine ? all : [desk], before: beforeOf(c.req.query('before')) };
+  };
 
   reg.add({ method: 'get', path: '/service-desk/calls', summary: "The missed calls the caller's desks owe (VAN-3224), the one that runs out first at the top: each came to a phone queue a desk names, or to one the caller answers or runs, and nobody has reached its caller yet. Read from the estate's catalog as the caller, and kept nowhere", tag: 'service desk', auth: 'user', responses: { '200': '{ calls: [{ id, title, number, since, says, desk, owner, mine, owed: { what, at, late } }], phones }, where phones names who answers the phones of these desks and is there now, when a desk names a phone queue' } });
   app.get('/service-desk/calls', async (c) => {
@@ -111,6 +126,37 @@ export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const desk = (await worked(ctx, p)).find((d) => d.slug === c.req.param('space'));
     if (!desk) throw notFound('desk');
     return c.json(await teamLive(ctx, p, desk));
+  });
+
+  reg.add({ method: 'get', path: '/service-desk/numbers/:space', summary: "What the estate's catalog says of how a desk did over thirty days (VAN-5108): the calls answered, how soon a missed caller and a customer's mail heard back, how much mail reaches the desk's own address over twelve weeks, and each customer's tickets and calls. Read as the caller, and kept nowhere. Anyone who stands on the desk, a reader of its numbers too, and Platform admins", tag: 'service desk', query: ['all', 'before'], auth: 'user', responses: { '200': '{ calls, says, mail: { points, goal, customers }, customers: [{ key, name, tickets, calls, again, solve, asks }], more, desks }; all=1 counts every desk the caller stands on, and before=n the thirty days that many times earlier' } });
+  app.get('/service-desk/numbers/:space', async (c) => {
+    const p = principal(c);
+    const { desks, before } = await looked(c);
+    return c.json(await liveNumbersOf(ctx, p, desks, before));
+  });
+  reg.add({ method: 'get', path: '/service-desk/numbers/:space/cases', summary: "The cases behind one number of a desk, what went wrong first, each with what may explain it. Whose each case was is told only to whoever runs the desk, and one person's own number only to them and to whoever runs the desk. Someone who only reads the numbers is told the customer and how it went, never the ticket", tag: 'service desk', query: ['what', 'who', 'customer', 'before', 'all'], auth: 'user', responses: { '200': '{ title, rule, cases: [{ id, title, href, line, good, why, who }], total, good }', '400': 'no such number' } });
+  app.get('/service-desk/numbers/:space/cases', async (c) => {
+    const p = principal(c);
+    const what = c.req.query('what') as What;
+    if (!WHATS.includes(what)) throw badRequest(`what is one of ${WHATS.join(', ')}`);
+    const { desks, before } = await looked(c);
+    return c.json(await casesOf(ctx, p, desks, { what, who: c.req.query('who') || undefined, customer: c.req.query('customer') || undefined, before }));
+  });
+  reg.add({ method: 'get', path: '/service-desk/numbers/:space/person/:person', summary: 'How one person worked a desk over thirty days (VAN-3094), beside the middle of everyone who works it, with what to have in mind before a talk about it. Only that person and whoever runs the desk', tag: 'service desk', query: ['before'], auth: 'user', responses: { '200': '{ rows: [{ what, label, line, mine, tone, desk, see }], judge, ask, well, middle }', '404': 'not the caller, and the caller does not run the desk' } });
+  app.get('/service-desk/numbers/:space/person/:person', async (c) => {
+    const p = principal(c);
+    const { desk, who: person } = await personOn(ctx, p, c.req.param('space'), c.req.param('person'));
+    return c.json(await personNumbersOf(ctx, p, desk, person.id, person.name.split(' ')[0]!, beforeOf(c.req.query('before'))));
+  });
+  reg.add({ method: 'put', path: '/service-desk/note', summary: "Keep the caller's own note for their next talk with someone who works a desk, or with no text take it away. Only that person and whoever runs the desk", tag: 'service desk', body: { desk: "the slug of the desk's space", who: "the person's id", text: 'the note' }, auth: 'user', responses: { '204': 'kept' } });
+  app.put('/service-desk/note', async (c) => {
+    await keepNote(ctx, principal(c), await body(c, NoteBody));
+    return c.body(null, 204);
+  });
+  reg.add({ method: 'put', path: '/service-desk/monthly', summary: "Have the numbers of every desk the caller stands on sent to them by email on the first of each month, or no more", tag: 'service desk', body: { on: 'true or false' }, auth: 'user', responses: { '204': 'kept' } });
+  app.put('/service-desk/monthly', async (c) => {
+    await setMonthly(ctx, principal(c), (await body(c, MonthlyBody)).on);
+    return c.body(null, 204);
   });
 
   reg.add({ method: 'post', path: '/service-desk/called', summary: 'Say that the caller phoned whoever asked and nobody answered, on a ticket whose desk calls before it closes (VAN-3223). The team reads it, the ticket waits once more, and closes by itself when nobody answers', tag: 'service desk', body: { ticket: "the ticket's key" }, auth: 'user', responses: { '200': '{ key, line, until }', '400': 'the ticket does not wait for a call' } });

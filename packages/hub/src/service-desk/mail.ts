@@ -135,7 +135,7 @@ export async function mailOwed(ctx: AppContext, p: Principal, desks: readonly My
 const customersLane = (lanes: readonly Lane[]): Lane | undefined => lanes.find((l) => l.catalog) ?? lanes.at(-1);
 
 /** The first answer each desk promises a customer: that of the first group a list in the catalog holds, else of the last, as for anyone no other holds; none where it promises no time. */
-async function promisedBy(db: Db, desks: readonly MyDesk[]): Promise<Map<string, number>> {
+export async function promisedBy(db: Db, desks: readonly MyDesk[]): Promise<Map<string, number>> {
   const all = await Promise.all(desks.map(async (d) => [d.id, customersLane(spaceLanes(await workspaceById(db, d.id)))?.targets?.answer] as const));
   return new Map(all.flatMap(([id, hours]) => (hours === undefined ? [] : [[id, hours * 3_600_000] as const])));
 }

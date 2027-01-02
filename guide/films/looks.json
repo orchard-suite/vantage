@@ -221,7 +221,7 @@
     "height": 818
   },
   "pictures/chief-updates.webp": {
-    "look": "8630a0c0818081c1",
+    "look": "8630a0c080a0a181",
     "width": 656,
     "height": 560
   },
@@ -477,7 +477,7 @@
     "height": 260
   },
   "pictures/desk-draft.webp": {
-    "look": "808181a4a1011180",
+    "look": "80a0a1a4a1011180",
     "width": 636,
     "height": 173
   },
@@ -502,7 +502,7 @@
     "height": 987
   },
   "pictures/desk-hand.webp": {
-    "look": "4682209200848484",
+    "look": "4682209200048484",
     "width": 976,
     "height": 330
   },
@@ -618,7 +618,7 @@
     "height": 780
   },
   "pictures/desk-queue.webp": {
-    "look": "07a28786868c8686",
+    "look": "07e28786868c8686",
     "width": 976,
     "height": 660,
     "marks": [
@@ -748,7 +748,7 @@
     ]
   },
   "pictures/desk-ticket.webp": {
-    "look": "8284848694a80c0c",
+    "look": "8284048694a80c0c",
     "width": 976,
     "height": 780,
     "marks": [
@@ -766,7 +766,7 @@
       },
       {
         "dot": [
-          0.1772,
+          0.1786,
           0.1417
         ],
         "of": {
@@ -1787,6 +1787,11 @@
     "width": 624,
     "height": 249
   },
+  "pictures/numbers-cases.webp": {
+    "look": "8189818181808080",
+    "width": 672,
+    "height": 520
+  },
   "pictures/numbers-charts.webp": {
     "look": "8c8c8c8e8c180c00",
     "width": 956,
@@ -1796,6 +1801,71 @@
     "look": "000910939e8cc080",
     "width": 956,
     "height": 476
+  },
+  "pictures/numbers-mail.webp": {
+    "look": "a3911881a4010100",
+    "width": 485,
+    "height": 373
+  },
+  "pictures/numbers-page.webp": {
+    "look": "0480aa068d808a81",
+    "width": 976,
+    "height": 560,
+    "marks": [
+      {
+        "dot": [
+          0.7197,
+          0.0714
+        ],
+        "of": {
+          "x": 0.7391,
+          "y": 0.0464,
+          "w": 0.11340000000000006,
+          "h": 0.05
+        }
+      },
+      {
+        "dot": [
+          0.2014,
+          0.3221
+        ],
+        "of": {
+          "x": 0.0461,
+          "y": 0.3043,
+          "w": 0.1358,
+          "h": 0.03749999999999998
+        }
+      },
+      {
+        "dot": [
+          0.4364,
+          0.3221
+        ],
+        "of": {
+          "x": 0.2874,
+          "y": 0.3043,
+          "w": 0.1295,
+          "h": 0.03749999999999998
+        }
+      },
+      {
+        "dot": [
+          0.2731,
+          0.5203
+        ],
+        "of": {
+          "x": 0.0461,
+          "y": 0.5043,
+          "w": 0.4252,
+          "h": 0.032399999999999984
+        }
+      }
+    ]
+  },
+  "pictures/numbers-person.webp": {
+    "look": "86be96be96949000",
+    "width": 976,
+    "height": 682
   },
   "pictures/numbers-searches.webp": {
     "look": "088c323939303100",
@@ -2144,7 +2214,7 @@
     ]
   },
   "pictures/playbook-parts.webp": {
-    "look": "04834564a42c28a0",
+    "look": "44834564a42c28a8",
     "width": 976,
     "height": 940
   },
@@ -2159,7 +2229,7 @@
     "height": 480
   },
   "pictures/playbook-steps.webp": {
-    "look": "80898484d8c6c0c0",
+    "look": "80898c84c8c6c0c0",
     "width": 332,
     "height": 434,
     "marks": [
@@ -2684,7 +2754,7 @@
     "height": 739
   },
   "pictures/request-draft-waits.webp": {
-    "look": "0081e2a1a181a180",
+    "look": "0081c2a1a181a190",
     "width": 636,
     "height": 202
   },
@@ -3152,9 +3222,9 @@
     "height": 321
   },
   "pictures/space-desk.webp": {
-    "look": "008c9b8b9a021303",
+    "look": "94880b8b88020303",
     "width": 732,
-    "height": 570
+    "height": 804
   },
   "pictures/space-everyone.webp": {
     "look": "060a018180000000",
@@ -3721,19 +3791,19 @@
     "height": 331
   },
   "pictures/team-page.webp": {
-    "look": "03226e614303c119",
+    "look": "03026e614303c119",
     "width": 976,
     "height": 560,
     "marks": [
       {
         "dot": [
-          0.3808,
+          0.3809,
           0.4235
         ],
         "of": {
           "x": 0.2641,
           "y": 0.4039,
-          "w": 0.1064,
+          "w": 0.10659999999999997,
           "h": 0.0393
         }
       },

@@ -2,12 +2,13 @@
 import { BUNDLE_CSS } from './bundle-page.ts';
 import { STAKE_CSS } from './stakeholder-page.ts';
 import { SERVICE_DESK_CSS } from './service-desk-page.ts';
+import { DESK_NUMBERS_CSS } from './desk-numbers-page.ts';
 import { DESK_TEAM_CSS } from './desk-team-page.ts';
 import { TICKET_CSS } from './ticket-page.ts';
 import { PLAYBOOK_CSS } from './playbook-page.ts';
 import { THING_CSS } from './thing-page.ts';
 
-export const LIBRARY_CSS = `${BUNDLE_CSS}${STAKE_CSS}${SERVICE_DESK_CSS}${DESK_TEAM_CSS}${TICKET_CSS}${PLAYBOOK_CSS}${THING_CSS}
+export const LIBRARY_CSS = `${BUNDLE_CSS}${STAKE_CSS}${SERVICE_DESK_CSS}${DESK_TEAM_CSS}${DESK_NUMBERS_CSS}${TICKET_CSS}${PLAYBOOK_CSS}${THING_CSS}
 .libpage,.searchpage{display:flex;flex-direction:column;gap:20px;min-width:0}
 .libgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}
 .lib-main{display:flex;flex-direction:column;gap:26px;min-width:0}

@@ -11276,6 +11276,16 @@ desk's. The space's owner and Platform admins change it.
   `null` for the desk). Anyone says they are away with `PUT
   /api/v1/service-desk/away`, with the day they are `back` and who
   `cover`s; the manager says it for others.
+- **Their numbers are at `/desk/numbers/<space>`**, over the last 30 days,
+  for everyone who stands on the desk. `GET
+  /api/v1/service-desk/numbers/<space>/cases?what=<number>` answers the
+  cases behind one: `first` (first replies), `word` (the next word we
+  promised), `solve`, `back` (came back after it was solved), `solved`
+  (what customers said), `calls`, `callback`, `mail`, and the rest the
+  refusal names. Each case says how it went and what may explain it. Say
+  those facts before you say a number is bad, and never rank people by
+  one. One person's own, at `/desk/team/<space>/<person>`, open to that
+  person and to whoever runs the desk.
 
 ### How a desk works
 
@@ -12090,9 +12100,12 @@ it, and you do not watch it.
   (guide#plans).
 - Each step the hub takes is a line in the item's history (a `told`
   event, marked `quiet` when nobody was told). The hub wakes the
-  conversation the work was started from on four events: an item
-  shipped, a run stopped for good, a question waits on the person, or
-  the started work is done. The message opens `Vantage: the work you
+  conversation the work was started from on three events: a run
+  stopped for good, a question waits on the person, or the started
+  work is done. An item that shipped while others go on wakes nobody:
+  a Sprout conversation shows its line at once, with whether the change
+  is live yet, and your next message there, or the next wake on a
+  machine, names it. The message opens `Vantage: the work you
   started` and names what moved in three parts, `Shipped:`, `Next:`,
   and `Waits on you:`, each said even when empty. Every open item says
   where it stands: who moves it next, or, for an item that waits on

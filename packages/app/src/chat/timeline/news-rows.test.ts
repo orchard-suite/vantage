@@ -120,6 +120,27 @@ describe('what the hub woke the conversation with', () => {
   });
 });
 
+describe('what shipped, which starts no turn', () => {
+  const news = (id: string, lines: readonly NewsLine[] = [SHIPPED]): EventBody => ({ kind: 'news', id, news: lines });
+
+  test('one that comes while an answer runs parts none of its words, and stands under it', () => {
+    const running: EventBody[] = [{ kind: 'sent', id: 'm1', text: 'What is left?' }, ...started(1), reply(1, 'Two '), news('nws_1'), reply(1, 'items.')];
+    const live = rowsOf(running);
+    expect(live.flatMap((r) => (r.kind === 'message' && r.role === 'assistant' ? [[r.text, r.streaming]] : []))).toEqual([['Two items.', true]]);
+    expect(lines(live)).toEqual(['Shipped Show the prices']);
+    expect(kinds(rowsOf([...running, ...end('t1'), ...talk(2)]))).toEqual(['message', 'message', 'update', 'message', 'message']);
+  });
+
+  test("it takes none of a wake's rows, and says whether the change is live", () => {
+    const bodies = [...talk(1), ...wake(2, [ASKS]), news('nws_1'), ...talk(3)];
+    const rows = deriveTimelineRows({ conversation: conversationOf(bodies), chief: true, asked: { list: [answered], current: true, shipped: { 'BCN-1': { url: 'https://hub.example.com/w/beacon/work/BCN-1', live: 'Not live yet' } } }, expandedTurns: new Set(['update:t2', 'updates:text:t1:1']), view: { tools: 'showAll', fold: 'notes' } });
+    const all = rows.flatMap((r) => (r.kind === 'updates' ? r.counts.map((c) => `${c.n} ${c.what}`) : []));
+    expect(all).toEqual(['1 shipped', '1 answered']);
+    const alone = deriveTimelineRows({ conversation: conversationOf([...talk(1), news('nws_1', [{ ...SHIPPED, says: 'Part of Beacon.' }])]), chief: true, asked: { list: [], current: true, shipped: { 'BCN-1': { url: 'https://hub.example.com/w/beacon/work/BCN-1', live: 'Not live yet' } } }, expandedTurns: new Set(), view: { tools: 'showAll', fold: 'notes' } });
+    expect(alone.at(-1)).toMatchObject({ kind: 'update', says: 'Part of Beacon. Not live yet', page: '/w/beacon/work/BCN-1' });
+  });
+});
+
 describe('a message from another chat', () => {
   const CHAT: NewsLine = { what: 'chat', key: 'cnv_x', title: 'Prices', says: 'The table moved.', step: 1 };
 

@@ -2,7 +2,7 @@
  * The preview hub's support desk (VAN-5108): a space whose people work its
  * requests from the Desk. Gus, Fay, and Sam work it and Hal runs it, and
  * none of them owns the space. Sam is off, and nobody covers. Its customers
- * are Bob, Cy, Dee, and Eve, and three phone queues of the catalog are its own. Its requests stand at
+ * are Bob, Cy, Dee, and Eve, and three phone queues of the catalog are its own. Cy also reads its numbers. Its requests stand at
  * every time a desk sees: late, due soon, due on a later day, and waiting
  * on the one who asked.
  */
@@ -10,6 +10,8 @@ import type { Principal } from '../packages/hub/src/auth/principal.ts';
 import { dayOf } from '../packages/hub/src/day.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { ask } from '../packages/hub/src/tracking/questions.ts';
+import { SUPPORT_MAIL } from './preview-seed-calls.ts';
+import { seedHistory } from './preview-seed-history.ts';
 
 type Headers = Record<string, string>;
 type Call = (headers: Headers, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
@@ -77,7 +79,7 @@ const TICKETS: readonly Filed[] = [
 ];
 
 /** How long ago the desk was set up. What changed since is still news. */
-const SET_UP_DAYS = 40;
+const SET_UP_DAYS = 90;
 
 /** What the one who runs the desk decided already; the rest is theirs to pick. */
 const DECIDED: readonly (readonly [string, { readonly pick: readonly string[]; readonly with?: Readonly<Record<string, string>> }])[] = [
@@ -105,8 +107,8 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
   const press = (who: Person): Headers => ({ 'x-forwarded-user': who.email.slice(0, who.email.indexOf('@')), 'x-forwarded-email': who.email, origin: t.ctx.config.PUBLIC_URL });
   const { slug } = (await call(ada.headers, 'POST', '/workspaces', { name: 'Shop Support' })) as { slug: string };
   await call(ada.headers, 'POST', `/workspaces/${slug}/documents`, { name: 'Support ticket', yaml: KIND });
-  await call(ada.headers, 'PATCH', `/workspaces/${slug}`, { settings: { lanes: [{ name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } }] } });
-  await call(ada.headers, 'PUT', `/workspaces/${slug}/desk`, { agents: [desk.gus.email, desk.fay.email, desk.sam.email], managers: [desk.hal.email], phones: ['orders', 'web', 'support'] });
+  await call(ada.headers, 'PATCH', `/workspaces/${slug}`, { settings: { mail: SUPPORT_MAIL, lanes: [{ name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } }] } });
+  await call(ada.headers, 'PUT', `/workspaces/${slug}/desk`, { agents: [desk.gus.email, desk.fay.email, desk.sam.email], managers: [desk.hal.email], readers: [customers.cy.email], phones: ['orders', 'web', 'support'] });
   for (const [question, answer] of DECIDED) await call(desk.hal.headers, 'PUT', `/playbook/${slug}/${question}`, { ...answer, new: 'How we start' });
   const plays: { id: string; steps: { id: string }[] }[] = [];
   for (const body of PLAYS) plays.push((await call(desk.hal.headers, 'POST', `/playbook/${slug}/plays`, { ...body, new: 'How we start' })) as { id: string; steps: { id: string }[] });
@@ -144,8 +146,16 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
       if (f.asks) await ask(t.ctx, { ...who.principal, via: 'session' }, key, f.asks.question, crypto.randomUUID(), { header: f.asks.header, why: f.asks.why, words: true });
     }
     await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type = 'created'", [row!.id, f.ago]);
+    if (f.has) {
+      // Its person took it soon after it came, and wrote then, unless the seed says when.
+      const took = Math.max(1, f.ago - 15);
+      await db.query("update item_events set at = now() - $2 * interval '1 minute' where item_id = $1 and type = 'assigned'", [row!.id, took]);
+      await db.query("update desk_takes set at = now() - $2 * interval '1 minute' where item_id = $1", [row!.id, took]);
+      if (f.said && !f.told) await db.query("update item_events set at = now() - $2 * interval '1 minute' where item_id = $1 and type in ('noted', 'next')", [row!.id, Math.max(1, f.ago - 40)]);
+    }
     await db.query("update item_rows set created_at = created_at - $2 * interval '1 minute' where id = $1", [row!.id, f.ago]);
   }
+  await seedHistory(t, call, slug, desk, customers, plays.map((x, i) => ({ id: x.id, title: PLAYS[i]!.title })));
   // Sam is off, and nobody covers yet.
   await call(desk.hal.headers, 'PUT', '/service-desk/away', { desk: slug, who: desk.sam.email, back: dayOf(Date.now() + 5 * DAY * 60_000) });
 }

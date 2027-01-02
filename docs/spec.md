@@ -3150,7 +3150,7 @@ export interface IndexTarget {
   19): it starts from the person's Desk and journal, serves every program
   they run, starts each item they name on their word, with their words
   kept on its go, and opens a worker where the hub cannot, speaks when
-  the hub wakes it on one of the four events of the work they started, and writes news as a note to the run that holds an item. Its title is the
+  the hub wakes it on one of the three events of the work they started, and writes news as a note to the run that holds an item. Its title is the
   day's ("Chief of staff, Wednesday, December 9"); the list holds today's
   above every section, an earlier day's among the rest, marked, and search
   finds it. One-off conversations stay, and any of them opens in the dock.
@@ -3187,8 +3187,8 @@ export interface IndexTarget {
   share of answers turned back, and the insight of that name offers the
   heaviest kind as one work item.
   A conversation is compacted at 333,000 tokens, and one quiet for eleven
-  twelfths of its cache's life, whose last turn read 50,000 tokens or
-  more, is sent `/compact` by the hub then, so the next message reads it
+  twelfths of its cache's life, whose host said its session holds
+  100,000 tokens or more, is sent `/compact` by the hub then, so the next message reads it
   short; the chat shows that compaction as the hub's, never as a message
   of the person's. A compaction the hub made in a turn that folds is said
   on the fold's line, and shows in its place when the fold opens. The rail has a Sprout place that opens
@@ -5715,6 +5715,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   thread already has. Mail that reached the desk's shared address alone,
   and that no ticket took, is everybody's on the desk. A person may have
   theirs brought by itself from then on (`PUT /service-desk/mail/own`).
+  The customer is a person known by their address (`users.outside`), on
+  no list of the organization's people, and every notice on their
+  requests goes out with the desk's own address to answer to, so their
+  next mail joins the ticket.
 - **A desk's team** (`/desk/team/:space`, `service-desk/team.ts`,
   `web/desk-team-page.ts`). Each person who works the desk, whether they
   are free, on a call, away, or off, what they have to do, what of it
@@ -5730,10 +5734,30 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   covers has them among their own until they are back, and with nobody
   covering they stay with the manager to give out or go back to the desk,
   as its Playbook says (`PUT /service-desk/away`).
-  The customer is a person known by their address (`users.outside`), on
-  no list of the organization's people, and every notice on their
-  requests goes out with the desk's own address to answer to, so their
-  next mail joins the ticket.
+- **The numbers of a desk** (`/desk/numbers/:space`, VAN-5108,
+  `service-desk/numbers/`). What a desk promised and kept, over 30 days
+  and up to five times 30 days before: first replies, the next word, what
+  was solved in time and what came back, what customers said, where a
+  solved ticket spent its time, and how often each side wrote. All of it
+  is worked out as the page is read, from the requests' own events and
+  the answers of the Playbook, in working hours, and nothing of it is
+  kept. The calls, and where customer mail lands, are read from the
+  catalog after the page as the person who looks (`numbers/catalog.ts`).
+  Fewer than 20 cases are a count and never a percent. Each number opens
+  its cases, what went wrong first, each with the facts that may explain
+  it (`numbers/cases.ts`). With more than one desk, each is on its own
+  line with the rule it is held to. No page ranks people.
+- **One person's numbers** (`/desk/team/:space/:person`, VAN-3094,
+  `numbers/person.ts`) open to that person, to whoever runs the desk, and
+  to an admin, and a 404 to everyone else, a reader of the numbers among
+  them. Each number stands beside the middle of the desk, which shows
+  only with enough people and cases that it names nobody. What a person
+  passed by when they took a ticket is kept as they take it
+  (`desk_takes`), since a queue does not remember. Someone who only reads
+  the numbers is told no ticket's title, key, or owner, in no list.
+- **Sent each month** (`numbers/monthly.ts`, the job `desk-monthly`).
+  Whoever asked for it gets the numbers of the desks they stand on, on
+  the first of each month, once.
 - **A list that is finished.** A kind with `closed: true` takes no new
   item and is offered nowhere one is filed, accepting a request among
   them; its items keep their states and their history, and one moved or
@@ -6401,8 +6425,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   released), or `held` (a limit holds it); a plan adds them up on its
   page. A person pauses started work by aborting it (it keeps its go,
   `paused`) and starts it again with Start, which gives it a fresh go.
-  A pass speaks on four events only (an item shipped, a run stopped
-  for good, a question waits on the person, the started work is done),
+  A pass speaks on three events only (a run stopped for good, a
+  question waits on the person, the started work is done),
   and when a worker on the person's machine must be opened or woken and
   the hub cannot start it itself. The hub starts the next item itself,
   on the host it belongs to, so no conversation has to stay open to
