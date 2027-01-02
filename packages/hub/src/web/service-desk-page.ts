@@ -68,6 +68,7 @@ export const SERVICE_DESK_CSS = `
 .qd-cuts button{padding:3px 10px;border:0;border-radius:var(--r-pill);background:var(--well);color:var(--ink2);font:var(--w-medium) var(--fs-s)/18px var(--font);cursor:pointer}
 .qd-cuts button:hover{color:var(--ink)}
 .qd-cuts button[aria-pressed=true],.qd-need{background:var(--accent-soft);color:var(--accent-ink)}
+.qd-phones{margin-left:auto;color:var(--ink2);font-size:var(--fs-m);line-height:24px}
 .qd-list{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}
 .qd-list li:first-child{border-radius:var(--r-card) var(--r-card) 0 0}
 .qd-list li:last-child{border-radius:0 0 var(--r-card) var(--r-card)}

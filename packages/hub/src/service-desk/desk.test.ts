@@ -1,9 +1,11 @@
 /** The people of a service desk (VAN-5108): what their standing opens and what it never does, and who gets the next ticket. */
 import { describe, expect, test } from 'bun:test';
+import { dayOf } from '../day.ts';
 import { agent } from '../mcp/testing.ts';
 import { pageModel, world } from '../testing.ts';
 import { draftPass } from './draft.ts';
 import { deskQuiet } from './quiet.ts';
+import { callHours } from './team-calls.ts';
 
 /** Ada owns two spaces that take requests; Gus and Fay work both desks and Hal runs the first, none of them a member. Bob asks, and Cy is on no desk. */
 const shop = world(async (t) => {
@@ -246,5 +248,56 @@ describe('the people of a desk', () => {
     expect(JSON.stringify(await draft())).not.toContain('450');
     await say('Please turn the till off and on once. I will write again {when}.');
     expect((await draft()).said).toBe('Please turn the till off and on once. I will write again {when}.');
+  });
+
+  test('have work given out, taken back, and covered by whoever runs the desk alone, and nobody works a ticket that is not theirs because someone is away', async () => {
+    const t = await shop();
+    const { cy, gus, fay, hal } = t.made;
+    const press_ = (who: Who, method: string, path: string, body: unknown) => t.json(`/api/v1/${path}`, { method, headers: who.headers, body: JSON.stringify(body) }).then((r) => r.status);
+    const team = async (who: Who, slug = 'shop') => (await pageModel(t, `/desk/team/${slug}`, who.headers, 'desk-team')).view;
+    const has = async (who: Who) => (await queue(t, who)).filter((r) => r.mine).map((r) => [r.title, r.covered ?? false]);
+    const [labels, till] = (await queue(t, hal)).map((r) => r.id) as [string, string];
+    const give = (who: Who, id: string, to: string | null) => press_(who, 'POST', 'service-desk/give', { desk: 'shop', give: [{ id, to }] });
+    const day = (n: number): string => dayOf(Date.now() + n * 86_400_000);
+
+    expect([await give(gus, labels, 'gus@example.com'), await give(hal, labels, 'cy@example.com'), await give(hal, labels, 'gus@example.com'), await give(hal, till, 'fay@example.com')]).toEqual([403, 404, 200, 200]);
+    expect([await has(gus), await has(fay)]).toEqual([[['Price labels print half', false]], [['Till 3 will not open', false]]]);
+    expect(await give(hal, till, null)).toBe(200);
+    expect([(await has(fay)).length, (await team(gus)).needs]).toEqual([0, []]);
+
+    // Only for themselves, or by whoever runs the desk.
+    const away = (who: Who, body: object) => press_(who, 'PUT', 'service-desk/away', { desk: 'shop', ...body });
+    expect([await away(fay, { who: 'gus@example.com', back: day(3) }), await away(cy, { back: day(3) }), await away(gus, { back: day(0) }), await away(gus, { back: day(3) })]).toEqual([403, 403, 400, 204]);
+    expect((await team(hal)).needs.map((n) => n.title)).toContainEqual(expect.stringMatching(/^gus is off until .*, and nobody covers$/i));
+    expect(await has(fay)).toEqual([]);
+    expect(await away(hal, { who: 'gus@example.com', back: day(3), cover: 'fay@example.com' })).toBe(204);
+    expect(await has(fay)).toEqual([['Price labels print half', true]]);
+    // Nobody covers, and the desk decided that anyone may take them then.
+    await away(hal, { who: 'gus@example.com', back: day(3) });
+    expect(await take(t, fay, labels)).not.toBe('/w/shop/work/ASK-1');
+    await t.json('/api/v1/playbook/shop/cover', { method: 'PUT', headers: hal.headers, body: JSON.stringify({ pick: ['desk'], new: 'They go back to the desk' }) });
+    expect(await take(t, hal, labels)).toBe('/w/shop/work/ASK-1');
+    expect(await away(gus, { back: null })).toBe(204);
+    expect((await team(hal)).people.some((p) => p.off)).toBe(false);
+  });
+
+  test('are never held to a call that came while the desk was closed', () => {
+    // The desk works weekdays from 9 to 5, and it is Wednesday at noon.
+    const calendar = {
+      between: (from: number, to: number): number => {
+        let n = 0;
+        for (let at = from; at < to; at += Math.min(3_600_000, to - at)) if (new Date(at).getUTCDay() % 6 && new Date(at).getUTCHours() >= 9 && new Date(at).getUTCHours() < 17) n += Math.min(3_600_000, to - at);
+        return n;
+      },
+    };
+    const call = (at: string, rang: readonly string[], by?: string) => ({ blueprint: 'call', key: at, title: 'Call', fields: { started_at: at, outcome: by ? 'answered' : 'unanswered' }, relations: { rang: rang.map((key) => ({ blueprint: 'person', key, title: key })), agents: by ? [{ blueprint: 'person', key: by, title: by }] : [] } });
+    const c = callHours(
+      [call('2026-12-16T10:05:00Z', ['gus'], 'gus'), call('2026-12-15T12:10:00Z', []), call('2026-12-14T13:10:00Z', []), call('2026-12-14T12:30:00Z', ['gus']), call('2026-12-15T12:40:00Z', ['gus'], 'gus'), call('2026-12-15T20:00:00Z', []), call('2026-12-13T12:00:00Z', []), call('2026-12-01T12:00:00Z', [])],
+      calendar,
+      Date.parse('2026-12-16T12:00:00Z'),
+    );
+    expect(c.hours.filter((h) => h.answered + h.missed + h.nobody)).toEqual([{ hour: 10, answered: 1, missed: 0, nobody: 0 }, { hour: 12, answered: 1, missed: 1, nobody: 1 }, { hour: 13, answered: 0, missed: 0, nobody: 1 }]);
+    // The Sunday and the one three weeks ago are on no day it counts.
+    expect([c.days, `${c.lead}${c.rest}`]).toEqual([5, 'All three missed calls came from 12 to 2, when one person took calls. One more came while the desk was closed.']);
   });
 });

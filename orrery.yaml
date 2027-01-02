@@ -900,6 +900,16 @@ features:
     - POST /api/v1/service-desk/step
     - POST /api/v1/service-desk/take
     pages: [/desk]
+- id: desk-team
+  title: The team of a desk
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - PUT /api/v1/service-desk/away
+    - POST /api/v1/service-desk/give
+    - GET /api/v1/service-desk/team/:space
+    pages: ['/desk/team/:space?']
 - id: desk-playbook
   title: The Playbook of a desk
   domain: desk

@@ -29,6 +29,7 @@ export const CALLS_ENV = {
     ],
   }),
   DESK_MAIL: JSON.stringify({ mail: 'customer_mail', customer: { kind: 'store', relation: 'store' }, contact: 'contact' }),
+  DESK_PRESENCE: JSON.stringify({ presence: 'presence' }),
 } as const;
 
 const T0 = Date.now();
@@ -38,8 +39,8 @@ const ref = (blueprint: string, key: string, title: string) => ({ blueprint, key
 const person = (name: string) => ref('person', `${name.toLowerCase()}@example.com`, `${name} Example`);
 const team = ref('team', 'support', 'Support');
 
-const queue = (key: string, title: string, answers: readonly string[]): Thing => ({ blueprint: 'call_queue', key, title, fields: {}, relations: { agents: answers.map(person), owner: [person('Ada')], team: [team] } });
-const QUEUES = [queue('payments', 'Payments line', ['Ada', 'Bob']), queue('orders', 'Orders line', ['Ada', 'Bob', 'Cy']), queue('web', 'Web line', ['Dee', 'Eve']), queue('returns', 'Returns line', ['Dee'])];
+const queue = (key: string, title: string, answers: readonly string[], owner = 'Ada'): Thing => ({ blueprint: 'call_queue', key, title, fields: {}, relations: { agents: answers.map(person), owner: [person(owner)], team: [team] } });
+const QUEUES = [queue('payments', 'Payments line', ['Ada', 'Bob']), queue('orders', 'Orders line', ['Ada', 'Bob', 'Cy']), queue('web', 'Web line', ['Dee', 'Eve']), queue('returns', 'Returns line', ['Dee']), queue('support', 'Support line', ['Gus', 'Fay', 'Sam'], 'Hal')];
 
 const HOOLI = '+13125550142';
 const NUMBERS: Readonly<Record<string, string>> = { globex: '+13125550101', umbrella: '+13125550103', acme: '+13125550104', 'initech-east': '+13125550106', 'hooli-north': HOOLI, 'hooli-south': '+13125550145' };
@@ -59,11 +60,32 @@ interface Made {
   readonly voicemail?: true;
   readonly back?: { readonly min?: number; readonly how: 'called_back' | 'emailed' | 'caller_returned'; readonly by?: string; readonly talk?: number };
   readonly open?: boolean;
+  /** It is going on now. */
+  readonly live?: true;
 }
 
 const BOTH = ['Ada', 'Bob'] as const;
 const busy = (line: string, by: string, mins: readonly number[]): Made[] => mins.map((min, i) => ({ min, line, by, talk: 90 + ((i * 137) % 420), number: `+1312555${String(110 + ((i * 7) % 30)).padStart(4, '0')}`, rang: [by] }));
+/** What came in on the support line in one hour of the day, over its latest working days: how many Gus and Fay took, and how many rang nobody. */
+const SUPPORT: readonly (readonly [hour: number, taken: number, lost: number])[] = [[8, 2, 1], [9, 5, 1], [10, 4, 0], [11, 4, 0], [12, 2, 3], [13, 4, 2], [14, 5, 0], [15, 3, 0], [16, 2, 1]];
+/** The minutes from now to an hour of a day some days back, by the clock the desk works by. */
+const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: 'numeric', hourCycle: 'h23', timeZone: 'America/Chicago' });
+const [hour, minute] = clock.format(T0).split(':').map(Number) as [number, number];
+const back = (days: number, h: number, m: number): number => -DAY * days + (h - hour) * 60 + m - minute;
+/** The days back they came on: no Sunday is one. */
+const WORKED = [1, 2, 3, 4, 5, 6].filter((d) => new Date(T0 - d * DAY * 60_000).getUTCDay() !== 0).slice(0, 4);
+const support: readonly Made[] = SUPPORT.flatMap(([h, taken, lost]) => [
+  ...Array.from({ length: taken }, (_, i): Made => ({ min: back(WORKED[i % 4]!, h, 4 + i * 11), line: 'support', by: h === 12 ? 'Gus' : i % 2 ? 'Fay' : 'Gus', talk: 120 + i * 70, number: `+1312555${String(160 + i)}`, rang: ['Gus', 'Fay'] })),
+  ...Array.from({ length: lost }, (_, i): Made => ({ min: back(WORKED[(i + 1) % 4]!, h, 9 + i * 13), line: 'support', number: `+1312555${String(170 + i)}`, back: { min: back(WORKED[(i + 1) % 4]!, h + 1, 20), how: 'called_back', by: 'Gus', talk: 200 } })),
+]);
+
 const CALLS: readonly Made[] = [
+  ...support,
+  // The support line this morning, with Gus on a call now.
+  { min: -128, line: 'support', from: 'globex', by: 'Fay', talk: 300, rang: ['Gus', 'Fay'] },
+  { min: -96, line: 'support', from: 'umbrella', by: 'Gus', talk: 420, rang: ['Gus', 'Fay'] },
+  { min: -71, line: 'support', from: 'hooli-south', by: 'Gus', talk: 180, rang: ['Gus', 'Fay'] },
+  { min: -4.2, line: 'support', from: 'acme', by: 'Gus', rang: ['Gus', 'Fay'], live: true },
   // Ada's own afternoon: taken, taken by a teammate, and a number nobody knows.
   { min: -304, from: 'globex', by: 'Ada', talk: 360, rang: BOTH },
   { min: -244, number: '+13125550149', by: 'Bob', talk: 240, rang: BOTH },
@@ -100,8 +122,8 @@ const callOf = (c: Made, i: number): Thing => {
     fields: {
       started_at: at(c.min),
       ...(missed ? {} : { answered_at: at(c.min + 0.2) }),
-      ended_at: at(c.min + (c.talk ?? 40) / 60),
-      ...(missed ? { outcome: 'unanswered', callback: c.open ? 'open' : c.back?.how } : { outcome: 'answered', talk_seconds: c.talk }),
+      ...(c.live ? {} : { ended_at: at(c.min + (c.talk ?? 40) / 60) }),
+      ...(missed ? { outcome: 'unanswered', callback: c.open ? 'open' : c.back?.how } : { outcome: 'answered', ...(c.talk === undefined ? {} : { talk_seconds: c.talk }) }),
       caller_number: c.number ?? NUMBERS[c.from!],
       ...(c.voicemail ? { voicemail: 'left' } : {}),
       ...(c.back?.min !== undefined ? { returned_at: at(c.back.min) } : {}),
@@ -121,7 +143,12 @@ const mail = (key: string, min: number, to: string, from: string, of: string, su
   relations: { store: [store(of)], contact: [ref('store_contact', `${from.toLowerCase()}-${of}`, `${from} Sample`)] },
 });
 
+/** Whether someone of the support desk is free, as the phone system last said (VAN-5108). */
+const presence = (name: string, status: string, since: number): Thing => ({ blueprint: 'presence', key: name.toLowerCase(), title: name, fields: { address: `${name.toLowerCase()}@example.com`, status, since: at(since), read_at: at(600) }, relations: {} });
+
 const THINGS: Thing[] = [
+  presence('Gus', 'call', -4),
+  presence('Fay', 'free', -20),
   mail('mail-1', -36, 'gus', 'Dee', 'umbrella', 'Card reader shows an error'),
   mail('mail-2', -95, 'fay', 'Sam', 'acme', 'RE: Two counts each night'),
   ...QUEUES,

@@ -104,6 +104,21 @@
       }
     },
     {
+      "path": "/desk/team",
+      "on": "hal",
+      "view": "desk-team",
+      "for": "who is there, and what each has",
+      "at": ".dt-list, .dt-card",
+      "wide": {
+        "above": 2,
+        "starts": "right now to"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "fa fay free"
+      }
+    },
+    {
       "path": "/playbook/shop-support",
       "on": "hal",
       "view": "playbook",

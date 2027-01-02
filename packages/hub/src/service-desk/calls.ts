@@ -13,11 +13,14 @@ import { numberText } from '../day/phone.ts';
 import { customerOf, linesOf, OWED_MS } from '../day/sources/calls.ts';
 import { asThey, readerFor, type Reader } from '../widgets/panel/orrery.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { ownerLabels } from '../tracking/owner.ts';
+import { CALL, callsGiven } from './give.ts';
 import { waysOf, type DeskWay } from './playbook/answers.ts';
 import type { MyDesk } from './roster.ts';
 import { byOwed, type DeskRow } from './rows.ts';
 
-const FIELDS = ['started_at', 'outcome', 'caller_number', 'callback', 'voicemail', 'returned_at'] as const;
+/** The fields a missed call's row is made from. */
+export const CALL_FIELDS = ['started_at', 'outcome', 'caller_number', 'callback', 'voicemail', 'returned_at'] as const;
 
 /** The phone queues a desk names, by the catalog's key. */
 export const phonesOf = (settings: Readonly<Record<string, unknown>> | undefined): readonly string[] => {
@@ -34,7 +37,7 @@ export function callRow(t: Thing, s: DayCalls, { rules, calendar }: DeskWay, des
   const due = calendar.after(at, rules.call);
   const late = calendar.between(at, now) - rules.call;
   return {
-    id: `call:${t.key}`,
+    id: `${CALL}${t.key}`,
     kind: 'call',
     title: `${textAt(t, 'voicemail') === 'left' ? 'Voicemail' : 'Missed call'} from ${from}`,
     number,
@@ -55,19 +58,20 @@ export async function callsOwed(ctx: AppContext, p: Principal, desks: readonly M
   const own = await asThey(() => linesOf(r, s), []);
   const lines = [...new Set([...named.keys(), ...own.map((l) => l.id)])];
   if (!lines.length) return [];
-  const [ways, got] = await Promise.all([
+  const [ways, given, got] = await Promise.all([
     waysOf(ctx.dbRead, p.orgId, desks.map((d) => d.id)),
+    callsGiven(ctx.dbRead, desks.map((d) => d.id)),
     asThey(
       () =>
         thingsOf(r, s.call, {
           filter: every({ field: 'started_at', op: 'gte', value: new Date(now - OWED_MS).toISOString() }, { field: 'outcome', op: 'eq', value: 'unanswered' }, { field: 'callback', op: 'eq', value: 'open' }, some(...lines.map((l) => ({ relation: 'queue', target: `${s.queue}:${l}` })))),
-          fields: [...FIELDS],
+          fields: [...CALL_FIELDS],
           relations: ['queue', 'rang', s.customer.relation, ...(s.customer.said ? [s.customer.said] : [])],
         }),
       { things: [], total: 0 },
     ),
   ]);
-  return got.things
+  const rows = got.things
     .flatMap((t) => {
       const queue = refsAt(t, 'queue')[0];
       const of = queue ? named.get(queue.key) : undefined;
@@ -76,6 +80,17 @@ export async function callsOwed(ctx: AppContext, p: Principal, desks: readonly M
       return row ? [row] : [];
     })
     .sort(byOwed(now));
+  return withGiven(ctx, p, rows, given);
+}
+
+/** These calls with whom a manager gave each to. */
+export async function withGiven(ctx: AppContext, p: Principal, rows: readonly DeskRow[], given: ReadonlyMap<string, string>): Promise<DeskRow[]> {
+  const to = (r: DeskRow): string | undefined => given.get(r.id.slice(CALL.length));
+  const labels = await ownerLabels(ctx.dbRead, rows.flatMap((r) => (to(r) ? [{ kind: 'user' as const, id: to(r)! }] : [])));
+  return rows.map((r) => {
+    const id = to(r);
+    return id ? { ...r, of: id, owner: labels.get(`user:${id}`) ?? 'someone', ...(id === p.userId ? { mine: true as const } : {}) } : r;
+  });
 }
 
 /** Every phone queue the catalog shows this person, by name: what a desk may name. */

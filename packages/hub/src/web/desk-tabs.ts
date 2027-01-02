@@ -3,7 +3,9 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { desksOf, works, type MyDesk } from '../service-desk/roster.ts';
 
-export type DeskTabId = 'queue' | 'playbook';
+export type DeskTabId = 'queue' | 'team' | 'playbook';
+
+export const teamHref = (slug: string): string => `/desk/team/${encodeURIComponent(slug)}`;
 
 export interface DeskTab {
   readonly label: string;
@@ -16,6 +18,8 @@ export async function deskTabs(ctx: AppContext, p: Principal, on: DeskTabId, at?
   const desks = await desksOf(ctx.dbRead, p);
   const own = at ? desks.find((d) => d.slug === at.slug) : (desks.find((d) => d.standing === 'manager') ?? desks[0]);
   if (!own) return { tabs: [], desks };
-  const tabs = [...(desks.some(works) ? [{ id: 'queue', label: 'Queue', href: '/desk' }] : []), { id: 'playbook', label: 'Playbook', href: `/playbook/${encodeURIComponent(own.slug)}` }];
+  // A desk they only read shows no team, so the tab keeps to one they work.
+  const team = works(own) ? own : desks.find(works);
+  const tabs = [...(desks.some(works) ? [{ id: 'queue', label: 'Queue', href: '/desk' }] : []), ...(team ? [{ id: 'team', label: 'Team', href: teamHref(team.slug) }] : []), { id: 'playbook', label: 'Playbook', href: `/playbook/${encodeURIComponent(own.slug)}` }];
   return { tabs: tabs.map(({ id, ...t }) => ({ ...t, on: id === on })), desks };
 }

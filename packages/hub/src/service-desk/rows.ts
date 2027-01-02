@@ -42,6 +42,10 @@ export interface DeskRow {
   /** Whose it is, as the hub names them; none when nobody has it. */
   readonly owner?: string;
   readonly mine?: true;
+  /** Who has it, by id, when a person does. */
+  readonly of?: string;
+  /** Its owner is away, and the reader covers for them. */
+  readonly covered?: true;
   /** It waits on the one who asked; what it owes is then when the desk asks them again. */
   readonly waits?: true;
   readonly owed?: Owed;
@@ -79,7 +83,7 @@ export function byOwed(now: number): (a: DeskRow, b: DeskRow) => number {
 }
 
 /** A length of time in the two parts that matter: 12 min, 1 h 20, 2 days. */
-function lengthText(ms: number, dayHours: number): string {
+export function lengthText(ms: number, dayHours: number): string {
   const min = Math.max(1, Math.round(ms / MINUTE));
   if (min < 60) return `${min} min`;
   const hours = Math.floor(min / 60);
@@ -122,7 +126,7 @@ export const timeAhead = (at: number, now: number): string => `${dayOf(at) === d
 const weekday = (day: string): string => new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 /** A day ahead by its name while that says which, else by its date. */
-function dayWord(day: string, now: number): string {
+export function dayWord(day: string, now: number): string {
   const days = Math.round((Date.parse(day) - Date.parse(dayOf(now))) / 86_400_000);
   if (days === 1) return 'tomorrow';
   return days < 7 ? weekday(day) : shortDay(day, dayOf(now));

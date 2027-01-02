@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { dayOf, rowTime } from '../../../hub/src/day.ts';
 import { dialHref } from '../../../hub/src/day/phone.ts';
 import { byOwed, CUTS, inCut, timeOf, type Cut, type DeskRow } from '../../../hub/src/service-desk/rows.ts';
+import type { OnPhones } from '../../../hub/src/service-desk/team-shape.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -55,7 +56,10 @@ function saysOf(r: DeskRow, now: number): string {
   return [...once, r.desk, r.priority].filter(Boolean).map((s) => `${s}.`).concat(r.says ?? []).join(' ');
 }
 
-const ownerOf = (r: DeskRow): string => (r.mine ? 'You' : r.owner ? nameOf(r.owner) : 'Nobody');
+const ownerOf = (r: DeskRow): string => (r.covered && r.owner ? `For ${nameOf(r.owner).split(' ')[0]!}` : r.mine ? 'You' : r.owner ? nameOf(r.owner) : 'Nobody');
+
+/** Who answers the phones now, as a list in a sentence. */
+const phonesSay = (on: readonly OnPhones[]): string => (on.length ? new Intl.ListFormat('en-US').format(on.map((x) => (x.me ? 'you' : nameOf(x.who).split(' ')[0]!))) : 'nobody');
 
 /** A row's time, as a pill. */
 export function Due({ r, dayHours, now }: { readonly r: DeskRow; readonly dayHours: number; readonly now: number }) {
@@ -174,7 +178,7 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
   const { say, refresh } = useActs();
   const [cut, setCut] = useState<Cut>('mine');
   const [busy, setBusy] = useState(false);
-  const calls = useQuery({ queryKey: ['desk-calls'], queryFn: ({ signal }) => get<{ calls: readonly DeskRow[] }>('/api/v1/service-desk/calls', signal), enabled: m.calls === true, refetchInterval: MINUTE, retry: false });
+  const calls = useQuery({ queryKey: ['desk-calls'], queryFn: ({ signal }) => get<{ calls: readonly DeskRow[]; phones?: readonly OnPhones[] }>('/api/v1/service-desk/calls', signal), enabled: m.calls === true, refetchInterval: MINUTE, retry: false });
   const mail = useDeskMail(m.mail === true);
   const rows = [...m.tickets, ...(calls.data?.calls ?? []), ...(mail.data?.mail ?? [])].sort(byOwed(now));
   const count = (c: Cut): number => rows.filter((r) => inCut(r, c)).length;
@@ -230,6 +234,7 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
               {CUT_WORD[c]} {count(c)}
             </button>
           ))}
+          {calls.data?.phones ? <span className="qd-phones">On the phones: {phonesSay(calls.data.phones)}</span> : null}
         </div>
       )}
       {missing.length ? <p className="qd-miss">The {missing.join(' and the ')} could not be read. The page asks again by itself.</p> : null}

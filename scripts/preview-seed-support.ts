@@ -1,12 +1,13 @@
 /**
  * The preview hub's support desk (VAN-5108): a space whose people work its
- * requests from the Desk. Gus and Fay work it and Hal runs it, and none of
- * them is an author of the space. Its customers are Bob, Cy, Dee, and Eve,
- * and two phone queues of the catalog are its own. Its requests stand at
+ * requests from the Desk. Gus, Fay, and Sam work it and Hal runs it, and
+ * none of them owns the space. Sam is off, and nobody covers. Its customers
+ * are Bob, Cy, Dee, and Eve, and three phone queues of the catalog are its own. Its requests stand at
  * every time a desk sees: late, due soon, due on a later day, and waiting
  * on the one who asked.
  */
 import type { Principal } from '../packages/hub/src/auth/principal.ts';
+import { dayOf } from '../packages/hub/src/day.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { ask } from '../packages/hub/src/tracking/questions.ts';
 
@@ -38,7 +39,7 @@ interface Filed {
   /** How many minutes ago it came in. */
   readonly ago: number;
   /** Who took it on; none when nobody has. */
-  readonly has?: 'gus' | 'fay';
+  readonly has?: 'gus' | 'fay' | 'sam';
   /** What its person wrote back. */
   readonly said?: string;
   /** What that reply said happens next: they write again in so many hours, or they wait for the customer. */
@@ -70,6 +71,8 @@ const TICKETS: readonly Filed[] = [
   { by: 'dee', title: 'A clerk cannot see the stock page', body: 'It says the page is not for them.', type: 'question', ago: 2 * DAY + 60, has: 'fay', said: 'I can open it for them.', asks: { header: 'Who is the clerk?', why: 'I open the page for one person at a time.', question: 'What is the email address of the clerk?' } },
   { by: 'eve', title: 'The receipt printer is out of ink', body: 'The last receipts are too light to read.', type: 'problem', ago: 2 * DAY, has: 'gus', solved: { note: 'A new ribbon came this morning, and the receipts are dark again.', yes: true } },
   { by: 'dee', title: 'The back door scanner beeps all day', body: 'It beeps each time someone walks by.', type: 'problem', ago: 2 * DAY, has: 'fay', solved: { note: 'I turned it away from the hall, so it only sees the door.' } },
+  { by: 'bob', title: 'The stock count is one short', body: 'Every night it says one less than we have.', type: 'problem', ago: DAY + 200, has: 'sam', said: 'I see it too. I will look at what changed.', then: { what: 'write', hours: 5 } },
+  { by: 'eve', title: 'Our logo is missing on receipts', body: 'It left after the update.', type: 'problem', ago: 2 * DAY + 90, has: 'sam', said: 'Can you send me the logo you want?', then: { what: 'wait', hours: 28 } },
   { by: 'cy', title: 'We paid for the same labels twice', body: 'The March bill has the order of 40 rolls on it two times.', type: 'refund', ago: 200, has: 'fay', draft: 'You are right, the bill has the same order twice. We send the money for the second one back to your card today. It takes about five working days.' },
 ];
 
@@ -96,14 +99,14 @@ const PLAYS: readonly { readonly title: string; readonly types: readonly string[
   { title: 'Someone needs a page opened', types: ['question'], steps: [{ kind: 'ask', text: 'Ask for their email address' }, { text: 'Open the page for them' }] },
 ];
 
-export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { readonly gus: Person; readonly fay: Person; readonly hal: Person }, customers: Readonly<Record<Filed['by'], Person>>, /** Fay's agent, which writes the drafts. */ agent: (run: string) => Headers): Promise<void> {
+export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { readonly gus: Person; readonly fay: Person; readonly sam: Person; readonly hal: Person }, customers: Readonly<Record<Filed['by'], Person>>, /** Fay's agent, which writes the drafts. */ agent: (run: string) => Headers): Promise<void> {
   const db = t.ctx.db;
   // What a person says themselves goes as their browser sends it: a word on a token is their agent's, and answers nobody.
   const press = (who: Person): Headers => ({ 'x-forwarded-user': who.email.slice(0, who.email.indexOf('@')), 'x-forwarded-email': who.email, origin: t.ctx.config.PUBLIC_URL });
   const { slug } = (await call(ada.headers, 'POST', '/workspaces', { name: 'Shop Support' })) as { slug: string };
   await call(ada.headers, 'POST', `/workspaces/${slug}/documents`, { name: 'Support ticket', yaml: KIND });
   await call(ada.headers, 'PATCH', `/workspaces/${slug}`, { settings: { lanes: [{ name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } }] } });
-  await call(ada.headers, 'PUT', `/workspaces/${slug}/desk`, { agents: [desk.gus.email, desk.fay.email], managers: [desk.hal.email], phones: ['orders', 'web'] });
+  await call(ada.headers, 'PUT', `/workspaces/${slug}/desk`, { agents: [desk.gus.email, desk.fay.email, desk.sam.email], managers: [desk.hal.email], phones: ['orders', 'web', 'support'] });
   for (const [question, answer] of DECIDED) await call(desk.hal.headers, 'PUT', `/playbook/${slug}/${question}`, { ...answer, new: 'How we start' });
   const plays: { id: string; steps: { id: string }[] }[] = [];
   for (const body of PLAYS) plays.push((await call(desk.hal.headers, 'POST', `/playbook/${slug}/plays`, { ...body, new: 'How we start' })) as { id: string; steps: { id: string }[] });
@@ -143,4 +146,6 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
     await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type = 'created'", [row!.id, f.ago]);
     await db.query("update item_rows set created_at = created_at - $2 * interval '1 minute' where id = $1", [row!.id, f.ago]);
   }
+  // Sam is off, and nobody covers yet.
+  await call(desk.hal.headers, 'PUT', '/service-desk/away', { desk: slug, who: desk.sam.email, back: dayOf(Date.now() + 5 * DAY * 60_000) });
 }
