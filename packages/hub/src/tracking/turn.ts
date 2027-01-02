@@ -89,6 +89,8 @@ export interface Turn {
   readonly person?: TurnPerson;
   /** The turn is a checker's, never the worker's: a second agent's check (VAN-3152). */
   readonly checker?: true;
+  /** The turn is a job's that the hub runs by itself, whether or not anybody owns the item (VAN-3134). */
+  readonly job?: true;
   /** The turn is its plan's approval, never the worker's (VAN-3135). */
   readonly plan?: true;
   /** Who moves next and since when, by the one fold (ORC-4026). */
@@ -251,7 +253,7 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   // A task is a thing a person does (VAN-3135, VAN-3139): its owner's to do and mark done, unless they handed it to agents.
   if (rootOf(t.def) === 'task' && !(item.delegate && !item.heldBack)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to do it and mark it done`, person: mine };
   const job = t.def.states.find((st) => st.id === item.state)?.job;
-  if (job) return { whose: 'agents', text: `${JOB_WORDS[job]} installed in its space, which works it out and moves it on (VAN-3134)` };
+  if (job) return { whose: 'agents', job: true, text: `${JOB_WORDS[job]} installed in its space, which works it out and moves it on (VAN-3134)` };
   if (!item.owner && rootOf(t.def) === 'request' && (await r.desk(item))) return { whose: 'desk', text: 'the people on its service desk: nobody has taken it yet' };
   const work = (t.criteria ?? []).filter((c) => !c.tick);
   const owner = t.owner ?? 'nobody: it has no owner';
