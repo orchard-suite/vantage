@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.213.0](https://github.com/orchard-suite/vantage/compare/v11.212.1...v11.213.0) (2027-01-02)
+
+### Features
+
+* **vantage:** hold a lane of askers by a list in the catalog ([9272b2f](https://github.com/orchard-suite/vantage/commit/9272b2f8d521bc2a31c0f1846e0766df4ed935f5))
+
+### Bug Fixes
+
+* **vantage:** ask for held mail in the schedule's one net ([fb0cdc2](https://github.com/orchard-suite/vantage/commit/fb0cdc2c89536ae57ab01b9c91db8e2886392817))
+* **vantage:** name a ticket's customer once ([53b1173](https://github.com/orchard-suite/vantage/commit/53b11733ba49aea68bff6ab03f7e7feac7fe52bc))
+* **vantage:** order the preview hub before it is read ([c0b135c](https://github.com/orchard-suite/vantage/commit/c0b135c72d76393599b16e6693d5369dc9ed23d9))
+
 ## [11.212.1](https://github.com/orchard-suite/vantage/compare/v11.212.0...v11.212.1) (2027-01-02)
 
 ### Bug Fixes
