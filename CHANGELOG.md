@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.212.1](https://github.com/orchard-suite/vantage/compare/v11.212.0...v11.212.1) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** open a form from a chat on a laptop ([14fe6a1](https://github.com/orchard-suite/vantage/commit/14fe6a1996dc160e629304cbec17dd0204fa53c3))
+* **vantage:** list the form among the chat's doors ([14a26b1](https://github.com/orchard-suite/vantage/commit/14a26b1b3fdf4906796ea7174edfa7afad1443fe))
+
 ## [11.212.0](https://github.com/orchard-suite/vantage/compare/v11.211.1...v11.212.0) (2027-01-02)
 
 ### Features
