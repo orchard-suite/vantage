@@ -87,6 +87,8 @@ export interface TicketPage {
   /** The ticket as the queue says it: its next step, and who has it. */
   readonly row: DeskRow;
   readonly dayHours: number;
+  /** It came by mail. */
+  readonly byMail?: true;
   /** When the hub read it, so the page counts from the hub's clock. */
   readonly at: string;
   /** Everything said, the oldest first. */
@@ -174,7 +176,7 @@ export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pi
   if (!mine.some((d) => d.id === ws.id)) return undefined;
   const now = Date.now();
   const beside = item.askerId ? ctx.dbRead.query<{ id: string }>("select id from items where asker_id = $1 and workspace_id = any($2::text[]) and id <> $3 and class not in ('done', 'parked') order by created_at desc limit $4", [item.askerId, mine.map((d) => d.id), item.id, OTHERS]) : Promise.resolve([]);
-  const [others, tl, body, files, members, staff, desks, names] = await Promise.all([beside, timelineOf(ctx, f), bodyOf(ctx, item), filesOf(ctx, f), membersOf(ctx.dbRead, p.orgId, f.kind.definition), handsOf(ctx.dbRead, ws.id), otherDesks(ctx, p, mine, ws.id), people(ctx, item.askerId ? [item.askerId] : [])]);
+  const [others, mails, tl, body, files, members, staff, desks, names] = await Promise.all([beside, ctx.dbRead.query('select 1 from item_mails where item_id = $1 limit 1', [item.id]), timelineOf(ctx, f), bodyOf(ctx, item), filesOf(ctx, f), membersOf(ctx.dbRead, p.orgId, f.kind.definition), handsOf(ctx.dbRead, ws.id), otherDesks(ctx, p, mine, ws.id), people(ctx, item.askerId ? [item.askerId] : [])]);
   const [queue, talk] = await Promise.all([ticketsOf(ctx, p, mine, now, [item.id, ...others.map((o) => o.id)]), itemTalk(ctx, p, f, tl)]);
   const row = queue.rows.find((r) => r.id === item.id);
   const t = queue.tickets.get(item.id);
@@ -214,6 +216,7 @@ export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pi
     api: `/api/v1/items/${encodeURIComponent(item.key)}`,
     row,
     dayHours: calendar.dayHours,
+    ...(mails.length ? { byMail: true as const } : {}),
     at: new Date(now).toISOString(),
     said: [first, ...said],
     write: timesFrom(calendar, now, spanOf(item.class === 'in-progress' ? rules.underWay : rules.word, t.high), later && (t.step.said && t.step.what === 'write' ? t.step.at : laterAt(later, calendar, now))),
@@ -298,5 +301,5 @@ export const TICKET_CSS = `
 .ps-card .ps-else{margin:16px 0 0;padding:0;border:0;background:none;color:var(--ink2);font:var(--fs-m)/20px var(--font);cursor:pointer}
 .ps-card .ps-else:hover{color:var(--ink)}
 @media (max-width:900px){.tk-cols{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:640px){.ticket :is(.btn,.tk-chip,.tk-time .selbtn){min-height:44px}.tk-said,.tk-card,.tk-box,.tk-hand{padding:14px}.tk-then>.btn{flex:1 1 100%;margin:0;justify-content:center}}
+@media (max-width:640px){.ticket .ptitle{flex-wrap:wrap}.ticket :is(.btn,.tk-chip,.tk-time .selbtn){min-height:44px}.tk-said,.tk-card,.tk-box,.tk-hand{padding:14px}.tk-then>.btn{flex:1 1 100%;margin:0;justify-content:center}}
 `;

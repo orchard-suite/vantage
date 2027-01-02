@@ -21,10 +21,13 @@ import { useWords, WORDS_MAX, type NotePlace } from '../kit/note-box.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { get, send, sendBytes } from '../lib/api.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
+import { customerHref } from '../../../hub/src/service-desk/customers/shape.ts';
+import { useLateCrumb } from '../lib/late-crumb.ts';
 import { nameOf } from '../lib/people.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { ProseBlock } from './desk-marks.tsx';
+import { CustomerCard, useTicketCustomer } from './desk-customers.tsx';
 import { StepsCard } from './play-steps.tsx';
 import { Due, useMinute } from './service-desk.tsx';
 
@@ -42,7 +45,7 @@ const FILES_MAX = 10;
 const saidAt = (at: string, now: number): string => (dayOf(at) === dayOf(now) ? minuteText(at) : `${nearDay(dayOf(at), dayOf(now))}, ${minuteText(at)}`);
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-function Said({ s, who, now, at: place }: { readonly s: TicketSaid; readonly at: NotePlace; /** Whoever asked, by first name. */ readonly who: string; readonly now: number }) {
+function Said({ s, who, now, at: place, from }: { readonly s: TicketSaid; readonly from?: string; readonly at: NotePlace; /** Whoever asked, by first name. */ readonly who: string; readonly now: number }) {
   const w = s.writer;
   const to = s.draft ? `a draft to ${who}` : s.sentBy ? `to ${who}, sent by ${s.sentBy}` : s.to === 'team' ? 'for the team' : s.to === 'public' ? `to ${who}` : undefined;
   const at = saidAt(s.at, now);
@@ -51,7 +54,7 @@ function Said({ s, who, now, at: place }: { readonly s: TicketSaid; readonly at:
       <div className="tk-by">
         {w.shown ? <AgentMark a={w.shown} size="md" /> : w.by === 'person' ? <PersonFace who={toWho(w.who)} /> : <SystemFace name={w.name} />}
         <b>{nameOf(w.name)}</b>
-        <span>{to ? `${to}, ${at}` : capital(at)}</span>
+        <span>{to || from ? `${to || from}, ${at}` : capital(at)}</span>
       </div>
       <ProseBlock p={s} className="tk-w" />
       {s.files.length ? (
@@ -72,13 +75,13 @@ function Said({ s, who, now, at: place }: { readonly s: TicketSaid; readonly at:
   );
 }
 
-function Talk({ at, said, who, now }: { readonly at: NotePlace; readonly said: readonly TicketSaid[]; readonly who: string; readonly now: number }) {
+function Talk({ at, said, who, now, from }: { readonly at: NotePlace; readonly said: readonly TicketSaid[]; readonly who: string; readonly now: number; /** Whose customer asked, and how the ticket came. */ readonly from: string }) {
   const [whole, setWhole] = useState(false);
   const hidden = whole || said.length <= SHOWN + 1 ? 0 : said.length - SHOWN;
   const [first, ...rest] = said;
   return (
     <ol className="tk-talk" aria-label="What was said">
-      <Said at={at} s={first!} who={who} now={now} />
+      <Said at={at} s={first!} who={who} now={now} from={from} />
       {hidden ? (
         <li>
           <button type="button" className="btn sm ghost" onClick={() => setWhole(true)}>
@@ -419,6 +422,8 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
   const handing = panel === 'hand';
   const box = useRef<HTMLDivElement>(null);
   const who = m.row.who ? nameOf(m.row.who).split(' ')[0]! : 'the one who asked';
+  const customer = useTicketCustomer(m.key);
+  useLateCrumb(customer?.name, customer ? customerHref(customer.key) : undefined);
   const set = (b: Partial<Pick<Box, 'to' | 'next'>>): void => {
     if (b.to) setTo(b.to);
     if ('next' in b) setNext(b.next);
@@ -458,7 +463,7 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
       {panel === 'high' && m.high ? <MakeHigh m={m} high={m.high} onClose={() => setPanel(undefined)} /> : null}
       <div className="tk-cols">
         <div className="tk-main">
-          <Talk at={{ port: 'item', api: m.api, as: 'asks' }} said={m.said} who={who} now={now} />
+          <Talk at={{ port: 'item', api: m.api, as: 'asks' }} said={m.said} who={who} now={now} from={[customer?.name, m.byMail ? 'by mail' : ''].filter(Boolean).join(', ')} />
           <div ref={box}>
             <Reply m={m} who={who} now={now} box={{ to, next, set }} />
           </div>
@@ -489,7 +494,9 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
             <p>{m.chase.says}</p>
             {m.chase.call ? <Called m={m} who={who} /> : null}
           </section>
-          {m.others.length ? (
+          {customer ? (
+            <CustomerCard c={customer} who={who} answers={to === 'public'} />
+          ) : m.others.length ? (
             <section className="tk-card">
               <h2>{who} also asked</h2>
               {m.others.map((o) => (

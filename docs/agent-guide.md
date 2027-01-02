@@ -11247,6 +11247,13 @@ desk's. The space's owner and Platform admins change it.
   subject. `POST /api/v1/service-desk/mail/bring` makes it a ticket with
   its words and its files, and only the person it came to may. A customer's
   later mail on that thread joins the ticket.
+- **Their customers are at `/desk/customers`**: what each waits for, and
+  who was last in touch. `GET /api/v1/service-desk/customers` is the list,
+  and `GET /api/v1/service-desk/customers/<key>` one of them, with what is
+  open now and their calls, mail, and requests in order. A customer the
+  catalog knows is also its text, `catalog/<kind>/<key>`. Read it before
+  you write to a customer: a reply on a request of the person who called
+  answers their missed call too.
 - **Their team is at `/desk/team/<space>`**: who is there, what each has,
   and when calls are missed. `GET /api/v1/service-desk/team/<space>` is
   the part read from the catalog. The manager gives work out with `POST

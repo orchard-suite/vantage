@@ -99,6 +99,7 @@ import { SproutConsoleView } from './sprout-console/page.tsx';
 import { FilesView } from './files.tsx';
 import { FileView } from './file.tsx';
 import { GoView } from './go.tsx';
+import { DeskCustomersView, DeskCustomerView } from './desk-customers.tsx';
 import { DeskNumbersView } from './desk-numbers.tsx';
 import { DeskPersonView } from './desk-person.tsx';
 import { DeskTeamView } from './desk-team.tsx';
@@ -129,6 +130,8 @@ const VIEWS: Views = {
   asked: AskedView,
   stakeholder: StakeholderView,
   'service-desk': ServiceDeskView,
+  'desk-customers': DeskCustomersView,
+  'desk-customer': DeskCustomerView,
   'desk-team': DeskTeamView,
   'desk-numbers': DeskNumbersView,
   'desk-person': DeskPersonView,

@@ -69,12 +69,14 @@ export interface TalkRow {
   readonly actor_id: string | null;
   readonly theirs: boolean;
   readonly outside: string | null;
+  /** The ticket was set under way, and nobody wrote a word. */
+  readonly silent: boolean;
 }
 
 /** Every word said between the desk and whoever asked on these tickets, the oldest first. A ticket someone filed for themselves and owns is talked about by its team alone. */
 export const wordsOn = (db: Db, ids: readonly string[]): Promise<readonly TalkRow[]> =>
   db.query<TalkRow>(
-    `select w.item_id, w.position, w.at, w.actor_id, w.theirs, w.outside from (
+    `select w.item_id, w.position, w.at, w.actor_id, w.theirs, w.outside, w.type = 'moved' and not w.theirs and w.data ->> 'audience' is distinct from 'public' as silent from (
        select e.item_id, e.position, e.at, e.type, e.data, e.actor_id, e.actor_kind, e.data ->> 'outside' as outside, i.asker_id,
               e.type in ('noted', 'answered', 'moved') and (e.data ? 'mailed' or e.data ? 'outside'
                 or ((e.actor_id = i.asker_id or i.askers ? coalesce(e.actor_id, '')) and (i.owner_kind = 'user' and i.owner_id = e.actor_id) is not true)) as theirs

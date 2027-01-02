@@ -12,6 +12,8 @@ import { catalogThing, thingName, type CatalogThing } from '../catalog/thing.ts'
 import { itemsAbout, type ThingItems } from '../catalog/thing-items.ts';
 import { placesToAsk } from '../tracking/request-door.ts';
 import { aboutThing, thingHref, thingOf } from '../tracking/thing-ref.ts';
+import { customerKinds } from '../service-desk/customers/whose.ts';
+import { worked } from '../service-desk/queue.ts';
 import { sendPage } from './app-page.ts';
 import type { HubEnv } from './env.ts';
 
@@ -22,6 +24,8 @@ export interface ThingPage {
   readonly about: string;
   /** Where the reader may file a request about it: the one place that takes theirs, or the form that finds it; none when no place does. */
   readonly ask?: string;
+  /** It is a customer of a desk the reader works, by its key there: the page asks for its calls, its mail, and its tickets. */
+  readonly customer?: string;
 }
 
 /** The thing a request is about, as its form says it. */
@@ -61,10 +65,10 @@ export function thingRoutes(ctx: AppContext): Hono<HubEnv> {
     const ref = { kind: c.req.param('kind'), key: c.req.param('key') };
     // The catalog says first whether the reader has this page at all.
     const thing = await catalogThing(ctx, p, ref);
-    const [items, places] = await Promise.all([itemsAbout(ctx, p, thing, Number(c.req.query('page') ?? 1)), placesToAsk(ctx, p)]);
+    const [items, places, desks] = await Promise.all([itemsAbout(ctx, p, thing, Number(c.req.query('page') ?? 1)), placesToAsk(ctx, p), customerKinds(ctx).includes(thing.kind) ? worked(ctx, p) : []]);
     const about = aboutThing(thing);
     const door = places.length === 1 ? places[0]!.href : '/request';
-    const view: ThingPage = { thing, items, about, ...(places.length ? { ask: `${door}?about=${encodeURIComponent(about)}` } : {}) };
+    const view: ThingPage = { thing, items, about, ...(places.length ? { ask: `${door}?about=${encodeURIComponent(about)}` } : {}), ...(desks.length ? { customer: `${thing.kind}:${thing.key}` } : {}) };
     return sendPage(ctx, c, { title: thing.title, place: { kind: 'work' }, crumbs: [{ label: thing.title, href: thingHref(thing) }], view: { kind: 'catalog-thing', ...view } });
   });
   return app;
@@ -72,14 +76,14 @@ export function thingRoutes(ctx: AppContext): Hono<HubEnv> {
 
 /** The page's two columns, its facts, and its history. A row is the Inbox's own. */
 export const THING_CSS = `
-.thingpage{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);grid-template-rows:auto 1fr;gap:28px 40px;align-items:start;min-width:0}
+.thingpage{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);grid-template-rows:auto auto 1fr;gap:28px 40px;align-items:start;min-width:0}
 .thingpage h2{margin:0 0 6px;font:590 var(--fs-l)/1.3 var(--font);color:var(--ink)}
 .thingpage h2 .n{margin-left:4px;font-weight:400;color:var(--muted)}
 .thingpage h3{margin:16px 0 2px;font:590 var(--fs-s)/1.3 var(--font);color:var(--muted)}
 .thingpage ul{margin:0;padding:0;list-style:none}
 .th-items{min-width:0;margin-left:-12px}
 .th-items>:is(h2,h3,p){margin-left:12px}
-.th-side{grid-column:2;grid-row:1/span 2;min-width:0;display:flex;flex-direction:column;gap:24px;padding-left:24px;border-left:1px solid var(--line)}
+.th-side{grid-column:2;grid-row:1/span 3;min-width:0;display:flex;flex-direction:column;gap:24px;padding-left:24px;border-left:1px solid var(--line)}
 .th-past{grid-column:1;min-width:0}
 .th-facts{display:grid;grid-template-columns:minmax(96px,2fr) minmax(0,3fr);gap:8px 14px;margin:0;font-size:var(--fs-m);line-height:1.45}
 .th-facts dt{color:var(--muted);overflow-wrap:anywhere}

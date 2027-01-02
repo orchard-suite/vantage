@@ -16,6 +16,7 @@ import { createSpaces } from '../../hub/src/web/create-model.ts';
 import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
 import { pageKey, pageOf, readPage, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
+import { useNamedCrumb } from './lib/late-crumb.ts';
 import { namedByPlace } from './lib/one-person.ts';
 import { reloadPage } from './lib/page-reload.ts';
 import { navigate, settle, takeAsk, useHere } from './lib/router.ts';
@@ -201,7 +202,8 @@ export function App() {
   }, [settled, href, bar, client]);
 
   const read = fetched?.kind === 'page' ? fetched.model : undefined;
-  const model = useMemo((): PageModel | undefined => read && namedByPlace(read, href), [read, href]);
+  const opened = useMemo((): PageModel | undefined => read && namedByPlace(read, href), [read, href]);
+  const model = useNamedCrumb(opened);
   // A chat's cards come over its stream, never with its page, so its page says nothing of when they were read.
   const seen = fetched?.kind === 'page' && fetched.model.view.kind !== 'sprout' ? fetched.seen : undefined;
   const cardSeen = (fetched?.kind === 'page' ? fetched.card : undefined) ?? seen;

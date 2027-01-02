@@ -1,10 +1,11 @@
 /** The pages of the Desk (VAN-5108), as its tabs: each opens for the people its desk shows it to. */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { CUSTOMERS_PAGE } from '../service-desk/customers/shape.ts';
 import { numbersHref } from '../service-desk/numbers/shape.ts';
 import { desksOf, works, type MyDesk } from '../service-desk/roster.ts';
 
-export type DeskTabId = 'queue' | 'team' | 'numbers' | 'playbook';
+export type DeskTabId = 'queue' | 'customers' | 'team' | 'numbers' | 'playbook';
 
 export const teamHref = (slug: string): string => `/desk/team/${encodeURIComponent(slug)}`;
 
@@ -21,6 +22,6 @@ export async function deskTabs(ctx: AppContext, p: Principal, on: DeskTabId, at?
   if (!own) return { tabs: [], desks };
   // A desk they only read shows no team, so the tab keeps to one they work.
   const team = works(own) ? own : desks.find(works);
-  const tabs = [...(desks.some(works) ? [{ id: 'queue', label: 'Queue', href: '/desk' }] : []), ...(team ? [{ id: 'team', label: 'Team', href: teamHref(team.slug) }] : []), { id: 'numbers', label: 'Numbers', href: numbersHref(own.slug) }, { id: 'playbook', label: 'Playbook', href: `/playbook/${encodeURIComponent(own.slug)}` }];
+  const tabs = [...(desks.some(works) ? [{ id: 'queue', label: 'Queue', href: '/desk' }, { id: 'customers', label: 'Customers', href: CUSTOMERS_PAGE }] : []), ...(team ? [{ id: 'team', label: 'Team', href: teamHref(team.slug) }] : []), { id: 'numbers', label: 'Numbers', href: numbersHref(own.slug) }, { id: 'playbook', label: 'Playbook', href: `/playbook/${encodeURIComponent(own.slug)}` }];
   return { tabs: tabs.map(({ id, ...t }) => ({ ...t, on: id === on })), desks };
 }

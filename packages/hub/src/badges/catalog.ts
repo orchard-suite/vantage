@@ -225,6 +225,7 @@ export const NO_BADGE: Readonly<Record<string, string>> = {
   'sprout-beside': 'Another door to the same chats. Hello, Sprout covers it.',
   'desk-roster': 'A list of who works a desk. Naming someone is not an act to reward.',
   'desk-playbook': 'How a desk works. A badge would pay for changing it.',
+  'desk-customers': 'What each customer waits for. A badge would pay for reading a list.',
   'desk-numbers': 'How a desk is doing. A badge would pay for looking at numbers.',
   'desk-team': 'Who is there and what each has. A badge would pay for giving work away.',
   filing: 'A rule a space sets. The agent keeps it, so nobody earns it.',

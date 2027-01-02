@@ -13,12 +13,14 @@ import type { Db } from '../../db/db.ts';
 import { every, numberAt, refsAt, some, textAt, textsAt, thingsOf, type Filter, type Ref, type Thing } from '../../day/calls/catalog.ts';
 import { dayCalls, type DayCalls } from '../../day/calls/setting.ts';
 import { numberText } from '../../day/phone.ts';
-import { customerOf } from '../../day/sources/calls.ts';
+import { callerRelations, customerOf } from '../../day/sources/calls.ts';
 import { byMachine } from '../../day/sources/microsoft-mail.ts';
 import { bareSubject } from '../../tracking/mail-thread.ts';
 import { asThey, readerFor, type Reader } from '../../widgets/panel/orrery.ts';
 import { workspaceById } from '../../workspace-by-id.ts';
 import { phonesOf } from '../calls.ts';
+import { customerRef, wroteBack, wroteTo, type Wrote } from '../customers/known.ts';
+import type { Customer } from '../customers/shape.ts';
 import { callsGiven } from '../give.ts';
 import { deskMail } from '../mail-setting.ts';
 import { boxesOf, promisedBy } from '../mail.ts';
@@ -33,12 +35,6 @@ const AGAIN_MS = 2 * DAY_MS;
 const SHORTEST_MS = 60_000;
 /** Mail is read a week at a time. */
 const WEEK_MS = 7 * DAY_MS;
-
-/** A customer as the catalog names it. */
-export interface Customer {
-  readonly key: string;
-  readonly name: string;
-}
 
 /** What a call or a mail is, for the list of cases behind a number. */
 export interface Subject {
@@ -62,10 +58,9 @@ export const NOTHING: CatalogCases = { cases: [], subjects: new Map(), known: ne
 export const joinCases = (all: readonly CatalogCases[]): CatalogCases => ({ cases: all.flatMap((x) => x.cases), subjects: new Map(all.flatMap((x) => [...x.subjects])), known: new Map(all.flatMap((x) => [...x.known])) });
 
 const iso = (at: number): string => new Date(at).toISOString();
-const customerRef = (r: Ref | undefined): Customer | undefined => (r ? { key: `${r.blueprint}:${r.key}`, name: r.title ?? r.key } : undefined);
 
 /** Everything of a kind in a stretch of time. What the catalog will not hand over at once is read in halves, so nothing is left out of a count. */
-async function between(r: Reader, kind: string, field: string, from: number, to: number, ask: { readonly filter: readonly Filter[]; readonly fields: readonly string[]; readonly relations: readonly string[] }): Promise<readonly Thing[]> {
+export async function between(r: Reader, kind: string, field: string, from: number, to: number, ask: { readonly filter: readonly Filter[]; readonly fields: readonly string[]; readonly relations: readonly string[] }): Promise<readonly Thing[]> {
   const got = await asThey(() => thingsOf(r, kind, { ...ask, filter: every({ field, op: 'gte', value: iso(from) }, { field, op: 'lt', value: iso(to) }, ...ask.filter) }), { things: [], total: 0 });
   if (got.total <= got.things.length || to - from <= SHORTEST_MS) return got.things;
   const half = from + Math.floor((to - from) / 2);
@@ -86,6 +81,8 @@ interface CallFacts {
   readonly who: ReturnType<typeof whoIs>;
   /** Whom a manager gave a missed call to. */
   readonly given: ReadonlyMap<string, string>;
+  /** What the desks wrote to each person who called, by the catalog's key of them. */
+  readonly wrote?: ReadonlyMap<string, readonly Wrote[]>;
 }
 
 const timeAt = (t: Thing, field: string): number | undefined => {
@@ -94,7 +91,7 @@ const timeAt = (t: Thing, field: string): number | undefined => {
 };
 
 /** The calls of some desks as cases: pure. */
-export function callCases(calls: readonly Thing[], { s, desks, ways, who, given }: CallFacts, now: number): Pick<CatalogCases, 'cases' | 'subjects'> {
+export function callCases(calls: readonly Thing[], { s, desks, ways, who, given, wrote }: CallFacts, now: number): Pick<CatalogCases, 'cases' | 'subjects'> {
   const all = calls.flatMap((t) => {
     const at = timeAt(t, 'started_at');
     const desk = desks.get(refsAt(t, 'queue')[0]?.key ?? '');
@@ -133,8 +130,12 @@ export function callCases(calls: readonly Thing[], { s, desks, ways, who, given 
     if (!missed || !number) continue;
     const due = cal.after(at, rules.call);
     if (due === undefined) continue;
-    const back = timeAt(t, 'returned_at');
-    const by = back !== undefined ? (who(refsAt(t, 'returned_by')[0]) ?? given.get(t.key)) : given.get(t.key);
+    // Whoever read an answer on their ticket first was reached by it.
+    const rung = timeAt(t, 'returned_at');
+    const word = wroteBack(t, s.contact?.relation, at, wrote);
+    const read = word && (rung === undefined || word.at < rung) ? word : undefined;
+    const back = read?.at ?? rung;
+    const by = read?.by ?? (rung !== undefined ? (who(refsAt(t, 'returned_by')[0]) ?? given.get(t.key)) : given.get(t.key));
     const mine = by ? { who: by } : {};
     if (back !== undefined) out.push({ what: 'callback', id: `callback:${t.key}`, ...base, good: back <= due, due, ...mine, size: cal.between(at, back), ...(back > due ? { late: cal.between(due, back) } : {}) });
     else if (textAt(t, 'callback') === 'emailed') out.push({ what: 'callback', id: `callback:${t.key}`, ...base, good: true, due, ...mine });
@@ -152,17 +153,18 @@ export async function readCalls(ctx: AppContext, p: Principal, desks: readonly M
   const r = s && named.size ? await readerFor(ctx, p) : undefined;
   if (!s || !r) return undefined;
   const ids = desks.map((d) => d.id);
-  const [staff, given, calls] = await Promise.all([
+  const [staff, given, wrote, calls] = await Promise.all([
     staffOf(db, ids),
     callsGiven(db, ids),
+    wroteTo(ctx, r, ids, from),
     // Two days more at the start say who had called before.
     between(r, s.call, 'started_at', from - AGAIN_MS, to, {
       filter: [some(...[...named.keys()].map((k) => ({ relation: 'queue', target: `${s.queue}:${k}` })))],
       fields: ['started_at', 'answered_at', 'ended_at', 'talk_seconds', 'outcome', 'caller_number', 'callback', 'returned_at'],
-      relations: ['queue', 'rang', 'agents', 'returned_by', s.customer.relation, ...(s.customer.said ? [s.customer.said] : [])],
+      relations: ['queue', 'rang', 'agents', 'returned_by', ...callerRelations(s)],
     }),
   ]);
-  const got = callCases(calls, { s, desks: named, ways, who: whoIs(staff), given }, now);
+  const got = callCases(calls, { s, desks: named, ways, who: whoIs(staff), given, wrote }, now);
   return { ...got, cases: got.cases.filter((c) => c.at >= from), known: new Map() };
 }
 
