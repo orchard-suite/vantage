@@ -13,7 +13,7 @@ import { ownership } from '../tracking/ownership.ts';
 import { placesToAsk } from '../tracking/request-door.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { commit, put, repeat } from '../tracking/write.ts';
-import { keepsDesk, rosters, type MyDesk } from './roster.ts';
+import { keepsDesk, rosters, type MyDesk, type Standing } from './roster.ts';
 
 /** Someone who works a desk, by name. */
 export interface DeskHand {
@@ -22,15 +22,19 @@ export interface DeskHand {
   readonly name: string;
 }
 
-/** Everyone who works a desk now, themselves or through a team, by name. */
-export const handsOf = (db: Db, workspaceId: string): Promise<DeskHand[]> =>
+/** Everyone who works a desk now, or only who runs it, themselves or through a team, by name. */
+const onDesk = (db: Db, workspaceId: string, standings: readonly Standing[]): Promise<DeskHand[]> =>
   db.query<DeskHand>(
     `select u.id, u.email, coalesce(nullif(u.display_name, ''), u.email) as name from users u
-      where u.email is not null and u.disabled_at is null and exists (select 1 from desk_people d where d.workspace_id = $1 and d.standing <> 'reader'
+      where u.email is not null and u.disabled_at is null and exists (select 1 from desk_people d where d.workspace_id = $1 and d.standing = any($2::text[])
         and (d.subject_kind = 'user' and d.subject_id = u.id or d.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = d.subject_id and m.user_id = u.id)))
       order by name`,
-    [workspaceId],
+    [workspaceId, [...standings]],
   );
+
+export const handsOf = (db: Db, workspaceId: string): Promise<DeskHand[]> => onDesk(db, workspaceId, ['agent', 'manager']);
+
+export const managersOf = async (db: Db, workspaceId: string): Promise<string[]> => (await onDesk(db, workspaceId, ['manager'])).map((h) => h.id);
 
 /** The other desks a ticket of this one may go to, by name: the reader's own, and each that takes requests from them. */
 export async function otherDesks(ctx: AppContext, p: Principal, mine: readonly MyDesk[], from: string): Promise<{ readonly slug: string; readonly name: string }[]> {

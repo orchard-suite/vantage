@@ -27,6 +27,8 @@ import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById, rootOf } from './kinds.ts';
 import { isRequest } from './risk.ts';
 import { takesAnswers } from '../notify/reply-token.ts';
+import { queueQuiet } from '../service-desk/quiet-queue.ts';
+import { outsideWord } from './next-step.ts';
 import { targetsWritten } from './target-notices.ts';
 import { readProof } from './worked.ts';
 import { citedOn } from './align-read.ts';
@@ -146,6 +148,9 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
     for (const id of new Set(appended.map((a) => a.after.id))) {
       const mine = appended.filter((a) => a.after.id === id);
       await targetsWritten(ctx, mine[0]!.before, mine.at(-1)!.after);
+      // A word on a closed request may open it again, when it was closed because nobody answered.
+      const last = mine.at(-1)!;
+      if (last.after.class === 'done' && mine.some((a) => outsideWord(a.after, { data: a.data, actorId: (a.actor ?? actor).userId }))) await queueQuiet(ctx.db, last.after.orgId);
     }
   } catch (err) {
     ctx.log.error('item.notices.failed', { error: err as Error, events: appended.length });

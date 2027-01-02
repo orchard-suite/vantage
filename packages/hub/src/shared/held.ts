@@ -48,7 +48,7 @@ export const NUMBERED = {
   reach: ['person_managers', 'analytics_grants', 'filers', 'desk_people'],
   crew: ['space_leads', 'space_builders', 'person_roles'],
   settings: ['orgs', 'org_prefs', 'agents', 'standing_delegations', 'job_installs', 'tool_switches', 'decision_registries'],
-  rules: ['steering', 'budgets', 'routines'],
+  rules: ['steering', 'budgets', 'routines', 'playbook_answers'],
   documents: ['documents', 'folders', 'things', 'restrictions', 'sensitive_marks', 'bundle_members'],
   records: ['decisions', 'standard_editions'],
   journals: ['journal_days'],

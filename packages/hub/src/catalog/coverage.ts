@@ -71,6 +71,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   grants: part('workspace'),
   filers: part('workspace'),
   desk_people: part('workspace'),
+  playbook_answers: part('workspace'),
   space_leads: part('workspace'),
   folders: part('workspace'),
   workspace_icons: part('workspace'),

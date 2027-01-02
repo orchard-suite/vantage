@@ -63,6 +63,17 @@ const TICKETS: readonly Filed[] = [
   { by: 'dee', title: 'A clerk cannot see the stock page', body: 'It says the page is not for them.', type: 'question', ago: 2 * DAY + 60, has: 'fay', said: 'I can open it for them.', asks: { header: 'Who is the clerk?', why: 'I open the page for one person at a time.', question: 'What is the email address of the clerk?' } },
 ];
 
+/** What the one who runs the desk decided already; the rest is theirs to pick. */
+const DECIDED: readonly (readonly [string, { readonly pick: readonly string[]; readonly with?: Readonly<Record<string, string>> }])[] = [
+  ['hours', { pick: ['own'], with: { opens: '08:00', closes: '18:00', week: 'mon-sat' } }],
+  ['call-back', { pick: ['1h'] }],
+  ['high', { pick: ['site', 'money'] }],
+  ['order', { pick: ['soonest'] }],
+  ['take', { pick: ['each'] }],
+  ['start', { pick: ['read', 'beside', 'easy'] }],
+  ['numbers', { pick: ['first', 'word', 'calls', 'solved'] }],
+];
+
 export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { readonly gus: Person; readonly fay: Person; readonly hal: Person }, customers: Readonly<Record<Filed['by'], Person>>): Promise<void> {
   const db = t.ctx.db;
   // What a person says themselves goes as their browser sends it: a word on a token is their agent's, and answers nobody.
@@ -71,6 +82,7 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
   await call(ada.headers, 'POST', `/workspaces/${slug}/documents`, { name: 'Support ticket', yaml: KIND });
   await call(ada.headers, 'PATCH', `/workspaces/${slug}`, { settings: { lanes: [{ name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } }] } });
   await call(ada.headers, 'PUT', `/workspaces/${slug}/desk`, { agents: [desk.gus.email, desk.fay.email], managers: [desk.hal.email], phones: ['orders', 'web'] });
+  for (const [question, answer] of DECIDED) await call(desk.hal.headers, 'PUT', `/playbook/${slug}/${question}`, answer);
   for (const f of TICKETS) {
     const { key } = (await call(customers[f.by].headers, 'PUT', '/items', { kind: 'SUP', title: f.title, body: f.body, labels: { type: f.type } })) as { key: string };
     const [row] = await db.query<{ id: string }>('select id from items where key = $1', [key]);

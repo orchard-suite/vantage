@@ -75,6 +75,7 @@ function moved(x: StepInput, d: Move): Step | undefined {
   const into = stateOf(def, d.to)?.text ?? d.to;
   const it = yours ? 'your request' : x.asks ? 'the request you joined' : 'the request';
   const note = d.note && !byHub ? ` ${d.note}` : '';
+  if (d.quiet) return { title: `${after.key} is closed for now: ${title}`, text: clip(d.note ?? '') };
   if (closed(before) && !closed(after)) return { title: `${after.key} is open again: ${title}`, text: clip(`${who} moved ${it} from ${stateOf(def, d.from)?.text ?? d.from} back to ${into}.${note}`) };
   if (!movesStep(def, d, before?.class)) return note ? { title: `${who} replied on ${after.key}: ${title}`, text: clip(note) } : undefined;
   const cited = line ? ` It goes against a line of ${line.ref}: "${line.quote}"${/[.!?]$/.test(line.quote) ? '' : '.'}` : '';

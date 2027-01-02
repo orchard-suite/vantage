@@ -74,19 +74,24 @@ export class WorkCalendar {
 const minutes = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
 const next = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
 
-/** The organization's working time as it stands now. Where a time system keeps several calendars, the days off are those of the one most of its people work by. */
+/** The organization's days off, as its time system keeps them. Where that keeps several calendars, they are those of the one most of its people work by. */
+export function organizationDaysOff(db: Db, orgId: string): Promise<readonly string[]> {
+  return once(`work-days-off\n${orgId}`, ['time_calendars', 'time_people'], async () => {
+    const calendar = await maybe<{ non_working: string[] }>(
+      db,
+      `select c.non_working from time_calendars c where c.org_id = $1
+        order by (select count(*) from time_people tp where tp.org_id = c.org_id and tp.source_id = c.source_id and tp.calendar = c.id) desc, c.source_id, c.id limit 1`,
+      [orgId],
+    );
+    return calendar?.non_working ?? [];
+  });
+}
+
+/** The organization's working time as it stands now. */
 export function workCalendar(db: Db, orgId: string): Promise<WorkCalendar> {
   return once(`work-calendar\n${orgId}`, ['orgs', 'time_calendars', 'time_people'], async () => {
-    const [setting, calendar] = await Promise.all([
-      timeSetting(db, orgId),
-      maybe<{ non_working: string[] }>(
-        db,
-        `select c.non_working from time_calendars c where c.org_id = $1
-          order by (select count(*) from time_people tp where tp.org_id = c.org_id and tp.source_id = c.source_id and tp.calendar = c.id) desc, c.source_id, c.id limit 1`,
-        [orgId],
-      ),
-    ]);
-    return new WorkCalendar(setting, calendar?.non_working ?? []);
+    const [setting, off] = await Promise.all([timeSetting(db, orgId), organizationDaysOff(db, orgId)]);
+    return new WorkCalendar(setting, off);
   });
 }
 

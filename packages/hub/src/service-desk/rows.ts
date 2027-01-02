@@ -9,6 +9,8 @@ import { dayOf, minuteText, nearDay, shortDay } from '../day.ts';
 export interface Owed {
   /** `word`: the desk owes the customer its next word. `chase`: it asks them again. */
   readonly what: 'answer' | 'word' | 'chase' | 'resolve' | 'call';
+  /** In place of asking them again: the desk calls them, or the ticket closes. */
+  readonly then?: 'call' | 'close';
   /** When it runs out. */
   readonly at: string;
   /** Past its time: how much working time ago, in milliseconds. */
@@ -39,6 +41,12 @@ export interface DeskRow {
   /** It waits on the one who asked; what it owes is then when the desk asks them again. */
   readonly waits?: true;
   readonly owed?: Owed;
+  /** Its desk puts it above everything that is not High too. */
+  readonly ahead?: true;
+  /** Nobody has it, and its desk's manager says who does. */
+  readonly held?: true;
+  /** The hours of its desk's working day, when they are not the page's. */
+  readonly dayHours?: number;
   /** When it came in. */
   readonly since: string;
 }
@@ -47,7 +55,7 @@ export interface DeskRow {
 export const CUTS = ['mine', 'everyone', 'waiting'] as const;
 export type Cut = (typeof CUTS)[number];
 
-export const inCut = (r: DeskRow, cut: Cut): boolean => (cut === 'waiting' ? r.waits === true : !r.waits && (cut === 'everyone' || r.mine === true || r.owner === undefined));
+export const inCut = (r: DeskRow, cut: Cut): boolean => (cut === 'waiting' ? r.waits === true : !r.waits && (cut === 'everyone' || r.mine === true || (r.owner === undefined && !r.held)));
 
 const MINUTE = 60_000;
 /** A time this near is worth a look. */
@@ -57,12 +65,13 @@ const NEAR_MS = 60 * MINUTE;
  * The one longest past its time first, then the one that runs out next;
  * what promises no time comes last, the oldest first. A customer who went
  * quiet is asked again after everyone who waits on the desk within the hour.
+ * A desk that works High tickets first has those above the rest.
  */
 export function byOwed(now: number): (a: DeskRow, b: DeskRow) => number {
   const at = (r: DeskRow): number => (r.owed ? Date.parse(r.owed.at) : Infinity);
   const due = (r: DeskRow): number => (r.owed?.what === 'chase' ? Math.max(at(r), now + NEAR_MS) : at(r));
   const by = (x: number, y: number): number => (x === y ? 0 : x - y);
-  return (a, b) => by(due(a), due(b)) || by(at(a), at(b)) || a.since.localeCompare(b.since) || a.id.localeCompare(b.id);
+  return (a, b) => Number(b.ahead ?? false) - Number(a.ahead ?? false) || by(due(a), due(b)) || by(at(a), at(b)) || a.since.localeCompare(b.since) || a.id.localeCompare(b.id);
 }
 
 /** A length of time in the two parts that matter: 12 min, 1 h 20, 2 days. */
@@ -75,19 +84,23 @@ function lengthText(ms: number, dayHours: number): string {
   return days === 1 ? '1 day' : `${days} days`;
 }
 
+const CHASE: Readonly<Record<NonNullable<Owed['then']>, readonly [now: string, later: string]>> = { call: ['Call them now', 'Call them'], close: ['Closes by itself', 'Closes'] };
+
 const LEFT: Readonly<Record<Owed['what'], string>> = { answer: 'First reply', word: 'Next word', chase: 'Ask again', resolve: 'Solve', call: 'Call back' };
 
 /** A row's time in a few words, and how much it presses. */
-export function timeOf(r: DeskRow, dayHours: number, now: number): { readonly text: string; readonly tone: 'bad' | 'warn' | 'plain' } {
+export function timeOf(r: DeskRow, pageDayHours: number, now: number): { readonly text: string; readonly tone: 'bad' | 'warn' | 'plain' } {
   if (!r.owed) return { text: `Since ${dayOf(r.since) === dayOf(now) ? minuteText(r.since) : nearDay(dayOf(r.since), dayOf(now))}`, tone: 'plain' };
   const due = Date.parse(r.owed.at);
+  const dayHours = r.dayHours ?? pageDayHours;
+  const chase = r.owed.then ? CHASE[r.owed.then] : undefined;
   // Nobody is late to ask a customer again: it is simply time.
-  if (r.owed.what === 'chase' && due <= now) return { text: 'Ask again now', tone: 'warn' };
+  if (r.owed.what === 'chase' && due <= now) return { text: chase?.[0] ?? 'Ask again now', tone: r.owed.then === 'close' ? 'plain' : 'warn' };
   if (r.owed.late !== undefined || due <= now) return { text: `Late ${lengthText(r.owed.late ?? now - due, dayHours)}`, tone: 'bad' };
   const left = due - now;
   const on = dayOf(due);
   const words = on === dayOf(now) ? `in ${lengthText(left, 24)}` : `${r.owed.what === 'chase' ? '' : 'by '}${dayWord(on, now)}`;
-  return { text: `${LEFT[r.owed.what]} ${words}`, tone: !r.waits && left <= NEAR_MS ? 'warn' : 'plain' };
+  return { text: `${chase?.[1] ?? LEFT[r.owed.what]} ${words}`, tone: !r.waits && left <= NEAR_MS ? 'warn' : 'plain' };
 }
 
 /** A time inside a sentence: at 9:40 AM today, and on any other day by the day. */

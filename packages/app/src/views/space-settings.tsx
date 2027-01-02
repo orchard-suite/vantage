@@ -236,6 +236,13 @@ function General({ m }: { readonly m: Space }) {
         <Row label="Owner" small={`${g.owner.who}. The owner and Platform admins set this space's rules${g.owner.team ? ' and can hand it to someone else' : ''}.`} />
       )}
       <PlaceRows slug={m.slug} p={g.place} />
+      {g.owner.team && !m.lanes ? (
+        <Row label="Playbook" small="How this team works, decided one plain question at a time.">
+          <a className="btn sm" href={`/playbook/${encodeURIComponent(m.slug)}`}>
+            Open the Playbook
+          </a>
+        </Row>
+      ) : null}
       <KeepingRows slug={m.slug} k={g.keeping} />
     </Sec>
   );

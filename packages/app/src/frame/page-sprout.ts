@@ -67,6 +67,7 @@ export const DECLARATIONS: Declarations = {
   'space-work': (v) => ({ things: [{ kind: 'work list', title: `${v.head.name}: Work`, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: listViews(v.page) }),
   bundle: (v) => ({ things: [{ kind: 'bundle', title: v.name, address: v.slug }, ...v.documents.slice(0, 8).map((d): PageThing => ({ kind: 'document', title: d.name, address: d.address }))], acts: READS }),
   'service-desk': (v) => ({ things: [{ kind: 'service desk', title: 'Desk' }, ...v.tickets.slice(0, 11).map((t): PageThing => ({ kind: 'item', title: t.title, address: t.key }))], acts: READS }),
+  playbook: (v) => ({ things: [{ kind: 'playbook', title: `Playbook of ${v.space.name}`, address: `playbook/${v.space.slug}` }], acts: READS }),
   ticket: (v) => ({ things: [{ kind: 'item', title: v.title, address: v.key }], acts: READS }),
   stakeholder: (v) => ({ things: [{ kind: 'workspace', title: v.name, address: v.slug }], acts: READS }),
   'your-requests': (v) => ({ things: [{ kind: 'requests', title: 'Your requests', address: '@me#requests' }, ...v.rows.slice(0, 8).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }))], acts: READS }),

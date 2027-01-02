@@ -19,7 +19,10 @@ import { inCut } from './rows.ts';
 export async function takeNext(ctx: AppContext, p: Principal, named?: string): Promise<{ readonly href: string | null }> {
   const desks = await worked(ctx, p);
   if (!desks.length) throw forbidden('only the people who work a service desk take its tickets; its owner says who they are');
-  const rows = (await ticketsOf(ctx, p, desks)).rows.filter((r) => inCut(r, 'mine'));
+  const all = (await ticketsOf(ctx, p, desks)).rows;
+  const given = all.find((r) => r.id === named && r.held);
+  if (given) throw forbidden(`the manager of this desk gives its tickets out, so ask them for ${given.key}`);
+  const rows = all.filter((r) => inCut(r, 'mine'));
   const first = named === undefined ? undefined : rows.find((r) => r.id === named);
   for (const r of [...(first ? [first] : []), ...rows.filter((x) => x !== first)]) {
     const f = await findItemById(ctx, p, r.id);

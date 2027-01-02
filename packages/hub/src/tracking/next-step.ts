@@ -15,6 +15,8 @@ export interface NextStep {
   /** `write`: the team writes again. `wait`: the one who asked has the next word, and the team asks again at this time. */
   readonly what: 'write' | 'wait';
   readonly at: string;
+  /** Someone called whoever asked and reached nobody, and this is the last wait before the desk closes it (VAN-3223). */
+  readonly called?: true;
 }
 
 /** The step a ticket stands on, when it was chosen, and who chose it. */

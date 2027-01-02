@@ -29,6 +29,8 @@ export interface StepFacts {
   readonly asked?: number | undefined;
   readonly talk: Talk | undefined;
   readonly high: boolean;
+  /** Work it became is still open, so silence never closes it. */
+  readonly working: boolean;
 }
 
 export interface Step {
@@ -39,6 +41,8 @@ export interface Step {
    */
   readonly what: 'first' | 'reply' | 'write' | 'wait' | 'chase';
   readonly at: number;
+  /** On a `wait` and a `chase`: what the desk does when it runs out. It asks again until its tries are up, then it calls or the ticket closes, as its Playbook says. */
+  readonly then?: 'ask' | 'call' | 'close';
   /** Someone on the desk set this time, and who. */
   readonly said?: { readonly by: string | null };
 }
@@ -47,7 +51,8 @@ export interface Step {
 const due = (cal: WorkCalendar, from: number, ms: number): number => cal.after(from, ms) ?? from;
 
 export function stepOf(f: StepFacts, rules: DeskRules, cal: WorkCalendar, now: number): Step {
-  const waits = (at: number, said?: Step['said']): Step => ({ what: at > now ? 'wait' : 'chase', at, ...(said ? { said } : {}) });
+  const then = (f.talk?.tries ?? 0) <= rules.tries ? 'ask' : rules.closes === 'called' && !f.next?.called ? 'call' : f.working || rules.closes === 'never' ? 'ask' : 'close';
+  const waits = (at: number, said?: Step['said']): Step => ({ what: at > now ? 'wait' : 'chase', at, then, ...(said ? { said } : {}) });
   if (f.next) return f.next.what === 'wait' ? waits(Date.parse(f.next.at), { by: f.next.by }) : { what: 'write', at: Date.parse(f.next.at), said: { by: f.next.by } };
   if (f.asked !== undefined) return waits(due(cal, f.asked, spanOf(rules.chase, f.high)));
   const { theirs, ours } = f.talk ?? {};

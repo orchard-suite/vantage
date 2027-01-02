@@ -28,6 +28,7 @@ const PASSES: Readonly<Record<string, Record<string, unknown> | (() => Record<st
   'job-ends': {},
   forecast: {},
   'target-notice': {},
+  'desk-quiet': {},
   'step-look': { when: 'net' },
   'steering-lift': {},
   gc: {},

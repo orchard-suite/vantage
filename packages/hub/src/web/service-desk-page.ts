@@ -12,11 +12,13 @@ import { catalogAsk } from '../catalog/setting.ts';
 import { ticketsOf, worked } from '../service-desk/queue.ts';
 import type { DeskRow } from '../service-desk/rows.ts';
 import { sendPage } from './app-page.ts';
+import { deskTabs, type DeskTab } from './desk-tabs.ts';
 import type { HubEnv } from './env.ts';
 
 export const DESK_PAGE = '/desk';
 
 export interface ServiceDeskPage {
+  readonly tabs: readonly DeskTab[];
   /** The desks the reader works, by name, each with its form for a new ticket. */
   readonly desks: readonly { readonly name: string; readonly slug: string; readonly ask: string }[];
   readonly tickets: readonly DeskRow[];
@@ -35,8 +37,9 @@ export function serviceDeskRoutes(ctx: AppContext): Hono<HubEnv> {
     const desks = await worked(ctx, p);
     if (!desks.length) throw new HttpError(404, 'You do not work a service desk. The owner of a space says who works its desk.');
     const now = Date.now();
-    const { rows, dayHours } = await ticketsOf(ctx, p, desks, now);
+    const [{ rows, dayHours }, { tabs }] = await Promise.all([ticketsOf(ctx, p, desks, now), deskTabs(ctx, p, 'queue')]);
     const view: ServiceDeskPage = {
+      tabs,
       desks: desks.map((d) => ({ name: d.name, slug: d.slug, ask: `/request/${encodeURIComponent(d.slug)}` })),
       tickets: rows,
       dayHours,
@@ -81,6 +84,6 @@ export const SERVICE_DESK_CSS = `
 .qd-first .acts{display:flex;gap:10px;margin-top:2px}
 .qd-h{margin:4px 0 -4px;font:var(--w-strong) var(--fs-l)/1.3 var(--font);color:var(--ink)}
 .qd-more{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0}
-.qd-more>button{min-height:44px;padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;cursor:pointer}
+.qd-more>:is(button,a){min-height:44px;padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;cursor:pointer}
 @media (max-width:640px){.sdesk .btn{min-height:44px}}
 `;

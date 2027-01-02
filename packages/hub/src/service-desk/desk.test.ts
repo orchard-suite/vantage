@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
 import { pageModel, world } from '../testing.ts';
+import { deskQuiet } from './quiet.ts';
 
 /** Ada owns two spaces that take requests; Gus and Fay work both desks and Hal runs the first, none of them a member. Bob asks, and Cy is on no desk. */
 const shop = world(async (t) => {
@@ -102,5 +103,56 @@ describe('the people of a desk', () => {
     expect(JSON.stringify(page.said)).toContain('You know this printer');
     expect((await hand(gus, { ticket: 'ASK-1', to: 'harbor', why: 'It is at the dock' })).status).toBe(200);
     expect((await queue(t, gus)).filter((r) => r.title === 'Price labels print half').map((r) => r.desk)).toEqual(['Harbor']);
+  });
+
+  test('work by the usual answers until the one who runs the desk decides another, and from that moment by theirs; only its owner decides who may ask', async () => {
+    const t = await shop();
+    const { ada, bob, cy, gus, hal } = t.made;
+    const decide = async (who: Who, question: string, body: unknown) => (await t.json(`/api/v1/playbook/shop/${question}`, { method: 'PUT', headers: who.headers, body: JSON.stringify(body) })).status;
+    const asks = async (who: Who, question: string) => {
+      const v = (await pageModel(t, `/playbook/shop/${question}`, who.headers, 'playbook')).view;
+      if (v.at !== 'ask') throw new Error('no question');
+      return v;
+    };
+    // Nobody decided yet: an agent reads the usual answers, decides nothing, and someone off the desk reads none of it.
+    expect(JSON.stringify((await pageModel(t, '/playbook/shop', gus.headers, 'playbook')).view)).toContain('Whoever is free takes the next ticket.');
+    expect([await decide(gus, 'take', { pick: ['manager'] }), await decide(hal, 'who-asks', { pick: ['named'] }), await decide(hal, 'take', { pick: ['nobody'] })]).toEqual([403, 403, 400]);
+    expect([await status(t, gus, '/playbook/shop/take'), (await status(t, cy, '/playbook/shop')) >= 400]).toEqual([403, true]);
+
+    expect(await decide(hal, 'take', { pick: ['manager'] })).toBe(200);
+    const held = (await queue(t, gus)).find((r) => r.key === 'ASK-1')!;
+    expect((await t.json('/api/v1/service-desk/take', { method: 'POST', headers: gus.headers, body: JSON.stringify({ ticket: held.id }) })).status).toBe(403);
+    expect(await take(t, gus)).toBe('/w/harbor/work/HAR-1');
+
+    // An answer that is a setting is the setting: each side shows what the other wrote.
+    expect(await decide(hal, 'answer', { pick: ['2h'] })).toBe(200);
+    const lanes = async () => (await t.ctx.db.query<{ lanes: { name: string; targets?: { answer?: number } }[] }>("select settings -> 'lanes' as lanes from workspaces where slug = 'shop'"))[0]!.lanes;
+    const were = await lanes();
+    expect(were.map((l) => l.targets?.answer)).toEqual(were.map(() => 2));
+    await t.json('/api/v1/workspaces/shop', { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ settings: { lanes: were.map((l) => ({ ...l, targets: { answer: 4 } })) } }) });
+    expect((await asks(hal, 'answer')).answer.pick).toEqual(['4h']);
+    await t.json('/api/v1/workspaces/shop', { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ settings: { lanes: null } }) });
+    expect((await asks(hal, 'answer')).parts.find((x) => x.on)?.decided).toBe(false);
+
+    expect(await decide(ada, 'who-asks', { pick: ['named'] })).toBe(200);
+    expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...bob.headers, 'idempotency-key': 'late' }, body: JSON.stringify({ kind: 'ASK', title: 'The scale reads high', body: 'By a few grams.' }) })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  test('ask a customer who went quiet as often as they decided, then the ticket closes by itself, and the customer\'s next word opens it again', async () => {
+    const t = await shop();
+    const org = t.made.gus.principal.orgId;
+    const say = (who: string, body: Record<string, unknown>) => t.json('/api/v1/items/ASK-1/notes', { method: 'POST', headers: press(t, who), body: JSON.stringify({ audience: 'public', ...body }) });
+    const state = async (): Promise<string> => (await t.ctx.db.query<{ class: string }>("select class from items where key = 'ASK-1'"))[0]!.class;
+    const late = Date.now() + 40 * 86_400_000;
+    await t.json('/api/v1/playbook/shop/chase', { method: 'PUT', headers: t.made.hal.headers, body: JSON.stringify({ pick: ['once'] }) });
+    const wait = { then: { what: 'wait', at: new Date(Date.now() + 3_600_000).toISOString() } };
+    await say('gus', { text: 'Is the light red?', ...wait });
+    // Asked once: silence brings it back to ask again, and closes nothing.
+    expect([await deskQuiet(t.ctx, org, late), await state()]).toEqual([0, 'not-started']);
+    await say('gus', { text: 'Did you see my question?', ...wait });
+    expect([await deskQuiet(t.ctx, org), await deskQuiet(t.ctx, org, late), await state()]).toEqual([0, 1, 'done']);
+    await say('bob', { text: 'Sorry, I was away. It is red.' });
+    expect([await deskQuiet(t.ctx, org), await state()]).toEqual([1, 'not-started']);
+    expect(await deskQuiet(t.ctx, org, late)).toBe(0);
   });
 });

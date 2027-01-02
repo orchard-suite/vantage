@@ -14,15 +14,17 @@ import { handsOf, otherDesks } from '../service-desk/hand.ts';
 import { ticketsOf } from '../service-desk/queue.ts';
 import { desksOf, works } from '../service-desk/roster.ts';
 import type { DeskRow } from '../service-desk/rows.ts';
-import { spanOf, type DeskRules } from '../service-desk/rules.ts';
-import { HOUR_MS, workCalendar, type WorkCalendar } from '../time/working.ts';
+import { isHigh, spanOf, type DeskRules } from '../service-desk/rules.ts';
+import type { Ticket } from '../service-desk/tickets.ts';
+import { HIGH_WORDS } from '../service-desk/playbook/questions.ts';
+import { HOUR_MS, type WorkCalendar } from '../time/working.ts';
 import { linksFor } from '../text/links.ts';
 import type { Found } from '../tracking/access.ts';
 import type { Audience } from '../tracking/audience.ts';
 import { isAsker } from '../tracking/asker-shape.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { filesOf } from '../tracking/item-pages.ts';
-import { classOf } from '../tracking/kinds.ts';
+import { classOf, type KindDef } from '../tracking/kinds.ts';
 import { asks } from '../tracking/questions.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { isRequest } from '../tracking/risk.ts';
@@ -62,14 +64,16 @@ export interface TicketPage {
   /** When the desk writes again: the time a reply takes unless its writer picks another, and the others it offers. */
   readonly write: { readonly usual: string; readonly times: readonly string[] };
   /** The same for when the desk asks the customer again. */
-  readonly chase: { readonly usual: string; readonly times: readonly string[]; /** How long it waits, in words, and how many times it asks before it calls. */ readonly after: string; readonly tries: number };
+  readonly chase: { readonly usual: string; readonly times: readonly string[]; /** What the desk does when they say nothing, in whole sentences. */ readonly says: string; /** The desk calls them now, since they answered nothing in writing. */ readonly call?: true };
+  /** What makes a ticket High on this desk, and the priority that marks it so, or takes the mark off. */
+  readonly high?: { readonly on: boolean; readonly to: string; readonly reasons: readonly string[] };
   /** The state that closes it as solved; none when the reader may not close it now. */
   readonly solve?: string;
   /** The questions that wait on the reader, which the item's own page answers. */
   readonly asks: readonly string[];
   /** What else the one who asked has open here. */
   readonly others: readonly DeskRow[];
-  readonly people: readonly { readonly email: string; readonly name: string }[];
+  readonly people: readonly { readonly email: string; readonly name: string; /** The Playbook names them for when someone is stuck. */ readonly first?: true }[];
   readonly desks: readonly { readonly slug: string; readonly name: string }[];
   /** The item's own page. */
   readonly all: string;
@@ -95,10 +99,25 @@ function spanText(ms: number, dayHours: number): string {
   return `${n} working ${unit}${n === 1 ? '' : 's'}`;
 }
 
-const chaseOf = (cal: WorkCalendar, now: number, rules: DeskRules, high: boolean): TicketPage['chase'] => {
+const TIMES: Readonly<Record<number, string>> = { 1: 'once', 2: 'twice' };
+
+/** What a desk does when whoever asked says nothing. */
+function quietWords(rules: DeskRules, after: string): string {
+  if (rules.closes === 'never') return `We ask again every ${after.replace(/^1 /, '')}, until they answer.`;
+  return `We ask again after ${after}, ${TIMES[rules.tries] ?? `${rules.tries} times`}. ${rules.closes === 'called' ? 'Then you call. If nobody answers that either, the ticket closes.' : 'Then the ticket closes.'} It opens again when they write in the next ${rules.opens} days.`;
+}
+
+const chaseOf = ({ way: { rules, calendar }, high, step }: Ticket, now: number): TicketPage['chase'] => {
   const ms = spanOf(rules.chase, high);
-  return { ...timesFrom(cal, now, ms), after: spanText(ms, cal.dayHours), tries: rules.tries };
+  return { ...timesFrom(calendar, now, ms), says: quietWords(rules, spanText(ms, calendar.dayHours)), ...(step.what === 'chase' && step.then === 'call' ? { call: true as const } : {}) };
 };
+
+/** The mark a ticket's menu offers: High, or back from it; none on a kind with no such priority. */
+function highOf(def: KindDef, t: Ticket): TicketPage['high'] {
+  const choices = def.labels.find((l) => l.name === 'priority')?.choices ?? [];
+  const to = t.high ? choices.find((c) => /^(medium|normal)$/i.test(c)) : (choices.find((c) => /^high$/i.test(c)) ?? choices.find(isHigh));
+  return to ? { on: t.high, to, reasons: t.way.rules.high.flatMap((id) => HIGH_WORDS[id] ?? []) } : undefined;
+}
 
 /** An open ticket of a desk the reader works, as its page; none for anything else, which the item's own page shows. */
 export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pick<WorkspaceRow, 'id' | 'slug'>): Promise<TicketPage | undefined> {
@@ -108,10 +127,13 @@ export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pi
   if (!mine.some((d) => d.id === ws.id)) return undefined;
   const now = Date.now();
   const beside = item.askerId ? ctx.dbRead.query<{ id: string }>("select id from items where asker_id = $1 and workspace_id = any($2::text[]) and id <> $3 and class not in ('done', 'parked') order by created_at desc limit $4", [item.askerId, mine.map((d) => d.id), item.id, OTHERS]) : Promise.resolve([]);
-  const [others, tl, body, files, calendar, members, staff, desks, names] = await Promise.all([beside, timelineOf(ctx, f), bodyOf(ctx, item), filesOf(ctx, f), workCalendar(ctx.dbRead, p.orgId), membersOf(ctx.dbRead, p.orgId, f.kind.definition), handsOf(ctx.dbRead, ws.id), otherDesks(ctx, p, mine, ws.id), people(ctx, item.askerId ? [item.askerId] : [])]);
+  const [others, tl, body, files, members, staff, desks, names] = await Promise.all([beside, timelineOf(ctx, f), bodyOf(ctx, item), filesOf(ctx, f), membersOf(ctx.dbRead, p.orgId, f.kind.definition), handsOf(ctx.dbRead, ws.id), otherDesks(ctx, p, mine, ws.id), people(ctx, item.askerId ? [item.askerId] : [])]);
   const [queue, talk] = await Promise.all([ticketsOf(ctx, p, mine, now, [item.id, ...others.map((o) => o.id)]), itemTalk(ctx, p, f, tl)]);
   const row = queue.rows.find((r) => r.id === item.id);
-  if (!row) return undefined;
+  const t = queue.tickets.get(item.id);
+  if (!row || !t) return undefined;
+  const { rules, calendar } = t.way;
+  const high = highOf(f.kind.definition, t);
   const keys = await linksFor(ctx, p, [...new Set([...keysOf(body ?? ''), ...talk.keys])]);
   const attached = embedsFrom(item.key, files);
   const asker = item.askerId ? (names.get(item.askerId) ?? 'a person') : undefined;
@@ -142,22 +164,22 @@ export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pi
     html: bodyHtml('said-asked', body?.trim() || item.title, keys, attached),
     files: [],
   };
-  const high = row.priority !== undefined;
   const solve = openMoves(f.kind.definition, item, f.caller, members).find((m) => classOf(f.kind.definition, m.to) === 'done')?.to;
   return {
     key: item.key,
     title: item.title,
     api: `/api/v1/items/${encodeURIComponent(item.key)}`,
     row,
-    dayHours: queue.dayHours,
+    dayHours: calendar.dayHours,
     at: new Date(now).toISOString(),
     said: [first, ...said],
-    write: timesFrom(calendar, now, spanOf(item.class === 'in-progress' ? queue.rules.underWay : queue.rules.word, high)),
-    chase: chaseOf(calendar, now, queue.rules, high),
+    write: timesFrom(calendar, now, spanOf(item.class === 'in-progress' ? rules.underWay : rules.word, t.high)),
+    chase: chaseOf(t, now),
+    ...(high ? { high } : {}),
     ...(solve ? { solve } : {}),
     asks: item.questions.filter((q) => asks(q, p)).map((q) => q.header || q.text),
     others: queue.rows.filter((r) => r.id !== item.id),
-    people: staff.filter((h) => !(item.owner?.kind === 'user' && item.owner.id === h.id)).map(({ email, name }) => ({ email, name })),
+    people: staff.filter((h) => !(item.owner?.kind === 'user' && item.owner.id === h.id)).map(({ id, email, name }) => ({ email, name, ...(rules.help.includes(id) ? { first: true as const } : {}) })),
     desks,
     all: `${itemHref(ws.slug, item.key)}?all=1`,
   };
@@ -201,6 +223,10 @@ export const TICKET_CSS = `
 .tk-hand{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
 .tk-hand label{display:flex;flex-direction:column;gap:4px;flex:1 1 220px;color:var(--ink2);font-size:var(--fs-s)}
 .tk-hand .field{width:100%;max-width:none}
+.tk-high{flex:1 1 320px;color:var(--ink2);font-size:var(--fs-m)}
+.tk-high b{color:var(--ink)}
+.tk-high ul{margin:6px 0 0;padding-left:18px}
+.tk-card .tk-acts{margin-top:10px}
 @media (max-width:900px){.tk-cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.ticket :is(.btn,.tk-chip,.tk-time .selbtn){min-height:44px}.tk-said,.tk-card,.tk-box,.tk-hand{padding:14px}.tk-then>.btn{flex:1 1 100%;margin:0;justify-content:center}}
 `;

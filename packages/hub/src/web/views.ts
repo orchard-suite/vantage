@@ -90,6 +90,7 @@ import type { NamedList } from '../identity/linked.ts';
 import type { Asked } from '../tracking/asked.ts';
 import type { ServiceDeskPage } from './service-desk-page.ts';
 import type { TicketPage } from './ticket-page.ts';
+import type { PlaybookPage } from './playbook-page.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
 import type { ThingPage } from './thing-page.ts';
 import type { AdminBadgesModel } from './admin-badges.ts';
@@ -117,6 +118,8 @@ export type View =
   /** The queue of a service desk's people (VAN-5108). */
   | ({ readonly kind: 'service-desk' } & ServiceDeskPage)
   | ({ readonly kind: 'ticket' } & TicketPage)
+  /** How a desk or a team works, and what is left to decide (VAN-3223). */
+  | ({ readonly kind: 'playbook' } & PlaybookPage)
   /** Everything a person asked for, the home of one who writes in no space (VAN-3155 point 14). */
   | ({ readonly kind: 'your-requests' } & Asked)
   | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView }

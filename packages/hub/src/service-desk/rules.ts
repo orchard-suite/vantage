@@ -1,11 +1,13 @@
 /**
- * How a service desk works (VAN-3223): the answers its tickets follow
- * where nobody chose another. Every length of time a ticket's next step is
- * worked out from stands here, in working time, and a ticket of a high
- * priority takes the shorter one.
+ * How a service desk works (VAN-3223), read from the answers in its
+ * Playbook: what its manager decided, and the usual answer where nobody
+ * did. Every length of time a ticket's next step is worked out from stands
+ * here, in the desk's own working time, and a ticket of a high priority
+ * takes the shorter one. Pure, so an answer nobody gave yet can be tried.
  */
-import type { Db } from '../db/db.ts';
-import { HOUR_MS, workCalendar, type WorkCalendar } from '../time/working.ts';
+
+import { QUESTIONS, wholeAnswer, type Answer, daysOf } from './playbook/questions.ts';
+import { lengthMs } from './playbook/words.ts';
 
 /** A length of working time, and the one a ticket of a high priority takes. */
 export interface Span {
@@ -22,23 +24,63 @@ export interface DeskRules {
   readonly underWay: Span;
   /** How long the desk waits for a customer before it asks again. */
   readonly chase: Span;
-  /** How many times the desk asks again in writing before it calls. */
+  /** How many times the desk asks again in writing before it calls, or closes the ticket. */
   readonly tries: number;
+  /** What ends a ticket whose customer stays quiet: the last question alone, a call nobody answered, or nothing. */
+  readonly closes: 'asked' | 'called' | 'never';
+  /** How many days a word from the customer opens a closed ticket again. */
+  readonly opens: number;
+  /** How long a missed caller waits at most. */
+  readonly call: number;
+  /** A High ticket stands above everything else. */
+  readonly highFirst: boolean;
+  /** Only the manager puts a name on a ticket nobody has. */
+  readonly given: boolean;
+  /** When the time to solve stands still: whenever the customer has the next word, only while a question waits on them, or never. */
+  readonly clock: 'with-them' | 'question' | 'never';
+  /** What makes a ticket High, by the Playbook's ids. */
+  readonly high: readonly string[];
+  /** When the desk's managers hear of a promised time: as it nearly runs out, once it passed, or never. */
+  readonly tells: 'soon' | 'late' | 'never';
+  /** The people a stuck ticket goes to first, by id. */
+  readonly help: readonly string[];
 }
 
-/** The usual answers, for a working day of this many hours. */
-export const usualRules = (dayHours: number): DeskRules => {
-  const day = dayHours * HOUR_MS;
-  return { reply: { usual: day, high: 2 * HOUR_MS }, word: { usual: day, high: 4 * HOUR_MS }, underWay: { usual: 5 * day, high: 5 * day }, chase: { usual: 2 * day, high: 4 * HOUR_MS }, tries: 2 };
-};
+/** The answers of a desk by question, as far as they were given. */
+export type Answers = ReadonlyMap<string, Answer>;
+
+const NONE: Answers = new Map();
+
+/** The rules these answers make, for a working day of this many hours. */
+export function rulesFrom(answers: Answers, dayHours: number): DeskRules {
+  const of = (id: string): Answer => wholeAnswer(QUESTIONS.find((q) => q.id === id)!, answers.get(id));
+  const ms = (v: string): number => lengthMs(v, dayHours);
+  const [answer, hears, chase] = [of('answer'), of('hears'), of('chase')];
+  const way = chase.pick[0];
+  const work = ms(hears.with['work']!);
+  return {
+    reply: { usual: ms(answer.pick[0]!), high: ms(answer.with['high']!) },
+    word: { usual: ms(hears.pick[0]!), high: ms(hears.with['high']!) },
+    underWay: { usual: work, high: work },
+    chase: { usual: ms(chase.with['after']!), high: ms(chase.with['high']!) },
+    tries: way === 'once' ? 1 : way === 'twice' ? 2 : Infinity,
+    closes: way === 'once' ? 'asked' : way === 'twice' ? 'called' : 'never',
+    opens: Number(chase.with['opens'] ?? 0),
+    call: ms(of('call-back').pick[0]!),
+    highFirst: of('order').pick[0] === 'high',
+    given: of('take').pick[0] === 'manager',
+    clock: of('clock').pick[0] as DeskRules['clock'],
+    high: of('high').pick,
+    tells: of('late').pick[0] as DeskRules['tells'],
+    help: daysOf(of('help').with['people']),
+  };
+}
+
+/** The rules of a desk that decided nothing yet. */
+export const usualRules = (dayHours: number): DeskRules => rulesFrom(NONE, dayHours);
 
 /** A priority worth saying, and worth the shorter time: the top of its kind's list. */
 export const isHigh = (priority: unknown): boolean => typeof priority === 'string' && /^(highest|high|urgent|critical)$/i.test(priority);
 
 export const spanOf = (s: Span, high: boolean): number => (high ? s.high : s.usual);
 
-/** When a desk that starts to wait for a customer now asks them again. */
-export async function chaseAt(db: Db, orgId: string, priority: unknown, now: number): Promise<number> {
-  const cal: WorkCalendar = await workCalendar(db, orgId);
-  return cal.after(now, spanOf(usualRules(cal.dayHours).chase, isHigh(priority))) ?? now + 86_400_000;
-}

@@ -186,6 +186,13 @@ export function LanesSec({ slug, l: m }: { readonly slug: string; readonly l: La
       {list.slice(0, -1).map(row)}
       {open === 'new' ? <Edit lane={EMPTY} first last={false} only busy={busy} close={close} save={(n) => put([...list.slice(0, -1), n, ...list.slice(-1)])} /> : null}
       {list.slice(-1).map((x) => row(x, list.length - 1))}
+      {m.person ? null : (
+        <Row label="Playbook" small="One answer there sets the same times for every group here.">
+          <a className="btn sm" href={`/playbook/${encodeURIComponent(slug)}`}>
+            Open the Playbook
+          </a>
+        </Row>
+      )}
       {m.owner || m.person ? null : <Note>Only the owner and Platform admins change this.</Note>}
     </Sec>
   );

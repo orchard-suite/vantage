@@ -15,7 +15,7 @@ import { ownership } from '../tracking/ownership.ts';
 import { isRequest } from '../tracking/risk.ts';
 import type { EventData, ItemState } from '../tracking/state.ts';
 import { desksOf, works } from './roster.ts';
-import { chaseAt } from './rules.ts';
+import { chaseAt } from './playbook/answers.ts';
 
 /** What the desk does next, as a reply says it: a wait with no time takes the desk's usual one. */
 export interface Then {
@@ -42,7 +42,7 @@ export async function replied(ctx: AppContext, p: Principal, f: Found, say: { re
   if (say.then && (f.item.class === 'done' || f.item.class === 'parked')) throw badRequest(`${f.item.key} is closed, so it has no next step; leave then out`);
   if (say.then?.what === 'write' && !say.then.at) throw badRequest('then.at says when you write again');
   const now = Date.now();
-  const step = say.then && checkedStep(say.then.what, say.then.at ?? new Date(await chaseAt(ctx.db, p.orgId, f.item.labels['priority'], now)).toISOString(), now);
+  const step = say.then && checkedStep(say.then.what, say.then.at ?? new Date(await chaseAt(ctx.db, p.orgId, f.item.workspaceId, f.item.labels['priority'], now)).toISOString(), now);
   return (s) => {
     const takes = say.toAsker && !isAgent(p) && !s.owner ? ownership(s, { kind: 'user', id: p.userId }, undefined, undefined).events : [];
     return {

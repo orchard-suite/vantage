@@ -36,6 +36,7 @@ import { keptOrgs } from '../catalog/waits.ts';
 import { waitingOrgs } from '../catalog/runs.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { unnamedOrgs } from '../catalog/agent-names.ts';
+import { deskOrgs, queueQuiet } from '../service-desk/quiet-queue.ts';
 import { stepNet } from '../tracking/step-wake.ts';
 import { goOrgs } from '../tracking/go-check.ts';
 import { askWholePush } from '../catalog/push.ts';
@@ -124,6 +125,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await waitingOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'catalog-runs', payload: {}, dedupeKey: `catalog-runs:${orgId}` });
   // The net under a wait on a release or a pipeline: a read of each repository one names, and an end for one nothing can read.
   if (cronMatches(NET_CRON, at)) for (const orgId of await shipOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'ship-waits', payload: {}, dedupeKey: `ship-waits:${orgId}` });
+  // A ticket whose customer stayed quiet past its desk's last wait is closed, and one who wrote since has it open again (VAN-3223).
+  if (cronMatches(NET_CRON, at)) for (const orgId of await deskOrgs(ctx.db)) await queueQuiet(ctx.db, orgId);
   // What the AI gateway counted that no agent reported, kept beside what they did (VAN-3081).
   if (cronMatches(NET_CRON, at)) for (const orgId of await gatewayOrgs(ctx)) await enqueue(ctx.db, { orgId, kind: 'gateway-read', payload: {}, dedupeKey: `gateway-read:${orgId}` });
   // How long a new person's own words are (VAN-2038), and everybody's on a hub that never counted them.
