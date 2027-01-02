@@ -103,5 +103,5 @@ export async function askersFollow(tx: Db, orgId: string, def: KindDef, s: ItemS
   const kind = stays && stays.id !== s.id && !stays.discarded ? await kindById(tx, stays.kindId) : undefined;
   if (!stays || !kind || rootOf(kind.definition) !== 'request') return [];
   const members = await membersOf(tx, orgId, kind.definition);
-  return askersMoved(def, s, stays).map((data) => ({ id: stays.id, data, named: (x: ItemState) => namedBy(kind.definition, x, members) }));
+  return askersMoved(def, s, stays).map((data) => ({ id: stays.id, data, fixed: true as const, named: (x: ItemState) => namedBy(kind.definition, x, members) }));
 }

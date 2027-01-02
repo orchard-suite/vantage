@@ -12,7 +12,15 @@ export type Audience = 'team' | 'public';
 /** An event that changes who reads something, and nothing else. */
 export type AudienceEvent =
   /** A note, by its event's position, is for these people from now on. */
-  | { readonly type: 'note-audience'; readonly note: number; readonly audience: Audience }
+  | {
+      readonly type: 'note-audience';
+      readonly note: number;
+      readonly audience: Audience;
+      /** A person pressed Send on a draft (VAN-3163 point 4): its words as the agent last wrote them, or changed since. */
+      readonly sent?: 'as-written' | 'changed';
+      /** The draft it sent is the hub's own answer, from the help pages. */
+      readonly helped?: true;
+    }
   /** The request is open to everyone who may file in its space, or private again. */
   | { readonly type: 'opened'; readonly open: boolean };
 

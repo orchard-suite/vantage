@@ -87,19 +87,19 @@ function stepCard(a: Action, shown: readonly Question[]): Pick<AtDoor, 'what' | 
 const NAMES = /(?:^|[\s(])@[\w.]/;
 
 /** Whether an action's note is for a person. Beside an act, a note says why and people read it. Alone, it is for the next worker unless it says otherwise, answers someone, names someone, or is public. One sent out by mail always is. */
-export function noteIsForPerson(a: Pick<Action, 'note' | 'reader' | 'to' | 'audience' | 'reply_to' | 'send_to' | 'answer_from'>, alone: boolean): boolean {
-  if (!alone || a.send_to?.length || a.answer_from) return true;
+export function noteIsForPerson(a: Pick<Action, 'note' | 'reader' | 'to' | 'audience' | 'draft' | 'reply_to' | 'send_to' | 'answer_from'>, alone: boolean): boolean {
+  if (!alone || a.send_to?.length || a.answer_from || a.draft) return true;
   if (a.reader) return a.reader === 'person';
   return a.to === undefined && (a.audience === 'public' || a.reply_to !== undefined || NAMES.test(a.note ?? ''));
 }
 
-const QUIET = new Set(['item', 'key', 'note', 'from', 'to', 'audience', 'files', 'reader', 'reply_to', 'replaces', 'send_to', 'answer_from']);
+const QUIET = new Set(['item', 'key', 'note', 'from', 'to', 'audience', 'draft', 'files', 'reader', 'reply_to', 'replaces', 'send_to', 'answer_from']);
 
 /** Whether the note an edit changes is one people read. */
 async function editsForPerson(ctx: AppContext, f: Found, a: NonNullable<Action['note_edit']>): Promise<boolean> {
   const row = await maybe<{ data: EventData; agent_id: string | null }>(ctx.db, 'select data, agent_id from item_events where item_id = $1 and position = $2', [f.item.id, a.id]);
   if (!row) return false;
-  return row.data.type !== 'noted' || a.audience === 'public' || row.data.audience === 'public' || row.data.reader === 'person' || row.data.re !== undefined || !row.agent_id;
+  return row.data.type !== 'noted' || a.audience === 'public' || row.data.audience === 'public' || row.data.draft === true || row.data.reader === 'person' || row.data.re !== undefined || !row.agent_id;
 }
 
 /** The texts of an action a person reads, each as words that tell. */

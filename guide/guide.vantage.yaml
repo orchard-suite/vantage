@@ -13,7 +13,7 @@ guide:
     - {name: 'Write and share', art: write, line: 'Spaces, and everything people write in them.', pages: [spaces, who-can-open, library, pages, decks, diagrams, whiteboards, comments, versions, share, import-export, guides]}
     - {name: 'Track work', art: track, line: 'One piece of work, from an ask to proof it is done.', pages: [items, proof, questions, epics, lists, approvals, kinds, showcases, move-work-in]}
     - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics]}
-    - {name: 'Service desk', art: desk, line: 'Ask a team for help, and run the desk that answers.', pages: [service-desk, requests, work-the-desk, lead-a-desk, playbook, set-up-a-desk, desk-with-sprout, from-another-desk]}
+    - {name: 'Service desk', art: desk, line: 'Ask a team for help, and run the desk that answers.', pages: [service-desk, requests, work-the-desk, lead-a-desk, desk-numbers, playbook, set-up-a-desk, desk-with-sprout, from-another-desk]}
     - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, claims, standards]}
     - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge of it.', pages: [sprout, your-sprout, sprout-tools, connect-agents, give-an-agent-an-item, chief-of-staff, agents-alone, instructions, friction]}
     - {name: 'Your account', art: account, line: 'How you sign in, and how Vantage looks for you.', pages: [profile, badges, tokens]}
@@ -28,21 +28,21 @@ guide:
         - {name: 'See what is different', art: start, line: 'The words, and what changes.', pages: [what-vantage-is, the-pieces, from-jira, find-your-way]}
         - {name: 'Track work', art: track, line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists, move-work-in]}
         - {name: 'Plan and run it', art: plan, line: 'Sprints, dates, and the order.', pages: [plans, work-list, start-work, forecasts, roadmap]}
-        - {name: 'Service desk', art: desk, line: 'For a team that had a service desk in Jira.', pages: [service-desk, requests, work-the-desk, lead-a-desk, playbook, set-up-a-desk, from-another-desk]}
+        - {name: 'Service desk', art: desk, line: 'For a team that had a service desk in Jira.', pages: [service-desk, requests, work-the-desk, lead-a-desk, desk-numbers, playbook, set-up-a-desk, from-another-desk]}
         - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff]}
     - id: run
       name: I run a program
       parts:
         - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way, today, inbox]}
         - {name: 'Track work', art: track, line: 'From an ask to proof it is done.', pages: [items, proof, questions, epics, lists]}
-        - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, service-desk, work-the-desk, lead-a-desk, playbook]}
+        - {name: 'Plan and run a program', art: plan, line: 'Many pieces of work, in an order, with a date.', pages: [programs, plans, work-list, start-work, forecasts, roadmap, map, goals, insights, analytics, service-desk, work-the-desk, lead-a-desk, desk-numbers, playbook]}
         - {name: 'Decide', art: decide, line: 'What was decided, and the rules it made.', pages: [decisions, ruling, claims, standards]}
         - {name: 'Work with agents', art: agents, line: 'Hand work over, and stay in charge.', pages: [sprout, give-an-agent-an-item, chief-of-staff, agents-alone]}
     - id: desk
       name: I run a service desk
       parts:
         - {name: 'Start here', art: start, line: 'What Vantage is, and how to get around.', pages: [what-vantage-is, the-pieces, find-your-way, inbox]}
-        - {name: 'Service desk', art: desk, line: 'Ask a team for help, and run the desk that answers.', pages: [service-desk, requests, work-the-desk, lead-a-desk, playbook, set-up-a-desk, desk-with-sprout, from-another-desk]}
+        - {name: 'Service desk', art: desk, line: 'Ask a team for help, and run the desk that answers.', pages: [service-desk, requests, work-the-desk, lead-a-desk, desk-numbers, playbook, set-up-a-desk, desk-with-sprout, from-another-desk]}
         - {name: 'Work with Sprout', art: agents, line: 'Ask it, and choose what it can look at.', pages: [sprout, sprout-tools]}
         - {name: 'When a request becomes work', art: track, line: 'The work behind an answer, and proof it is done.', pages: [items, proof, lists, kinds]}
     - id: follow
@@ -377,6 +377,12 @@ views:
     line: 'This page is for the person who runs the desk, and for everyone on it. It explains how to see who is there, give out tickets, cover for someone who is away, and find the hours when nobody answers.'
     file: pages/lead-a-desk.md
     features: [desk-team]
+  - id: desk-numbers
+    kind: doc
+    title: 'The numbers of a desk'
+    line: 'This page explains how to read how a desk is doing: whether people hear back in time, whether answers hold, and what is behind each number. It also shows how to talk with one person about their work.'
+    file: pages/desk-numbers.md
+    features: [desk-numbers]
   - id: playbook
     kind: doc
     title: 'The Playbook of a desk'

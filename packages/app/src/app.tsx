@@ -351,7 +351,7 @@ export function App() {
     setBeneath((b) => (b?.href === href && b.label === shownLast.label ? b : { label: shownLast.label, href }));
   }, [model, loading, drawn, href, shownLast]);
   const shown = wide && !reads ? panelOpen : panelOver;
-  useAtDesk(frame.shell.facts.desk === true);
+  useAtDesk(frame.shell.facts.desk === 'works');
   const recent = useRecent(frame.shell.recent, model?.recent);
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (

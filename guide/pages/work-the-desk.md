@@ -240,6 +240,24 @@ You see this when your space has [help pages](view:set-up-a-desk#help-pages).
 
 A file you add is read by the same people as its note. Each note says **The team reads this** or **The asker reads this**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. If the asker could read it for a while, they may have.
 
+### Send a reply an agent wrote {#drafts}
+
+An agent can write the reply for you. When a customer asked, or someone else outside your organization, that reply always waits for you first. It is a **draft reply**: your team can read it, and the person who asked cannot.
+
+1. Read it. Is it right, and would you say it like this?
+2. To fix it, press **Change the words**, write, and save.
+3. Press **Send**. The person who asked gets it by email, and it shows on their page.
+
+![A draft reply on a ticket, with the buttons to send it, change it, or throw it away](pictures/desk-draft.webp)
+
+Not a good answer? Press **Throw it away**. Nothing is sent. The request's **History** keeps what it said, and who threw it away.
+
+Only a person can press **Send**. An agent cannot do it, and neither can a job.
+
+**Is there no Send on it?** Then someone must approve the reply first, and the draft says who. You do not have to do anything. **Send** shows when they have all said yes. See [replies that need a yes first](view:set-up-a-desk#reply-approvers).
+
+Do you want to know how good the drafts are? A member of the space can ask their agent: "How many draft replies did we send as written?" It tells you how many went out as they were, how many were changed, and how many were thrown away.
+
 ### Ask someone outside, such as a vendor {#send-by-email}
 
 Sometimes the answer is not with you. It is with a vendor, or with another team. You can send them a note by email from the request, and their answer comes back to it.
@@ -404,9 +422,9 @@ Sorting requests like this is called **triage**. Ask yourself:
 |---|---|
 | What is late, or nearly late | **Desk**, then **Everyone** |
 | Who is there, and what each person has | **Desk**, then [Team](view:lead-a-desk) |
+| How many people hear back in time, and what is behind it | **Desk**, then [Numbers](view:desk-numbers) |
+| How I work the list myself | **Desk**, then **Team**, then [your name](view:desk-numbers#one-person) |
 | What most people want | **Work**, with the column **Asked by**. Sort by **Most asked for** |
-| How often you keep your promises | Ask Sprout for the **targets** of your request list |
-| How many people say it is solved | Ask Sprout how many requests were **solved**. Count them beside how many people were asked |
 | What to talk about with your team | [Playbook](view:playbook#kept), on the card for your next talk |
 | Which questions come back again and again | Ask Sprout: "What do people ask us most this month? Which help page is missing?" |
 

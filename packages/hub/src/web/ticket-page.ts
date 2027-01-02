@@ -12,6 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { handsOf, otherDesks } from '../service-desk/hand.ts';
 import { ticketsOf } from '../service-desk/queue.ts';
+import { keepRead } from '../service-desk/reads.ts';
 import { desksOf, works } from '../service-desk/roster.ts';
 import { timeAhead, type DeskRow } from '../service-desk/rows.ts';
 import { isHigh, spanOf, type DeskRules } from '../service-desk/rules.ts';
@@ -35,7 +36,7 @@ import { embedsFrom } from './item-files.ts';
 import { itemHref } from './item-href.ts';
 import { itemTalk } from './item-notes.ts';
 import { timelineOf } from './item-timeline.ts';
-import { noteRow, type NoteWriter } from './notes-model.ts';
+import { noteRow, type DraftReply, type NoteWriter } from './notes-model.ts';
 import { nameOf } from './people.ts';
 import { normalAddress } from '../auth/address.ts';
 
@@ -50,6 +51,10 @@ export interface TicketSaid {
   readonly mine: boolean;
   /** Its words as HTML. */
   readonly html: string;
+  /** A reply that waits for a person's Send, and what they may do with it. */
+  readonly draft?: DraftReply;
+  /** Who sent it, when it waited as a draft. */
+  readonly sentBy?: string;
   /** Who reads it, when the team wrote it; none for what came from outside the team. */
   readonly to?: Audience;
   readonly files: readonly { readonly id: string; readonly name: string; readonly href?: string }[];
@@ -163,6 +168,7 @@ function highOf(def: KindDef, t: Ticket): TicketPage['high'] {
 /** An open ticket of a desk the reader works, as its page; none for anything else, which the item's own page shows. */
 export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pick<WorkspaceRow, 'id' | 'slug'>): Promise<TicketPage | undefined> {
   const { item } = f;
+  if (isRequest(f.kind.definition) && item.class === 'done') await keepRead(ctx, p, item);
   if (!isRequest(f.kind.definition) || item.class === 'done' || item.class === 'parked' || f.locked || f.managed || f.bundled) return undefined;
   const mine = (await desksOf(ctx.dbRead, p)).filter(works);
   if (!mine.some((d) => d.id === ws.id)) return undefined;
@@ -189,6 +195,8 @@ export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pi
     mine: w.mine && !theirs,
     html: bodyHtml(`said-${w.id}`, wordsOf(w), keys, attached),
     ...(theirs ? {} : { to }),
+    ...(w.draft ? { draft: w.draft } : {}),
+    ...(w.sentBy ? { sentBy: w.sentBy.name.replace(/^You$/, 'you') } : {}),
     files: noteRow(thread, keys, attached).said[n]!.files ?? [],
   }));
   const first: TicketSaid = {
@@ -212,7 +220,8 @@ export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pi
     chase: chaseOf(t, now),
     ...(high ? { high } : {}),
     ...(on || fit.length ? { play: playCard(on, fit, t, { fill: { ticket: item.key, title: item.title, name: asker ? nameOf(asker) : '', email: normalAddress(asker) ?? '' }, name: (id) => (id === p.userId ? undefined : ((id && doers.get(id)) ?? 'Someone')) }, now) } : {}),
-    ...(draft ? { draft } : {}),
+    // A reply that waits for a Send is the one to read: Sprout writes no second one beside it.
+    ...(draft && !said.some((x) => x.draft) ? { draft } : {}),
     ...(solve ? { solve } : {}),
     asks: item.questions.filter((q) => asks(q, p)).map((q) => q.header || q.text),
     others: queue.rows.filter((r) => r.id !== item.id),
@@ -240,6 +249,7 @@ export const TICKET_CSS = `
 .tk-w>*+*{margin-top:8px}
 .tk-w>:is(pre,table){max-width:100%;overflow-x:auto}
 .tk-files{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:var(--fs-m)}
+.tk-said .dr{margin-top:12px}
 .tk-box{display:flex;flex-direction:column;gap:10px;border-color:var(--accent)}
 .tk-to,.tk-next,.tk-time,.tk-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .tk-to>.btn{margin-left:auto}

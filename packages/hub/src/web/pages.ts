@@ -54,6 +54,7 @@ import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
 import { DESK_PAGE, serviceDeskRoutes } from './service-desk-page.ts';
 import { playbookRoutes } from './playbook-page.ts';
+import { deskNumbersRoutes } from './desk-numbers-page.ts';
 import { deskTeamRoutes } from './desk-team-page.ts';
 import { stakeholderRoutes } from './stakeholder-page.ts';
 import { thingRoutes } from './thing-page.ts';
@@ -222,6 +223,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', stakeholderRoutes(ctx));
   app.route('/', serviceDeskRoutes(ctx));
   app.route('/', deskTeamRoutes(ctx));
+  app.route('/', deskNumbersRoutes(ctx));
   app.route('/', playbookRoutes(ctx));
   app.route('/', thingRoutes(ctx));
 

@@ -15,12 +15,13 @@ import type { AppContext } from '../context.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
-import { backMove, JOB_WORDS, jobOfState } from '../jobs/triage.ts';
+import { backMove, JOB_NAMED, JOB_WORDS, jobOfState } from '../jobs/triage.ts';
 import { personPrincipal } from '../models/desk.ts';
 import type { Found } from './access.ts';
 import { helpPages, type SaidPage } from './help-pages.ts';
 import { classOf } from './kinds.ts';
 import type { AnswerPage } from './note-events.ts';
+import { AUDIENCE_NOW, UNRETRACTED } from './note-sql.ts';
 import { typeNamed, typeTitle } from './request-types.ts';
 import { isRequest } from './risk.ts';
 import type { ItemState } from './state.ts';
@@ -82,20 +83,22 @@ export async function answerFrom(ctx: AppContext, p: Principal, f: Found, from: 
 }
 
 /** What answering adds to the note's own write: a request with the job goes back to where a person takes it. Refused once it was answered, or its team has it. */
-export async function answerMoves(tx: Db, f: Found, s: ItemState): Promise<{ readonly events: readonly Pending[]; readonly said: string }> {
+export async function answerMoves(tx: Db, f: Found, s: ItemState, draft = false): Promise<{ readonly events: readonly Pending[]; readonly said: string }> {
   const def = f.kind.definition;
   if (s.class !== 'not-started') throw new HttpError(409, `${s.key} is ${s.state}, so its team has it; a person answers it now`);
   const before = await maybe<{ hub: boolean }>(
     tx,
     `select e.data ? 'answer' as hub from item_events e
-      where e.item_id = $1 and e.type = 'noted' and e.data ->> 'audience' = 'public' and (e.data ? 'answer' or (e.actor_kind in ('person', 'token') and e.agent_id is null and e.actor_id <> $2 and not $3::jsonb ? e.actor_id))
+      where e.item_id = $1 and e.type = 'noted' and (coalesce(${AUDIENCE_NOW('e')}, e.data ->> 'audience') = 'public' or (e.data ? 'answer' and e.data ? 'draft' and ${UNRETRACTED('e')})) and (e.data ? 'answer' or (e.actor_kind in ('person', 'token') and e.agent_id is null and e.actor_id <> $2 and not $3::jsonb ? e.actor_id))
       order by e.position desc limit 1`,
     [s.id, s.askerId, JSON.stringify(s.askers)],
   );
-  if (before) throw new HttpError(409, before.hub ? `${s.key} was answered from the help pages already; a person answers it from here` : `a person answered ${s.key} already`);
+  if (before) throw new HttpError(409, before.hub ? `${s.key} has an answer from the help pages already, sent or waiting as a draft; a person answers it from here` : `a person answered ${s.key} already`);
   const act = jobOfState(def, s.state);
   const back = act && backMove(def, s.state, act);
-  if (!back) return { events: [], said: '; it stays in the queue until they say it solved it, or a person takes it' };
-  const note = `Answered from the help pages by ${JOB_WORDS[act]}. It waits here until the person who asked says it solved it, or someone takes it.`;
-  return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to: back.to, class: classOf(def, back.to)!, note, audience: 'team' }, move: back }], said: `; it is in ${back.to} until they say it solved it, or a person takes it` };
+  if (!back) return { events: [], said: draft ? '' : '; it stays in the queue until they say it solved it, or a person takes it' };
+  const note = draft
+    ? `${JOB_NAMED[act]} wrote an answer from the help pages. It is a draft on this request, and goes to whoever asked when someone presses Send on it.`
+    : `Answered from the help pages by ${JOB_WORDS[act]}. It waits here until the person who asked says it solved it, or someone takes it.`;
+  return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to: back.to, class: classOf(def, back.to)!, note, audience: 'team' }, move: back }], said: draft ? `; it is in ${back.to}` : `; it is in ${back.to} until they say it solved it, or a person takes it` };
 }

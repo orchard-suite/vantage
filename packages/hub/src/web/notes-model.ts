@@ -60,6 +60,18 @@ export interface MailedTo {
   readonly state: 'waiting' | 'sent' | 'failed';
 }
 
+/** A reply that waits for a person's Send (VAN-3163 point 4). */
+export interface DraftReply {
+  /** Its words as the hub keeps them: what a Send says back, so nobody sends words they did not read. */
+  readonly words: string;
+  /** The same as a person changes them. */
+  readonly edit: { readonly text: string; readonly names?: readonly Named[] };
+  /** Whom it waits on before it may be sent, or who said no and why; none when it may go. */
+  readonly waits?: string;
+  /** The reader may send it, change it, and throw it away. */
+  readonly may: boolean;
+}
+
 /** One thing said in a thread, as its source holds it. */
 export interface Word {
   readonly id: string;
@@ -88,6 +100,9 @@ export interface Word {
   readonly mailed?: readonly MailedTo[];
   /** It came back by mail. */
   readonly outside?: true;
+  readonly draft?: DraftReply;
+  /** Who sent it to whoever asked, when it waited as a draft. */
+  readonly sentBy?: NoteWriter;
 }
 
 /** A thread, whichever store it came from. */
@@ -136,6 +151,9 @@ export interface NoteSaid {
   readonly mailed?: readonly string[];
   /** It came back by mail. */
   readonly outside?: true;
+  readonly draft?: DraftReply;
+  /** Who sent it to whoever asked, when it waited as a draft: their name, as a sentence holds it. */
+  readonly sentBy?: string;
 }
 
 export type NoteGroup = 'open' | 'settled' | 'notes' | 'work';
@@ -304,6 +322,8 @@ export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteR
       ...(w.first ? { first: w.first } : {}),
       ...(w.mailed ? { mailed: mailedSays(w.mailed) } : {}),
       ...(w.outside ? { outside: true as const } : {}),
+      ...(w.draft ? { draft: w.draft } : {}),
+      ...(w.sentBy ? { sentBy: w.sentBy.name.replace(/^You$/, 'you') } : {}),
     };
   };
   const said = [first!, ...rest].map(saidOf);

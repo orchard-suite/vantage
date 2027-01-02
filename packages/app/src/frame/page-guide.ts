@@ -35,6 +35,8 @@ export const GUIDE_PAGES: Names = {
   stakeholder: 'requests',
   'service-desk': 'work-the-desk',
   'desk-team': 'lead-a-desk',
+  'desk-numbers': 'desk-numbers',
+  'desk-person': 'desk-numbers#one-person',
   ticket: 'work-the-desk',
   playbook: 'playbook',
   'your-requests': 'requests',

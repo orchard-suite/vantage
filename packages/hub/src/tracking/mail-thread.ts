@@ -52,5 +52,5 @@ export async function noteFromThread(ctx: AppContext, sender: Principal, itemId:
   const row = await maybe<{ kind_id: string }>(ctx.db, 'select kind_id from item_rows where id = $1', [itemId]);
   const kind = (row && (await kindById(ctx.db, row.kind_id)))!;
   const members = await membersOf(ctx.db, sender.orgId, kind.definition);
-  return commit({ ctx, p: sender, key, plain: true }, itemId, (_tx, before) => Promise.resolve({ events: [{ id: itemId, data: { type: 'noted', text, audience: 'public', mailed: true } }], line: `noted on ${before!.key}`, key: before!.key, named: (x) => namedBy(kind.definition, x, members) }));
+  return commit({ ctx, p: sender, key, plain: true, byMail: true }, itemId, (_tx, before) => Promise.resolve({ events: [{ id: itemId, data: { type: 'noted', text, audience: 'public', mailed: true } }], line: `noted on ${before!.key}`, key: before!.key, named: (x) => namedBy(kind.definition, x, members) }));
 }

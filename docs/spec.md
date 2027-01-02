@@ -5695,6 +5695,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   thread already has. Mail that reached the desk's shared address alone,
   and that no ticket took, is everybody's on the desk. A person may have
   theirs brought by itself from then on (`PUT /service-desk/mail/own`).
+  The customer is a person known by their address (`users.outside`), on
+  no list of the organization's people, and every notice on their
+  requests goes out with the desk's own address to answer to, so their
+  next mail joins the ticket.
 - **A desk's team** (`/desk/team/:space`, `service-desk/team.ts`,
   `web/desk-team-page.ts`). Each person who works the desk, whether they
   are free, on a call, away, or off, what they have to do, what of it
@@ -5710,10 +5714,30 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   covers has them among their own until they are back, and with nobody
   covering they stay with the manager to give out or go back to the desk,
   as its Playbook says (`PUT /service-desk/away`).
-  The customer is a person known by their address (`users.outside`), on
-  no list of the organization's people, and every notice on their
-  requests goes out with the desk's own address to answer to, so their
-  next mail joins the ticket.
+- **The numbers of a desk** (`/desk/numbers/:space`, VAN-5108,
+  `service-desk/numbers/`). What a desk promised and kept, over 30 days
+  and up to five times 30 days before: first replies, the next word, what
+  was solved in time and what came back, what customers said, where a
+  solved ticket spent its time, and how often each side wrote. All of it
+  is worked out as the page is read, from the requests' own events and
+  the answers of the Playbook, in working hours, and nothing of it is
+  kept. The calls, and where customer mail lands, are read from the
+  catalog after the page as the person who looks (`numbers/catalog.ts`).
+  Fewer than 20 cases are a count and never a percent. Each number opens
+  its cases, what went wrong first, each with the facts that may explain
+  it (`numbers/cases.ts`). With more than one desk, each is on its own
+  line with the rule it is held to. No page ranks people.
+- **One person's numbers** (`/desk/team/:space/:person`, VAN-3094,
+  `numbers/person.ts`) open to that person, to whoever runs the desk, and
+  to an admin, and a 404 to everyone else, a reader of the numbers among
+  them. Each number stands beside the middle of the desk, which shows
+  only with enough people and cases that it names nobody. What a person
+  passed by when they took a ticket is kept as they take it
+  (`desk_takes`), since a queue does not remember. Someone who only reads
+  the numbers is told no ticket's title, key, or owner, in no list.
+- **Sent each month** (`numbers/monthly.ts`, the job `desk-monthly`).
+  Whoever asked for it gets the numbers of the desks they stand on, on
+  the first of each month, once.
 - **A list that is finished.** A kind with `closed: true` takes no new
   item and is offered nowhere one is filed, accepting a request among
   them; its items keep their states and their history, and one moved or
@@ -5793,6 +5817,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`tracking/rating.ts`, a `rated` event): the team reads it, and the
   public log does not show it. A kind's `#solved` part counts each
   resolved request by how it ended with its askers.
+- **A reply that waits for a Send** (VAN-3163 point 4). A note on a
+  request becomes public in one place, a write's events, and
+  `tracking/reply-hold.ts` stands there. Where someone outside the
+  organization asked, a reply no person wrote by hand is kept as a draft:
+  a note for the team with a `draft` mark. That holds for a tool, a key,
+  a job, a rule, and the answer from the help pages alike, since none of
+  them is asked what it is for. Whatever else would bring an agent's words
+  to that person is refused, and the hub's own fixed lines go out. Send
+  (`tracking/reply-send.ts`) is a person's press at their own browser and
+  has no tool. It is one event that makes the note public, mails it, and
+  says if its words went out as an agent wrote them. A type's
+  `reply_approvers` hold every public reply the same way until each said
+  yes to its words (`tracking/reply-approvals.ts`). A draft thrown away
+  keeps its words in the history, and a kind's `#drafts` part counts what
+  became of each (`tracking/draft-count.ts`).
 - **A customer who goes quiet** (`service-desk/quiet.ts`). The desk asks
   as often as its Playbook says, then the ticket closes by itself, with a
   word to the customer, and their next word opens it again for as long as
@@ -7751,7 +7790,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   accept needs every yes (the `approved` need, worked out from the type
   and the answers in `tracking/approval-read.ts`, never a state), for the
   words they read; a decline declines the request with its reason as the
-  public note; and nobody approves their own. Triage names its scope,
+  public note; and nobody approves their own. `reply_approvers` names, the
+  same way, who approves each public reply before it is sent
+  (VAN-3163 point 4). Triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,

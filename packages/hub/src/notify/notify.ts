@@ -50,7 +50,7 @@ export const TargetSchema = z.union([
 export type Target = z.output<typeof TargetSchema>;
 
 /** Every kind of notification: a workspace's own, then an item's. */
-export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', 'rule', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask', 'token', 'tools', 'voice', 'security'] as const;
+export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', 'rule', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask', 'numbers', 'token', 'tools', 'voice', 'security'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Notifications settings show a person choosing what they hear. */
@@ -79,6 +79,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   target: 'A request you work runs out of time, or is late',
   bundle: 'A bundle you follow changed',
   'bundle-ask': 'Someone asks to read a bundle you steward',
+  numbers: 'The numbers of your service desks, each month once you ask for them',
   token: 'An admin gives a token of yours an end date',
   tools: "A new version of a tool switched on for everyone waits for your yes",
   security: 'Someone may be trying to get in',
@@ -125,6 +126,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   target: 'inbox',
   bundle: 'inbox',
   'bundle-ask': 'email',
+  numbers: 'inbox',
   token: 'inbox',
   tools: 'email',
   security: 'email',

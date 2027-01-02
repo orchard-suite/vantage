@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { dialHref } from '../../../hub/src/day/phone.ts';
 import { byOwed, type DeskRow } from '../../../hub/src/service-desk/rows.ts';
+import { personHref } from '../../../hub/src/service-desk/numbers/shape.ts';
 import { capital, countWord, hourText, isOn, statusOf, type CallHours, type LivePerson, type Need, type TeamLive, type TeamPerson } from '../../../hub/src/service-desk/team-shape.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton, WriteError } from '../kit/controls.tsx';
@@ -225,7 +226,7 @@ function People({ m, rows, live, now, open, onOpen }: { readonly m: Team; readon
                   <div className="dt-who">
                     {p || row.other ? <PersonFace who={p ? { id: p.id, name: p.who } : toWho(row.other!)} /> : <NobodyFace />}
                     <span>
-                      <b>{p ? <PersonName who={{ id: p.id, name: p.who }} /> : row.other ? nameOf(row.other) : 'Nobody'}</b>
+                      <b>{p && p.email && (m.runs || p.me) ? <a href={personHref(m.space.slug, p.id)}>{nameOf(p.who)}</a> : p ? <PersonName who={{ id: p.id, name: p.who }} /> : row.other ? nameOf(row.other) : 'Nobody'}</b>
                       {under ? <small>{under}</small> : null}
                     </span>
                   </div>

@@ -102,6 +102,8 @@ button.nt-on:hover{color:var(--ink)}
 .nt-fix>p>span{flex:1 1 54px}
 .nt-links{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 .nt-links a{color:var(--accent-ink);text-underline-offset:3px;overflow-wrap:anywhere}
+.dr{display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.dr>p{max-width:540px;margin:0;color:var(--ink2)}
 .nt-acts{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:2px}
 .nt-turns li{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:12px;padding:5px 22px 5px 0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .nt-turns li>span:nth-child(n+2){text-align:right}

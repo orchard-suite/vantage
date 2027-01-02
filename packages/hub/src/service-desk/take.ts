@@ -12,6 +12,7 @@ import { ownership } from '../tracking/ownership.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { commit } from '../tracking/write.ts';
 import { itemHref } from '../web/item-href.ts';
+import { keepPick, pickOf } from './picks.ts';
 import { ticketsOf, worked } from './queue.ts';
 import { inCut } from './rows.ts';
 
@@ -19,7 +20,8 @@ import { inCut } from './rows.ts';
 export async function takeNext(ctx: AppContext, p: Principal, named?: string): Promise<{ readonly href: string | null }> {
   const desks = await worked(ctx, p);
   if (!desks.length) throw forbidden('only the people who work a service desk take its tickets; its owner says who they are');
-  const { rows: all, freed } = await ticketsOf(ctx, p, desks);
+  const { rows: all, freed, tickets } = await ticketsOf(ctx, p, desks);
+  const deskOf = new Map([...tickets].map(([id, t]) => [id, t.workspaceId]));
   const given = all.find((r) => r.id === named && r.held);
   if (given) throw forbidden(`the manager of this desk gives its tickets out, so ask them for ${given.key}`);
   const rows = all.filter((r) => inCut(r, 'mine'));
@@ -32,10 +34,13 @@ export async function takeNext(ctx: AppContext, p: Principal, named?: string): P
     requireAuthor(f);
     let got = false;
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-    await commit({ ctx, p, key: undefined }, r.id, async (_tx, before) => {
+    await commit({ ctx, p, key: undefined }, r.id, async (tx, before) => {
       const s = before!;
       got = !s.owner || isOwner(s.owner, p) || s.owner.id === freed.get(r.id);
       const me = { kind: 'user' as const, id: p.userId };
+      // The order is the one its own desk's queue stands in, whatever other desks the reader works.
+      const pick = got && !isOwner(s.owner, p) ? pickOf(all.filter((x) => f.item.workspaceId === deskOf.get(x.id)), r.id, f.item.workspaceId, p.userId) : undefined;
+      if (pick) await keepPick(tx, p.orgId, pick);
       return { events: got ? ownership(s, me, undefined, undefined).events : [], line: got ? `${s.key} is yours` : `unchanged: someone has ${s.key}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
     });
     if (got) return { href };

@@ -92,6 +92,7 @@ import type { Asked } from '../tracking/asked.ts';
 import type { ServiceDeskPage } from './service-desk-page.ts';
 import type { TicketPage } from './ticket-page.ts';
 import type { PlaybookPage } from './playbook-page.ts';
+import type { DeskNumbersPage, DeskPersonPage } from './desk-numbers-page.ts';
 import type { DeskTeamPage } from './desk-team-page.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
 import type { ThingPage } from './thing-page.ts';
@@ -121,6 +122,8 @@ export type View =
   | ({ readonly kind: 'service-desk' } & ServiceDeskPage)
   /** Who works a desk now, and what each has. */
   | ({ readonly kind: 'desk-team' } & DeskTeamPage)
+  | ({ readonly kind: 'desk-numbers' } & DeskNumbersPage)
+  | ({ readonly kind: 'desk-person' } & DeskPersonPage)
   | ({ readonly kind: 'ticket' } & TicketPage)
   /** How a desk or a team works, and what is left to decide (VAN-3223). */
   | ({ readonly kind: 'playbook' } & PlaybookPage)
