@@ -216,12 +216,12 @@ export async function commentOf(db: Db, userId: string, commentId: string): Prom
   return r?.batch_id ? batchOf(db, userId, r.batch_id) : undefined;
 }
 
-/** Keeps the work a comment's answer needs, until its person says Start or Not now. */
+/** Keeps the work a comment's answer needs, until its person starts it or puts the offer away. */
 export async function offerWork(db: Db, userId: string, commentId: string, offers: readonly OfferedWork[]): Promise<void> {
   await db.query('update page_comments set offers = $3, updated_at = now() where user_id = $1 and id = $2', [userId, commentId, JSON.stringify(offers)]);
 }
 
-/** Lets a comment's offer go: started, it says so; not now, its answer stands. */
+/** Lets a comment's offer go: started, it says so; put away, its answer stands. */
 export async function settleOffer(db: Db, userId: string, commentId: string, started: string | undefined): Promise<void> {
   await db.query(`update page_comments set offers = null, result = case when $3::text is null then 'answered' else 'open' end, answer = coalesce($3, answer), updated_at = now() where user_id = $1 and id = $2`, [userId, commentId, started ?? null]);
 }

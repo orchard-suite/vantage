@@ -85,7 +85,7 @@ export interface MessagesTimelineProps {
   readonly onShowScrollToEndChange: (show: boolean) => void;
   /** The person's Send or Cancel on a held act's card; without it the cards only show. */
   readonly onAct?: OnAct | undefined;
-  /** The person's Start or Not now on a card that offers work. */
+  /** The person's Start on a card that offers work, or their press that puts it away. */
   readonly onOffer?: OnOffer | undefined;
   readonly onForm?: OnForm | undefined;
   readonly onTune?: OnTune | undefined;

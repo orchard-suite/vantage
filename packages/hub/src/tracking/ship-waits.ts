@@ -35,14 +35,13 @@ const UNREAD_MS = { hub: 60 * 60 * 1000, elsewhere: 24 * 60 * 60 * 1000 };
 /** What the hub asks when the wait did not end well and nobody works the item. */
 export const SHIP_ASK: WaitAsk = {
   header: 'A release it waited on did not come',
-  why: 'This item waits on that release or its checks, and cannot go on until you say what follows.',
+  why: 'This item waits on that release or its checks, and cannot go on until what stopped it is fixed.',
   before: 'This item waited for a change to be built and released. That ended without the release.',
-  silent: 'With no answer, this item keeps waiting.',
+  silent: 'Nothing is fixed or released, and this item keeps waiting.',
   choices: [
     { label: 'Fix it and try again', line: 'An agent finds what stopped it, fixes that, and releases again.', then: 'Your agents read your answer the next time one starts, and fix what stopped it.' },
-    { label: 'Leave it for now', line: 'Nothing is done until you come back to it.', then: 'The item stays as it is.' },
   ],
-  follows: 'What follows is yours to say: fix it and try again, or leave it for now.',
+  follows: 'An agent can find what stopped it and try again, once you say so.',
   linkWord: 'See the pipeline',
   noReason: 'The forge gave no reason.',
   said: 'Why',

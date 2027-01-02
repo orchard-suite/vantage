@@ -22,6 +22,7 @@ import type { ReviewCard } from '../review/contract.ts';
 import type { GateFace } from '../desk/gates.ts';
 import type { Repeat } from '../desk/repeats.ts';
 import type { SproutPick } from '../sprout/desk-read.ts';
+import type { StartsCard } from '../desk/starts-card.ts';
 import type { CaseNote, Rest, Rests } from '../desk/record-case.ts';
 import type { BatchRow } from '../decisions/batch.ts';
 import type { DiffLine } from './record-view.ts';
@@ -93,7 +94,7 @@ export type StageCore =
   | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; /** The other challenges to the record that one ruling takes with this one. */ readonly also?: readonly FixAlso[]; /** It names one record: a better way than it, not a clash of two. */ readonly challenge?: true; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
-  | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly gone: readonly string[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] } & Ends)
+  | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly gone: readonly string[]; readonly stale: readonly string[]; readonly starts?: StartsCard; readonly item: ItemView; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemView | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[]; readonly repeat: Repeat | null; readonly opening: boolean } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly facts: readonly (readonly [string, string])[]; readonly reason: Prose | null; /** The reason is a plan, drawn as its own panel. */ readonly planned: boolean; /** Where the plan lands. */ readonly where?: { readonly name: string; readonly live: boolean }; readonly elsewhere: { readonly url: string; readonly source: string } | null; readonly acts: readonly Act[] }
@@ -306,8 +307,12 @@ export function needsBatch(a: Act, item: string, note: string, vals: NeedValues,
   };
 }
 
+/** The yes to what the check of a plan that started by itself would change: with every row ticked it says no count. */
+export const APPROVE_AND_START = 'Approve and start';
+
 /** The label on an act that keeps ticked parts: Approve, Approve all 3 parts, Approve 2 of 3, with what the act's own label adds (as it reads now). */
 export function tickLabel(on: number, all: number, label = 'Approve'): string {
+  if (label === APPROVE_AND_START) return on === all ? label : `Approve ${on} of ${all} and start`;
   // A batch's acts count the records they rule: Accept all 18, Send 3 of 18.
   if (!label.startsWith('Approve')) return on === all ? (all === 1 ? label : `${label} all ${all}`) : `${label} ${on} of ${all}`;
   const rest = label.replace(/^Approve/, '');

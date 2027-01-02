@@ -72,7 +72,7 @@ function bareView(s: Stage): StageCore {
     case 'question':
       return { form: 'question', row: s.row, card: s.card, by: s.by, at: s.at, item: item(s.item), note: s.note ? { at: s.note.at, prose: prose(bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map(), embedsFrom(s.item.key, s.note.files ?? []))), lead: excerptOf(s.note.text) } : null, acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
     case 'proposal':
-      return { form: 'proposal', row: s.row, reason: s.reason, evidence: s.evidence, cards: s.cards, gone: s.gone, stale: s.stale, item: item(s.item), acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
+      return { form: 'proposal', row: s.row, reason: s.reason, evidence: s.evidence, cards: s.cards, gone: s.gone, stale: s.stale, ...(s.starts ? { starts: s.starts } : {}), item: item(s.item), acts: s.acts, end: s.end, closed: s.closed, ...(s.step ? { step: s.step } : {}) };
     case 'insight':
       return { form: 'insight', row: s.row, lead: s.lead, seen: s.seen, about: s.about ? item(s.about) : null, acts: s.acts };
     case 'move':

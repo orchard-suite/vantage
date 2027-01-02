@@ -57,7 +57,7 @@ export function useConversationActs(input: { readonly shown: string | null; read
 
   // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
   const act = useStableCallback((id: string, go: boolean): Promise<unknown> => on((c) => api.send(c, { type: 'act', act: id, send: go })));
-  // Start or Not now on a card that offers work, and what would hold a start now.
+  // Start on a card that offers work, or putting it away, and what would hold a start now.
   const answerOffer = useStableCallback((id: string, start: OfferPress | null): Promise<unknown> => on((c) => api.send(c, { type: 'offer', offer: id, start })));
   const offerFacts = useStableCallback(() => on((c) => api.offerFacts(c)));
   const offer = useMemo(() => ({ answer: answerOffer, facts: offerFacts }), [answerOffer, offerFacts]);

@@ -44,6 +44,7 @@ import { sendNeeds } from '../lib/needs-send.ts';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
 import { History, Why } from './desk-stage-folds.tsx';
 import { Compare, RepeatLine } from './desk-compare.tsx';
+import { StartsActs } from './desk-starts.tsx';
 import { reviewSays } from '../../../hub/src/review/contract.ts';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
@@ -53,7 +54,7 @@ const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N', 
 const inApp = (href: string): boolean => href.startsWith('/');
 
 /** The cards a proposal's tick may keep. */
-const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : s.form === 'batch' ? s.rows.map((r) => r.ref) : []);
+const tickable = (s: StageView): readonly string[] => (s.form === 'proposal' && s.starts ? s.starts.rows.flatMap((x) => x.ids) : s.form === 'proposal' && s.acts.some((a) => a.ticks) ? s.cards.map((c) => c.id) : s.form === 'batch' ? s.rows.map((r) => r.ref) : []);
 
 /** The line under the question that names what it is about, where the card's body does not already. */
 function leadOf(s: StageView): string | null {
@@ -228,12 +229,12 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
         </span>
       </header>
       <h2 className="sg-ask">{next.ask}</h2>
-      <p className="sg-by">
+      {s.form === 'proposal' && s.starts ? null : <p className="sg-by">
         {s.form === 'review' ? <b>{s.review.plan}</b> : <AskerLine a={s.form === 'question' ? s.by : r.who} />}
         <span>{verbOf(s)}</span>
         <Ago at={s.form === 'question' ? s.at : r.at} />
         {r.started ? <span>{r.started}</span> : null}
-      </p>
+      </p>}
       {endShows(s) && 'end' in s ? <EndLine e={s} /> : null}
       {repeat && !comparing ? <RepeatLine r={repeat} onCompare={() => setComparing(true)} /> : null}
       {repeat && comparing ? (
@@ -253,7 +254,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           {next.first ? <FixStrip s={s} first={next.first} /> : null}
           {/* A record's verdicts and their note stay pinned at the foot of the pane while its case scrolls (VANW-1179). */}
           <div className={s.form === 'record' || s.form === 'batch' ? 'sg-pin' : 'sg-acts'}>
-          <Verdicts s={s} on={on.size} all={all.length} busy={busy} picked={picked} choose={choose} />
+          {s.form === 'proposal' && s.starts ? <StartsActs acts={s.acts} rows={s.starts.rows} on={on} busy={busy} choose={choose} /> : <Verdicts s={s} on={on.size} all={all.length} busy={busy} picked={picked} choose={choose} />}
           <WaitLines acts={s.acts} lead={next.first?.act} />
           {picked ? (
             <section className="sg-pick" aria-label={picked.label}>

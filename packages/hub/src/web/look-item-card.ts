@@ -56,6 +56,8 @@ export const ITEM_CARD_CSS = `
 .nw.slim .nw-in{order:1;flex:1;min-width:0;padding:0}
 .nw.slim .nw-acts{display:contents}
 .nw.slim .nw-ends{order:2}
+.nw.slim[data-at="put-off"]{flex-wrap:wrap}.nw.slim[data-at="put-off"] .nw-in{min-width:260px}.nw.slim[data-at="put-off"] .nw-acts>*{order:2}
+.nw>.until{margin:0 14px 12px}.nw.one.slim:has(>.until){flex-wrap:wrap;gap:10px 8px;padding:10px 12px 12px}.nw.slim>.until{order:3;flex:1 0 100%;margin:0}
 /* How its builder worked, under what it does now. */
 .nw-pulse{margin-top:14px}
 /* Nobody is on it: where it stands, its button, and its pulse in one row. */
