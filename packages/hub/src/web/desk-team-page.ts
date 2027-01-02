@@ -100,6 +100,8 @@ export const DESK_TEAM_CSS = `
 .dt-who{display:flex;align-items:flex-start;gap:12px;min-width:150px}
 .dt-who>span:last-child{display:flex;flex-direction:column;min-width:0}
 .dt-who b{font-weight:var(--w-strong);color:var(--ink)}
+.dt-who b a{color:inherit;text-decoration:none}
+.dt-who b a:hover{text-decoration:underline;text-underline-offset:3px}
 .dt-who small{color:var(--ink2);font-size:var(--fs-m);overflow-wrap:anywhere}
 .dt-is{display:inline-block;padding:2px 9px;border-radius:var(--r-pill);background:var(--well);color:var(--ink2);font:var(--w-medium) var(--fs-s)/18px var(--font);white-space:nowrap}
 .dt-is.call{background:var(--accent-soft);color:var(--accent-ink)}

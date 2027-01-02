@@ -65,6 +65,7 @@ export async function sendDraft(ctx: AppContext, p: Principal, ref: string, inpu
     const helped = n.data.type === 'noted' && !!n.data.answer;
     const sent = text === (await agentsWords(tx, s, n.position)) ? 'as-written' : 'changed';
     const after = beside(s);
+    await after.keep?.(tx);
     return { events: [...edit, { id: s.id, data: { type: 'note-audience', note: n.position, audience: 'public', sent, ...(helped ? { helped: true as const } : {}) } }, ...after.events], line: `sent note ${n.position} on ${s.key} to whoever asked${after.said}`, key: s.key, named };
   });
 }

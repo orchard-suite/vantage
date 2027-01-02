@@ -422,9 +422,9 @@ Sorting requests like this is called **triage**. Ask yourself:
 |---|---|
 | What is late, or nearly late | **Desk**, then **Everyone** |
 | Who is there, and what each person has | **Desk**, then [Team](view:lead-a-desk) |
+| How many people hear back in time, and what is behind it | **Desk**, then [Numbers](view:desk-numbers) |
+| How I work the list myself | **Desk**, then **Team**, then [your name](view:desk-numbers#one-person) |
 | What most people want | **Work**, with the column **Asked by**. Sort by **Most asked for** |
-| How often you keep your promises | Ask Sprout for the **targets** of your request list |
-| How many people say it is solved | Ask Sprout how many requests were **solved**. Count them beside how many people were asked |
 | What to talk about with your team | [Playbook](view:playbook#kept), on the card for your next talk |
 | Which questions come back again and again | Ask Sprout: "What do people ask us most this month? Which help page is missing?" |
 
