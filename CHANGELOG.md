@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.212.0](https://github.com/orchard-suite/vantage/compare/v11.211.1...v11.212.0) (2027-01-02)
+
+### Features
+
+* **vantage:** say a wait that began after hours ([502bb3e](https://github.com/orchard-suite/vantage/commit/502bb3eb0150f3b0add9d2c05d7d893550b781fe))
+* **vantage:** start a desk's hours from its phones ([1a23739](https://github.com/orchard-suite/vantage/commit/1a23739f7bd2f6cab47a76a7c7413767bd45c28b))
+
+### Bug Fixes
+
+* **vantage:** say why the admin desk has no badge ([cd97145](https://github.com/orchard-suite/vantage/commit/cd97145eec019fa046552d3aca60248da0dd6121))
+
 ## [11.211.1](https://github.com/orchard-suite/vantage/compare/v11.211.0...v11.211.1) (2027-01-02)
 
 ### Bug Fixes
