@@ -71,7 +71,7 @@ export async function talkOn(db: Db, ids: readonly string[]): Promise<ReadonlyMa
     `select w.item_id, w.at, w.actor_id, w.theirs, w.outside from (
        select e.item_id, e.position, e.at, e.type, e.data, e.actor_id, e.actor_kind, e.data ->> 'outside' as outside, i.asker_id,
               e.type in ('noted', 'answered', 'moved') and (e.data ? 'mailed' or e.data ? 'outside'
-                or ((e.actor_id = i.asker_id or i.askers ? coalesce(e.actor_id, '')) and not (i.owner_kind = 'user' and i.owner_id = e.actor_id))) as theirs
+                or ((e.actor_id = i.asker_id or i.askers ? coalesce(e.actor_id, '')) and (i.owner_kind = 'user' and i.owner_id = e.actor_id) is not true)) as theirs
          from item_events e join item_rows i on i.id = e.item_id
         where e.item_id = any($1::text[]) and e.type in ('noted', 'answered', 'moved', 'asked')) w
       where w.theirs or (w.actor_kind = 'person' and (
