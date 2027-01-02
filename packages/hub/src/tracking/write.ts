@@ -39,6 +39,7 @@ import { placement, type Place, type Placement } from './rank.ts';
 import { planned } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
 import { ownership } from './ownership.ts';
+import { ownPick } from '../service-desk/picks.ts';
 import { checkDates } from './dates.ts';
 import { checkLabels, goalLabels, mergeLabels, needsLabels, withRequired } from './labels.ts';
 import { afterWrite } from './write-after.ts';
@@ -429,6 +430,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   const parent = input.parent !== undefined ? await parentLink(ctx, p, f.kind, input.parent, f.item.workspaceId, f.item) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
   const owner = input.owner === undefined ? undefined : input.owner === null ? null : input.owner === STEWARD ? await scopeSteward(ctx, p, f) : await ownerOf(ctx.db, p, input.owner);
+  const pick = await ownPick(ctx, p, f, owner);
   const scope = input.scope === undefined ? undefined : input.scope === null ? null : await checkScope(ctx.db, p.orgId, input.scope);
   const shares = input.shares ? await checkShares(ctx.db, p.orgId, def, f.kind.address, input.shares) : undefined;
   const tagList = input.tags ? await spaceTags(ctx.db, f.item.workspaceId) : undefined;
@@ -458,6 +460,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const allocated = shares && sharesEvent(s.shares, shares);
     for (const data of [tagged, allocated]) if (data) events.push({ id: s.id, data });
     if (plan && set.bodyId) events.push({ id: s.id, data: await against(tx, plan) });
+    await pick(tx, s);
     const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, workspaceId: s.workspaceId, owner: owner === undefined ? s.owner : owner }, input.delegate), onlyDelegates(input));
     events.push(...who.events);
     const oldParent = s.links.find((l) => l.rel === 'part-of')?.target;

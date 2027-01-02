@@ -18,6 +18,7 @@ import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { liveWorkspace } from '../in-service.ts';
 import { filesSql, writerSql } from '../tracking/sql-rules.ts';
+import { desksOf } from '../service-desk/roster.ts';
 import type { Facts } from './needs.ts';
 
 /** The reader's facts, read once a request. */
@@ -29,6 +30,7 @@ export async function factsOf(ctx: AppContext, p: Principal, year = new Date().g
     const vis = visibleWhere(reach, 7);
     // The tickets of a desk someone works are on its page, so they are no reason for a place that shows planned work.
     const desks = reach.desks ?? [];
+    const stands = desks.length > 0 || (await desksOf(ctx.dbRead, p)).length > 0;
     const [row] = await ctx.dbRead.query<Omit<Facts, 'asker' | 'catalog'> & { readonly asker: boolean }>(
       `select exists (select 1 from agents where org_id = $1 and user_id = $2) as agents,
          exists (select 1 from item_rows r where r.org_id = $1 and ((r.owner_kind = 'user' and r.owner_id = $2) or r.claim_user = $2)
@@ -43,6 +45,6 @@ export async function factsOf(ctx: AppContext, p: Principal, year = new Date().g
              or exists (select 1 from workspaces pw where pw.org_id = $1 and pw.kind = 'personal' and ${liveWorkspace('pw')} and ${filesSql('pw.id', '$2::text')})) as asker`,
       [p.orgId, p.userId, stewards, String(year), `${year}-01-01`, `${year}-12-31`, ...vis.params, desks],
     );
-    return { agents: row?.agents === true, work: row?.work === true, programs: row?.programs === true, goals: row?.goals === true, ...(desks.length ? { desk: true as const } : row?.asker ? { asker: true as const } : {}), ...(catalogAsk(ctx.config) ? { catalog: true as const } : {}) };
+    return { agents: row?.agents === true, work: row?.work === true, programs: row?.programs === true, goals: row?.goals === true, ...(stands ? { desk: desks.length ? ('works' as const) : ('reads' as const) } : {}), ...(!desks.length && row?.asker ? { asker: true as const } : {}), ...(catalogAsk(ctx.config) ? { catalog: true as const } : {}) };
   });
 }

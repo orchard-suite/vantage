@@ -70,8 +70,9 @@ test('nothing is added above what a page is for', async () => {
     }
     const agent = await idIn(`${hub}/w/beacon`, /"agent":"(agt_[^"]+)"/);
     const person = await idIn(`${hub}/admin/friction`, /people\/([^"\\]+)/);
+    const teammate = await idIn(`${hal.url.origin}/desk/team/shop-support`, /"id":"([^"]+)","who":"sam@example.com"/);
     const shots = process.env['PAGE_TOPS_SHOTS'];
-    const args = ['-base', hub, '-on', `eve=${eve.url.origin}`, '-on', `bob=${bob.url.origin}`, '-on', `gus=${gus.url.origin}`, '-on', `hal=${hal.url.origin}`, '-on', `free=${free.url.origin}`, '-file', join(root, 'packages/app/page-tops.json'), '-var', `agent=${agent}`, '-var', `person=${person}`, '-views', VIEWS];
+    const args = ['-base', hub, '-on', `eve=${eve.url.origin}`, '-on', `bob=${bob.url.origin}`, '-on', `gus=${gus.url.origin}`, '-on', `hal=${hal.url.origin}`, '-on', `free=${free.url.origin}`, '-file', join(root, 'packages/app/page-tops.json'), '-var', `agent=${agent}`, '-var', `person=${person}`, '-var', `teammate=${teammate}`, '-views', VIEWS];
     if (process.env['PAGE_TOPS'] === 'write') args.push('-write');
     if (shots) args.push('-shots', shots);
     const run = Bun.spawn(['go', 'run', PAGETOPS, ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' });

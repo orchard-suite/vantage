@@ -11192,6 +11192,16 @@ desk's. The space's owner and Platform admins change it.
   `null` for the desk). Anyone says they are away with `PUT
   /api/v1/service-desk/away`, with the day they are `back` and who
   `cover`s; the manager says it for others.
+- **Their numbers are at `/desk/numbers/<space>`**, over the last 30 days,
+  for everyone who stands on the desk. `GET
+  /api/v1/service-desk/numbers/<space>/cases?what=<number>` answers the
+  cases behind one: `first` (first replies), `word` (the next word we
+  promised), `solve`, `back` (came back after it was solved), `solved`
+  (what customers said), `calls`, `callback`, `mail`, and the rest the
+  refusal names. Each case says how it went and what may explain it. Say
+  those facts before you say a number is bad, and never rank people by
+  one. One person's own, at `/desk/team/<space>/<person>`, open to that
+  person and to whoever runs the desk.
 
 ### How a desk works
 

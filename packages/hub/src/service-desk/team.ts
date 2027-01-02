@@ -19,6 +19,7 @@ import { nameOf } from '../web/people.ts';
 import { awayOn, type Away } from './away.ts';
 import { handsOf } from './hand.ts';
 import { ticketsOf, type DeskQueue } from './queue.ts';
+import { readNeed } from './reads.ts';
 import type { MyDesk } from './roster.ts';
 import { dayWord, lengthText, type DeskRow } from './rows.ts';
 import { wordsOn } from './step.ts';
@@ -188,7 +189,7 @@ export async function teamOf(ctx: AppContext, p: Principal, desk: MyDesk, calend
   const gone = [...new Set(queue.rows.flatMap((r) => (r.of && !hands.some((h) => h.id === r.of) ? [r.of] : [])))];
   const all = [...hands.map((h) => h.id), ...gone];
   const user = (id: string) => ({ kind: 'user' as const, id });
-  const [here, labels] = await Promise.all([seen(db, desk.id, all), ownerLabels(db, [...all, ...(runs ? [...did.wrote.keys(), ...did.bad.map((b) => b.by)] : [])].map(user))]);
+  const [here, labels, reads] = await Promise.all([seen(db, desk.id, all), ownerLabels(db, [...all, ...(runs ? [...did.wrote.keys(), ...did.bad.map((b) => b.by)] : [])].map(user)), runs ? readNeed(db, p, desk, now) : []]);
   const off = new Map<string, Away>(away.map((a) => [a.userId, a]));
   const on = new Map(here.map((h) => [h.id, h]));
   const people = all
@@ -210,5 +211,5 @@ export async function teamOf(ctx: AppContext, p: Principal, desk: MyDesk, calend
     })
     .sort((a, b) => Number(a.off !== undefined) - Number(b.off !== undefined) || nameOf(a.who).localeCompare(nameOf(b.who)));
   const opens = opensAt(calendar, now);
-  return { people, queue, needs: runs ? needsOf(queue, people, did, labels, desk.slug, now) : [], ...(opens ? { opens } : {}) };
+  return { people, queue, needs: runs ? [...needsOf(queue, people, did, labels, desk.slug, now), ...reads] : [], ...(opens ? { opens } : {}) };
 }

@@ -110,6 +110,7 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
     const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
     const who = audience === undefined ? '' : audience === 'public' ? ', public: whoever reads it in public reads this too' : `, for the team${sent.length ? `, by mail to ${mails.join(', ')}` : ''}`;
     const after = beside(before!);
+    await after.keep?.(tx);
     const then = answered && (await answerMoves(tx, f, before!));
     return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(input.reader ? { reader: input.reader } : {}), ...(audience === 'public' ? { audience } : {}), ...(answered ? { answer: answered.pages } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }, ...(then?.events ?? []), ...after.events], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}${then?.said ?? ''}${after.said}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
