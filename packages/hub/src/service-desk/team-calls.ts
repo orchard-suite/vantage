@@ -10,12 +10,13 @@ import type { Principal } from '../auth/principal.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { dayCalls } from '../day/calls/setting.ts';
 import { every, refsAt, some, textAt, thingsOf, type Thing } from '../day/calls/catalog.ts';
-import { customerOf } from '../day/sources/calls.ts';
+import { callerRelations, customerOf } from '../day/sources/calls.ts';
 import { asThey, entityPage, readerFor, type Reader } from '../widgets/panel/orrery.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { awayOn } from './away.ts';
 import { CALL_FIELDS, callRow, phonesOf, withGiven } from './calls.ts';
 import { callsGiven } from './give.ts';
+import { wroteTo } from './customers/known.ts';
 import { mailRows } from './mail.ts';
 import { wayOf, waysOf } from './playbook/answers.ts';
 import { whoIs } from './numbers/catalog.ts';
@@ -35,7 +36,7 @@ const DAYS = 5;
 /** How far back those days are looked for. */
 const LOOK_BACK = 21;
 /** A call that began longer ago than this and has no end lost it, so nobody is on it. */
-const LONGEST_CALL_MS = 4 * HOUR_MS;
+export const LONGEST_CALL_MS = 4 * HOUR_MS;
 /** A status the catalog has not read for this long says nothing of now. */
 const STATUS_MS = 15 * 60_000;
 /** Fewer missed calls than this say nothing about an hour. */
@@ -147,15 +148,16 @@ export async function teamLive(ctx: AppContext, p: Principal, desk: MyDesk, now 
   const db = ctx.dbRead;
   const [way, staff, keys, given, mail] = await Promise.all([wayOf(db, p.orgId, desk.id), staffOf(db, [desk.id]), keysOf(ctx, [desk]), callsGiven(db, [desk.id]), mailRows(ctx, p, [desk], now)]);
   const from = workingDays(way.calendar, now).at(-1) ?? dayStart(now);
-  const [live, calls] = await Promise.all([
+  const [live, wrote, calls] = await Promise.all([
     statuses(ctx, r, staff, now),
+    s && keys.length ? wroteTo(ctx, r, [desk.id], from) : undefined,
     s && keys.length
       ? asThey(
           () =>
             thingsOf(r, s.call, {
               filter: every({ field: 'started_at', op: 'gte', value: new Date(Math.min(from, dayStart(now))).toISOString() }, some(...keys.map((k) => ({ relation: 'queue', target: `${s.queue}:${k}` })))),
               fields: [...new Set([...CALL_FIELDS, 'answered_at', 'ended_at'])],
-              relations: ['queue', 'rang', 'agents', 'returned_by', s.customer.relation, ...(s.customer.said ? [s.customer.said] : [])],
+              relations: ['queue', 'rang', 'agents', 'returned_by', ...callerRelations(s)],
               sort: '-started_at',
             }),
           { things: [], total: 0 },
@@ -176,7 +178,7 @@ export async function teamLive(ctx: AppContext, p: Principal, desk: MyDesk, now 
       for (const a of refsAt(t, 'agents')) put(who(a), (had) => ({ ...had, call: { since: new Date(taken).toISOString(), ...(customer ? { with: customer } : {}) } }));
     }
   }
-  const owed = calls ? await withGiven(ctx, p, calls.flatMap((t) => callRow(t, s!, way, undefined, now) ?? []), given) : [];
+  const owed = calls ? await withGiven(ctx, p, calls.flatMap((t) => callRow(t, s!, way, undefined, now, wrote) ?? []), given) : [];
   const rows = [...owed, ...mail].sort(byOwed(now));
   const hours = calls ? callHours(calls, way.calendar, now) : undefined;
   if (desk.standing !== 'manager') return { rows, people, ...(hours ? { calls: hours } : {}), needs: [] };

@@ -35,6 +35,9 @@ export interface MyPart {
 
 const minutesOf = (seconds: number | undefined): number | undefined => (seconds ? Math.max(1, Math.round(seconds / 60)) : undefined);
 
+/** A call's relations to who called: the person, and the customer as the catalog or a person says it. */
+export const callerRelations = (s: DayCalls): readonly string[] => [s.customer.relation, ...(s.customer.said ? [s.customer.said] : []), ...(s.contact ? [s.contact.relation] : [])];
+
 /** The customer who called: the one a person said, else the one the catalog worked out. */
 export const customerOf = (t: Thing, s: DayCalls): Ref | undefined => refsAt(t, s.customer.said)[0] ?? refsAt(t, s.customer.relation)[0];
 

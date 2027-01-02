@@ -104,6 +104,36 @@
       }
     },
     {
+      "path": "/desk/customers",
+      "on": "gus",
+      "view": "desk-customers",
+      "for": "what each customer waits for",
+      "at": ".dcu-list",
+      "wide": {
+        "above": 2,
+        "starts": "customer open waited"
+      },
+      "phone": {
+        "above": 1,
+        "starts": "hooli north store"
+      }
+    },
+    {
+      "path": "/desk/customers/phone-number:+13125550152",
+      "on": "gus",
+      "view": "desk-customer",
+      "for": "what is open for one customer, then their calls, mail, and tickets",
+      "at": ".dcu-story",
+      "wide": {
+        "above": 1,
+        "starts": "open now missed"
+      },
+      "phone": {
+        "above": 0,
+        "starts": "open now missed"
+      }
+    },
+    {
       "path": "/desk/team",
       "on": "hal",
       "view": "desk-team",
@@ -231,11 +261,11 @@
       "at": ".tk-talk",
       "wide": {
         "above": 1,
-        "starts": "ev eve the"
+        "starts": "ev eve initech"
       },
       "phone": {
         "above": 2,
-        "starts": "ev eve the"
+        "starts": "ev eve initech"
       }
     },
     {
