@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.197.0](https://github.com/orchard-suite/vantage/compare/v11.196.4...v11.197.0) (2027-01-02)
+
+### Features
+
+* **vantage:** fill in a mailed request from its own words ([876cbad](https://github.com/orchard-suite/vantage/commit/876cbadbe3c1b6ed57bbfc3c739cd0a8f23e5466))
+
 ## [11.196.4](https://github.com/orchard-suite/vantage/compare/v11.196.3...v11.196.4) (2027-01-02)
 
 ### Bug Fixes
