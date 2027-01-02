@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.195.0](https://github.com/orchard-suite/vantage/compare/v11.194.5...v11.195.0) (2027-01-02)
+
+### Features
+
+* **vantage:** give a service desk its own page ([281f651](https://github.com/orchard-suite/vantage/commit/281f651017cc3f8f4741731405ec933316ebd86f))
+
 ## [11.194.5](https://github.com/orchard-suite/vantage/compare/v11.194.4...v11.194.5) (2027-01-02)
 
 ### Bug Fixes
