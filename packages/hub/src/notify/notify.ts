@@ -329,6 +329,8 @@ export interface PersonNotification extends Notification {
   readonly once?: string;
   /** An admin asked for it to reach someone who has not signed in yet; the hub's own notices never do (VAN-3024). */
   readonly invite?: true;
+  /** It asks nothing and answers nothing, so it stands in the inbox and no email goes, whatever its kind; someone who never signed in has no inbox, and is mailed. */
+  readonly news?: true;
   /** It answers a mail its person sent just now, so it goes back by mail whatever they hear by, signed in or not (VAN-3155). */
   readonly answers?: true;
 }
@@ -349,7 +351,7 @@ export interface PersonNotified {
 export async function notifyPerson(ctx: AppContext, n: PersonNotification): Promise<PersonNotified> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind, userId: n.userId });
   // A pending person (VAN-3024) has not signed in, so the hub does not write to them yet, save of a request they follow (VAN-3155).
-  const person = await maybe<{ email: string | null; notify: ChannelPicks | null; outside: boolean }>(ctx.db, 'select email, notify, outside from users where id = $1 and disabled_at is null and (pending_since is null or $2)', [n.userId, n.invite === true || n.answers === true || n.unfollow !== undefined]);
+  const person = await maybe<{ email: string | null; notify: ChannelPicks | null; outside: boolean; waits: boolean }>(ctx.db, 'select email, notify, outside, pending_since is not null as waits from users where id = $1 and disabled_at is null and (pending_since is null or $2)', [n.userId, n.invite === true || n.answers === true || n.unfollow !== undefined]);
   const picked = !person ? 'off' : n.answers ? 'email' : channelOf(person.notify, n.kind);
   if (!person || picked === 'off') {
     log.info('notify.person.skipped', { reason: person ? 'kind turned off' : 'no such person, or not signed in yet' });
@@ -363,7 +365,7 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
   }
   // A job's run reaches its people by email only when they asked for job email (VAN-6006); whoever follows a request hears its steps whoever makes them (VAN-3155).
   const job = n.kind === 'job' || n.unfollow ? undefined : await jobRunOf(ctx, n.orgId);
-  const channel = picked === 'email' && job && channelOf(person.notify, 'job') !== 'email' ? 'inbox' : picked;
+  const channel = picked === 'email' && ((n.news && !person.waits) || (job && channelOf(person.notify, 'job') !== 'email')) ? 'inbox' : picked;
   const ws = await workspaceNotifying(ctx, n.workspaceId);
   const wanted = channel === 'email' && (!spaceGoverns(n.kind) || ws.settings.kinds === undefined || ws.settings.kinds.includes(n.kind));
   const address = wanted && ctx.config.DISPATCH_URL && person.email ? person.email : undefined;

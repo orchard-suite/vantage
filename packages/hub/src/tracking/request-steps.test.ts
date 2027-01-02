@@ -162,6 +162,24 @@ describe('the steps of a request', () => {
     expect((await heard(bob)).map((n) => n.title)).toEqual(['ada@example.com replied on ASK-1: A refund page']);
   });
 
+  test('requests a team sends on to another space flood their asker with mail, or the line that says so is lost', async () => {
+    const { t, ada, bob, k, heard, mailed } = await asked();
+    await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Payments' }) });
+    await t.json('/api/v1/workspaces/payments/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Payments requests\nkind: { prefix: PAY, name: Payments requests, base: request }\nviews: []\n' }) });
+    const sent = await put(t.ctx, ada.principal, { item: 'ASK-1', kind: 'payments' }, k());
+    expect(sent.key).toBe('PAY-1');
+    const told = await heard(bob);
+    expect(told.map((n) => n.kind)).toEqual(['request']);
+    expect(told[0]!.body).toContain('Shop sent this on to Payments, where it is PAY-1.');
+    expect(await mailed('bob@example.com')).toEqual([]);
+    // What the new team says is an answer, and is mailed as any is. Someone with no inbox is mailed of the move too.
+    await note(t.ctx, ada.principal, 'PAY-1', 'We start on Monday.', k(), { audience: 'public' });
+    expect(await mailed('bob@example.com')).toHaveLength(1);
+    await t.ctx.db.query('update users set pending_since = now() where id = $1', [bob.principal.userId]);
+    await put(t.ctx, ada.principal, { item: 'PAY-1', kind: 'ASK' }, k());
+    expect(await mailed('bob@example.com')).toHaveLength(2);
+  });
+
   test("the asker's word reaches neither the request's owner nor who holds it", async () => {
     const { t, ada, bob, eve, k, heard } = await asked();
     await t.json('/api/v1/items/ASK-1/hold', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': k() }, body: '{}' });
