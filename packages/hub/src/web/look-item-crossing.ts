@@ -9,9 +9,9 @@ export const ITEM_CROSSING_CSS = `
 .one-work>.oi-cols{grid-template-columns:minmax(0,1fr) 280px;gap:28px 48px}
 .one-work .ic-facts .face-none{display:none}
 /* A press has room around its words, and its line stays as tall as the others. */
-.one-work .ic-facts .it-fact-btn{margin-block:-2px}
-.one-work .ic-facts .it-fact-btn:has(.nobody){margin-block:-4px}
-.one-work .ic-facts select.it-choice{margin-block:-2px}
+.one-work .ic-facts dd>.it-fact-btn{margin-block:-2px}
+.one-work .ic-facts dd>.it-fact-btn:has(.nobody){margin-block:-4px}
+.one-work .ic-facts dd>select.it-choice{margin-block:-2px}
 .nw.one.slim.crossed{flex-wrap:wrap;row-gap:7px}
 .nw.slim.crossed .nw-in{flex:1 1 140px}
 .nw.crossed>.cx{flex:1 0 100%;order:3}
@@ -144,7 +144,7 @@ export const ITEM_CROSSING_CSS = `
 .oi-done>.oi-link{margin-top:8px}
 /* A record it follows: its title first, its key under it. */
 .oi-links.named li{display:block}
-.oi-links.named .oi-lt{display:block;color:var(--ink2);text-decoration:none}
+.oi-links.named .oi-lt{display:block;padding-block:2px;margin-block:-2px;color:var(--ink2);text-decoration:none}
 .oi-links.named a.oi-lt:hover{text-decoration:underline 1px;text-underline-offset:3px}
 @container main (max-width:952px){.one-work>.oi-cols{grid-template-columns:minmax(0,1fr)}}
 @container main (max-width:640px){

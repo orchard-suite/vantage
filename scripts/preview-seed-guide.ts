@@ -40,7 +40,8 @@ export function guideEndpoint(next: typeof fetch): typeof fetch {
     async (input: string | URL | Request, init?: RequestInit) => {
       const asked = String(init?.body ?? '');
       const kind = [DOMAIN_KIND, FEATURE_KIND].find((k) => asked.includes(`"blueprint":"${k}"`));
-      if (!kind) return next(input, init);
+      // The shop's features are another stand-in's (preview-seed-crossing.ts).
+      if (!kind || asked.includes('"shop/')) return next(input, init);
       const beacon = asked.includes('"target":"beacon"');
       const rows =
         kind === DOMAIN_KIND

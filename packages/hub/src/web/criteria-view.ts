@@ -41,7 +41,7 @@ export function lineView(key: string, c: Criterion, links?: KeyLinks): LineView 
     text: plainText(c.text),
     line: lineProse(c.md ?? c.text, links),
     ...(!c.tick && lineHow(c.text).how === 'picture' ? { pictured: lineProse(lineWords(c.md ?? c.text), links) } : {}),
-    ...(c.tick && e ? { met: lineProse(`${proofText(e)}, ${calendarDay(dayOf(c.tick.at))}`, links) } : {}),
+    ...(c.tick && e ? { met: lineProse(`${proofText(e).replace(/\.$/, '')}, ${calendarDay(dayOf(c.tick.at))}`, links) } : {}),
     ...(e && 'picture' in e ? { picture: { src: pictureSrc(key, e)!, name: e.name } } : {}),
   };
 }
