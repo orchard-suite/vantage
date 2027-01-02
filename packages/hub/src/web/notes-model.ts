@@ -171,6 +171,8 @@ export interface NoteRow {
 export interface NoteWrite {
   /** A note; on a request, one that asks who it is for, or its asker's own. */
   readonly as: 'note' | 'asks' | 'own';
+  /** On a request, whoever asked for it can be asked a question, which waits for their answer. */
+  readonly ask?: true;
   /** Who will read it, said before it is written. */
   readonly reach?: string;
   /** It goes to the agent that works the item, or its next run. */

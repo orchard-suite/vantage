@@ -56,7 +56,13 @@ Is **Accept** still grey after you chose? The box says why. A request from outsi
 
 ![The box for why, on the card of the request](pictures/desk-decline.webp)
 
-A request from your own team has no **Accept** button, because nobody has to agree to it first. Press **Start** to give it to an agent. To do it yourself, press the three dots, then **Accept by hand** or **Decline**.
+Nobody has to agree first to a request from your own team, so its card does not ask. It says what you do next: **Reply or ask**, or **Take it**. The other choices are under the three dots.
+
+**Accept** offers only lists that still take new work. Is a list finished? Its owner can close it, and it is no longer offered.
+
+### Give it to an agent {#give-it-to-an-agent}
+
+Can an agent do what the person asks? Press the three dots on the card, then **Start**. You see **Start** only if you may start an agent.
 
 The page says **Routed to** you **to decide**, because the request came to you for an answer. In your [Inbox](view:inbox) and on the board, each request also says who it is from.
 
@@ -69,8 +75,12 @@ When you mark a request as a duplicate, the people who asked for it move to the 
 A request without an owner is everyone's, and so nobody's.
 
 1. Open the request.
-2. Press the name beside **Owner**. On a request that was sent to your team, it says **Routed to**.
-3. Press **Me**, or type a colleague's email and press **Make owner**.
+2. Press **Take it**. You are its owner now. You do not see the button on a request that is yours already.
+
+To give it to a colleague:
+
+1. Press the name beside **Owner**. On a request that was sent to your team, it says **Routed to**.
+2. Type their email and press **Make owner**.
 
    ![The owner of a request, with the choices for a new one](pictures/desk-take.webp)
 
@@ -80,10 +90,11 @@ Your space can do this for you. A [rule](view:kinds#let-a-rule-do-the-next-step)
 
 Open **Notes** on the request and write your note. Then pick who it is for.
 
-![The box for a note on a request, with a button for the team and one for the person who asked](pictures/request-note.webp)
+![The box for a note on a request, with a button for the team, one to reply, and one to ask a question](pictures/request-note.webp)
 
 - **Note for the team** is read by your team. It is not on the asker's page, and not in their email.
 - **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
+- **Ask and wait for the answer** sends them a question. [The request waits until they answer](#ask-the-asker).
 
 Did you get an email about a note? Reply to it, and your words join that note's thread. A reply to a note for the team is for the team too.
 
@@ -129,9 +140,21 @@ A few things to know:
 
 ### Ask the person something {#ask-the-asker}
 
-Is something missing, such as which store it is? Write a **Reply to the asker** with one clear question. They get it by email and can reply to it.
+Is something missing, such as which store it is? Ask, and the request waits for the answer.
 
-A reply does not stop your clock. To stop it, have Sprout ask for you: "Ask Bob which store this is, as a question on the request." It then comes to their [Inbox](view:inbox) too, the request moves to **Waits on the asker**, and the clock stands still until they answer.
+1. Press **Reply or ask** on the card. The box for a note opens.
+2. Write one clear question.
+3. Press **Ask and wait for the answer**.
+
+![A request that waits for the person who asked, with the question on its card](pictures/request-waits.webp)
+
+- The person who asked gets your question by email and in their [Inbox](view:inbox). They reply to the email, or answer on the page.
+- The request moves to **Waits on the asker**, and the clock stands still. It starts again when they answer.
+- Everyone who can read the request can read the question and the answer.
+
+Did you find the answer yourself? Press **Take the question back** on the card.
+
+A question is words only, and short. To send a file or a longer text, write a **Reply to the asker**. A reply does not stop your clock.
 
 ### Send it on to the right team {#send-it-on}
 
@@ -267,13 +290,13 @@ You can [save any of these lists](view:lists) for your whole team, and put them 
     - 'Ask the person to file it again'
   why: 'The other team gets it with all its words, and the person who asked still follows it.'
   part: 'send-it-on'
-- ask: 'You want to tell a colleague that the printer is too old. Which note do you write?'
-  right: 'Note for the team'
+- ask: 'You cannot go on until the person says which store it is. Which button do you press?'
+  right: 'Ask and wait for the answer'
   wrong:
     - 'Reply to the asker'
-    - 'An email to your colleague'
-  why: 'Your team reads it, and it stays with the request.'
-  part: 'write-a-note'
+    - 'Decline'
+  why: 'They get the question by email, and your clock stands still until they answer.'
+  part: 'ask-the-asker'
 - ask: 'Which request do you answer first?'
   right: 'The one at the top of the queue, with the least time left'
   wrong:

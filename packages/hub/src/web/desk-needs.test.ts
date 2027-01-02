@@ -7,6 +7,7 @@ import { missingOf, needsBatch, nextStep, type StageView } from './desk-stage-mo
 const KINDS = [
   'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n',
   'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n',
+  'title: Shop fittings\nkind: { prefix: SF, name: Shop fittings, base: agentic-work, closed: true }\nviews: []\n',
   'title: Shop stands\nkind: { prefix: ST, name: Shop stands, lifecycle: life }\nviews:\n  - id: life\n    kind: lifecycle\n    title: How a stand moves\n    states:\n      - { id: open, text: Open, class: not-started }\n      - { id: placed, text: Placed, class: in-progress }\n      - { id: closed, text: Closed, class: done }\n    moves:\n      - { from: open, to: placed, label: place, who: [owner], needs: [scope] }\n      - { from: placed, to: closed, label: close, who: [owner] }\n',
   'title: Shop signs\nkind: { prefix: SG, name: Shop signs, lifecycle: life }\nviews:\n  - id: life\n    kind: lifecycle\n    title: How a sign moves\n    states:\n      - { id: drawn, text: Drawn, class: not-started }\n      - { id: hung, text: Hung, class: done }\n      - { id: binned, text: Binned, class: parked }\n    moves:\n      - { from: drawn, to: hung, label: hang, who: [owner], needs: [owner, revision] }\n      - { from: drawn, to: binned, label: bin, who: [owner] }\n',
 ];
@@ -55,6 +56,8 @@ describe('a card that asks for what its act needs, so no button can only fail', 
     // Accepting asks for the work it becomes, offered as new work of a kind that holds work (VAN-3155).
     const work = st.acts[0]!.needs?.inputs.find((i) => i.need === 'work');
     expect(work && 'kinds' in work ? work.kinds.map((k) => k.name) : []).toEqual(['Shop builds']);
+    // A list its owner closed is offered nowhere, and takes nothing new.
+    expect((await s.t.json('/api/v1/items', { method: 'PUT', headers: { 'idempotency-key': 'closed', ...s.t.made.ada }, body: JSON.stringify({ kind: 'SF', title: 'One more shelf' }) })).body['error']).toContain('closed');
     const dup = st.acts[2]!;
     expect(dup.needs?.inputs.map((i) => i.need)).toEqual(['link:duplicates']);
     expect(missingOf(dup, {}).inputs).toEqual(['The item it repeats']);

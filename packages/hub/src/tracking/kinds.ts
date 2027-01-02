@@ -70,6 +70,8 @@ export interface KindDef {
   readonly template?: string;
   /** Where a builder of the kind's work makes things happen to prove it: the program's own safe place (VAN-3131). */
   readonly safePlace?: string;
+  /** The list is finished: its items stay, and it takes no new one. */
+  readonly closed?: true;
   /** Named checks a stage's evidence may name (VAN-3063), laid over its base's. */
   readonly checks?: Readonly<Record<string, KindCheck>>;
   /** What the hub does by itself for its items (VAN-3176), laid over its base's by id. */
@@ -141,6 +143,9 @@ export function isShipped(base: string): base is BaseKind {
 export function rootOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefined {
   return def.root ?? (def.base !== undefined && isShipped(def.base) ? def.base : undefined);
 }
+
+/** Whether a list still takes new items: one its owner closed does not, and neither does the old orders list (VAN-3211). */
+export const takesNew = (def: Pick<KindDef, 'base' | 'root' | 'closed'>): boolean => !def.closed && rootOf(def) !== 'order';
 
 /** The first shipped kind down a kind's chain of bases; a definition saved before it carried one says it by its base or by where its steps are drawn. */
 export function standsOn(def: Pick<KindDef, 'base' | 'stands' | 'drawnIn'>): BaseKind | undefined {
@@ -250,6 +255,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(Object.keys(stepRules).length ? { stepRules } : {}),
     ...(template ? { template } : {}),
     ...(safePlace ? { safePlace } : {}),
+    ...(k.closed ? { closed: true as const } : {}),
     ...(Object.keys(checks).length ? { checks } : {}),
     ...(rules.length ? { rules } : {}),
   };

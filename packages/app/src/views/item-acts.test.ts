@@ -71,6 +71,29 @@ describe('what a person can do with an item', () => {
     expect(walked).toBeGreaterThan(5000);
   });
 
+  test('a request leads with what its desk does, never with a start, and a start stays in its menu', () => {
+    const desk = { who: 'Bob', take: true } as const;
+    const bar = (c: ReturnType<typeof item>['card']) => c.bar.map((b) => ('label' in b ? b.label : b.kind));
+    const found: string[] = [];
+    for (const moves of MOVES)
+      for (const part of walk()) {
+        const m = item({ ...part, owner: null, asker: 'bob@example.com', state: { text: 'Accepted', yours: true, says: 'Accepted today.', moves }, desk });
+        const why = stuck(m, m.card) ?? (m.card.bar.some((b) => ['start', 'chain', 'later', 'first', 'resume'].includes(b.kind)) ? 'it leads with a start' : undefined);
+        if (why) found.push(`${why}: ${JSON.stringify(part)}`);
+      }
+    expect(found.slice(0, 5)).toEqual([]);
+
+    const open = { cls: 'not-started', builds: true, start: { picks: [pick], default: pick }, owner: null, asker: 'bob@example.com', state: { text: 'Accepted', yours: true, says: 'Accepted today.', moves: [move('resolved', 'Resolve', 'on', { done: true })] } } as const;
+    const c = item({ ...open, desk }).card;
+    expect([c.at, c.say, c.say2, bar(c), c.menuStart]).toEqual(['desk', 'Bob asked for this yesterday.', 'Nobody has it yet.', ['Reply or ask', 'Take it', 'Resolve'], true]);
+    expect(c.bar.filter(tone('primary')).length).toBe(1);
+    // A question waits on its asker: the team reads what was asked and since when, and only its writer takes it back.
+    const asked = { id: 'q1', text: 'Which shelf?', by: 'You', at: '2026-12-31T09:00:00Z' } as const;
+    const waits = item({ ...open, desk: { ...desk, asked: [{ ...asked, mine: true }], clock: true } }).card;
+    expect([waits.at, waits.say, waits.rows[0]?.html, bar(waits)]).toEqual(['asker', 'It waits on Bob to answer.', 'Which shelf?', ['Take it', 'Reply or ask', 'Take the question back']]);
+    expect(bar(item({ ...open, desk: { ...desk, asked: [asked] } }).card)).not.toContain('Take the question back');
+  });
+
   test('blocked work says what blocks it on one line, and its main button starts all of it in order, with the item last (VAN-5084)', () => {
     const root = { id: 'w:SW-6', html: '<a href="/w/shop/work/SW-6">Read the price feed</a>', dot: 'go', key: 'SW-6', start: { key: 'SW-6', api: '/api/v1/items/SW-6' }, open: { href: '/w/shop/work/SW-6', label: 'Open SW-6' } } as const;
     const waits = { id: 'waits', why: 'It waits on SW-6.', head: 'Waits on', about: { key: 'SW-6', title: 'Read the price feed' }, fixes: [] } as const;

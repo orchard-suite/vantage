@@ -4,7 +4,8 @@
  * then says who will read what they write. Typing `@` offers the people who
  * may read the place. On a request whoever works it says each time who a
  * note is for, by the button they press: neither comes first and neither is
- * picked for them (VAN-3155). Files go up first and the note names them, so
+ * picked for them (VAN-3155). A third button asks whoever asked for it a question,
+ * and the request waits for their answer. Files go up first and the note names them, so
  * a file is read by whoever reads its note.
  */
 import { flushSync } from 'react-dom';
@@ -17,6 +18,7 @@ import { encodeMentions, matchPeople, mentionQuery, peopleAt, SPROUT, type Namea
 import { useWrite, type Write } from '../lib/write.ts';
 import { WriteError } from './controls.tsx';
 import { Icon } from './icon.tsx';
+import { QUESTION_MAX } from '../../../hub/src/tracking/item-limits.ts';
 import { MailButtons, useMailing, type Mailing } from './note-mail.tsx';
 
 /** What a box that writes to a builder says while it is empty. */
@@ -34,6 +36,8 @@ export interface NotePlace {
   /** Who a note on a request is for; a plain note asks nothing. */
   readonly as: NoteWrite['as'];
   readonly to?: NoteWrite['to'];
+  /** A request's asker can be asked a question here. */
+  readonly ask?: true;
   /** A note here may go by mail to people outside the request. */
   readonly mails?: NoteWrite['mails'];
   /** What a new note says beside its words: the boxes it points at. */
@@ -159,8 +163,8 @@ export function useWords(at: NotePlace, draft: string, first = '', names: readon
   };
 }
 
-/** The buttons that send a note: on a request each says who reads it. */
-function SendButtons({ as, label, off, primary = false }: { readonly as: NoteWrite['as']; readonly label: string; readonly off: boolean; readonly primary?: boolean }) {
+/** The buttons that send a note: on a request each says who reads it. `ask` is the one that asks a question: `no` says why it cannot go as it is. */
+function SendButtons({ as, label, off, ask, primary = false }: { readonly as: NoteWrite['as']; readonly ask?: { readonly no?: string | undefined } | undefined; readonly label: string; readonly off: boolean; readonly primary?: boolean }) {
   if (as === 'own')
     return (
       <button className="btn sm primary" disabled={off}>
@@ -176,6 +180,11 @@ function SendButtons({ as, label, off, primary = false }: { readonly as: NoteWri
         <button className="btn sm" name="audience" value="public" disabled={off}>
           Reply to the asker
         </button>
+        {ask ? (
+          <button className="btn sm" name="audience" value="ask" disabled={off || !!ask.no} title={ask.no ?? 'They get it by email, and the request waits until they answer'}>
+            Ask and wait for the answer
+          </button>
+        ) : null}
       </span>
     );
   return (
@@ -207,8 +216,9 @@ export function useSay(at: NotePlace, words: Words, w: Write, { replyTo, replace
           words.set('');
           done?.();
         };
+        const [url, sent] = audience === 'ask' ? [`${at.api}/move`, { ask: text }] : [`${at.api}${at.port === 'item' ? '/notes' : ''}`, body];
         // The box empties before the page reads again, so a slow read never shows words that are sent.
-        const ok = at.after ? await w.run('POST', `${at.api}${at.port === 'item' ? '/notes' : ''}`, body, () => (landed(), at.after!())) : await w.run('POST', `${at.api}${at.port === 'item' ? '/notes' : ''}`, body);
+        const ok = at.after ? await w.run('POST', url, sent, () => (landed(), at.after!())) : await w.run('POST', url, sent);
         if (ok && !at.after) landed();
       } catch (x) {
         w.fail(x instanceof Error ? x.message : 'The file did not go up. Try again.');
@@ -298,7 +308,7 @@ export function NoteBox({ at, reach, placeholder, label = 'Add note', about, onD
             ) : null}
           </span>
         )}
-        {mail.on ? <MailButtons off={say.off} onClose={mail.clear} /> : <SendButtons as={at.as} label={label} off={say.off} />}
+        {mail.on ? <MailButtons off={say.off} onClose={mail.clear} /> : <SendButtons as={at.as} label={label} off={say.off} ask={at.ask && { no: files.length ? 'A question is words only. Send the files with a reply first.' : words.text.trim().length > QUESTION_MAX ? `A question has room for ${QUESTION_MAX} letters. Say the rest in a reply.` : undefined }} />}
       </div>
       <WriteError text={w.error} />
     </form>
