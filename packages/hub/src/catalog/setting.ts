@@ -41,11 +41,17 @@ export const CatalogAskSchema = z
       .url()
       .transform((u) => u.replace(/\/$/, ''))
       .optional()
-      .describe("The catalog's pages a person opens, such as https://orrery.example.com; with it an Orrery widget links its query there"),
+      .describe("The catalog's pages a person opens, such as https://orrery.example.com; with it an Orrery widget links its query there, and Sprout opens an action's form from there in a chat"),
   })
   .strict();
 
 export type CatalogAsk = z.output<typeof CatalogAskSchema>;
+
+/** The origin whose pages a chat may show in a frame: the catalog's own, for an action's form (VAN-5109); none where the hub names no address for it. */
+export function catalogFrames(config: { readonly CATALOG_ASK?: string | undefined }): string[] {
+  const web = catalogAsk(config)?.web;
+  return web ? [new URL(web).origin] : [];
+}
 
 /** The setting, or undefined when the hub shows no other system's approvals. */
 export function catalogAsk(config: { readonly CATALOG_ASK?: string | undefined }): CatalogAsk | undefined {

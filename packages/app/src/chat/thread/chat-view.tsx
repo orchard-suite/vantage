@@ -554,6 +554,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               onShowScrollToEndChange={setShowScrollToEnd}
               onAct={acts.act}
               onOffer={acts.offer}
+              onForm={acts.form}
               onTune={acts.tune}
               onSecret={onSecret}
               onStop={acts.stop}

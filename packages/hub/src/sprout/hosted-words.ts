@@ -27,6 +27,7 @@ import { hubPolicy } from '../hub-settings.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { aboutText, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
+import { untoldForms } from './form-told.ts';
 import { untoldOffers } from './offer-told.ts';
 import { oldItemsTold } from './old-items.ts';
 import { runsTold } from './runs-told.ts';
@@ -81,7 +82,7 @@ const zoneAt = async (ctx: AppContext, tx: Db, at: HandedIn, m: Handed): Promise
 
 /** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts), and `fresh` that its session is new. */
 export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string, fresh = false): Promise<string> {
-  const [about, space, told, offers] = [await untoldAbout(tx, at.id), await untoldSpace(tx, at.id), await untoldActs(tx, at.id), await untoldOffers(tx, at.id)];
+  const [about, space, told, offers, forms] = [await untoldAbout(tx, at.id), await untoldSpace(tx, at.id), await untoldActs(tx, at.id), await untoldOffers(tx, at.id), await untoldForms(tx, at.id)];
   const read = async (x: Pick<Handed, 'text' | 'points'>): Promise<string> => {
     const linked = await linkedChats(tx, at, x.text);
     return withPoints([shared ? expandQuotesForModel(linked.text) : quotesToPlainText(linked.text), linked.note ?? ''].filter(Boolean).join('\n\n'), x.points);
@@ -98,7 +99,7 @@ export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed,
   const cut = m.text.startsWith(CUT_OPENING) ? undefined : await cutWords(tx, at.id);
   // A space its person moved it into brings its instructions with the word of the move. A session that opens now is opened with them, once the host reads its stack back, after these words are written. A machine of theirs hears them as its work goes there, under its own session.
   const layer = space?.space && shared && at.state !== 'opening' ? await movedInto(ctx, tx, at, space.space.slug) : undefined;
-  const text = [past ?? '', cut ?? '', about ? aboutText(about) : '', space ? spaceText(space.space) : '', layer ?? '', told ?? '', offers ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
+  const text = [past ?? '', cut ?? '', about ? aboutText(about) : '', space ? spaceText(space.space) : '', layer ?? '', told ?? '', offers ?? '', forms ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');

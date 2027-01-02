@@ -7,6 +7,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { Effort, Rating, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { FormMove, FormNow } from '../../../../hub/src/sprout/form-shape.ts';
 import type { OfferFacts, OfferPress } from '../../../../hub/src/sprout/offer-shape.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { canResume, type Conversation } from '../state/conversation.ts';
@@ -16,6 +17,7 @@ interface ActsApi {
   send(id: string, what: Send): Promise<unknown>;
   secret(id: string, ask: string, value: string): Promise<unknown>;
   offerFacts(id: string): Promise<OfferFacts>;
+  formNow(id: string, form: string): Promise<FormNow>;
 }
 
 /** What the new chat's first message starts its conversation with. */
@@ -59,6 +61,10 @@ export function useConversationActs(input: { readonly shown: string | null; read
   const answerOffer = useStableCallback((id: string, start: OfferPress | null): Promise<unknown> => on((c) => api.send(c, { type: 'offer', offer: id, start })));
   const offerFacts = useStableCallback(() => on((c) => api.offerFacts(c)));
   const offer = useMemo(() => ({ answer: answerOffer, facts: offerFacts }), [answerOffer, offerFacts]);
+  // A form of Orrery's in the chat: as they left it, and each change of it.
+  const readForm = useStableCallback((form: string) => on((c) => api.formNow(c, form)));
+  const moveForm = useStableCallback((form: string, move: FormMove): Promise<unknown> => on((c) => api.send(c, { type: 'form', form, move })));
+  const form = useMemo(() => ({ read: readForm, move: moveForm }), [readForm, moveForm]);
   const rate = useStableCallback((turn: string, rating: Rating | null): void => void tried((id) => api.send(id, { type: 'rate', turn, rating }), 'The thumb was not kept'));
   // Another voice for a held draft, and a card of theirs put back: the row that asked shows a refusal.
   const voice = useStableCallback((id: string, to: string): Promise<unknown> => on((c) => api.send(c, { type: 'voice', act: id, to })));
@@ -90,5 +96,5 @@ export function useConversationActs(input: { readonly shown: string | null; read
   const resumeLater = useStableCallback((turn: string, on: boolean): void => void tried((id) => api.send(id, { type: 'resume.later', turn, on }), on ? `${agent} will not resume by itself` : `${agent} still resumes by itself`));
   const dropCut = useStableCallback((turn: string): void => void tried((id) => api.send(id, { type: 'resume.drop', turn }), 'The turn was not put away'));
 
-  return { rate, stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, offer, tune, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut };
+  return { rate, stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, offer, form, tune, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut };
 }

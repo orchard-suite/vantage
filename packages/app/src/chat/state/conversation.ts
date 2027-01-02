@@ -4,6 +4,7 @@
  * leaves the last one whole, so a reader holding one never sees it change.
  */
 import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, Rating, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { FormCard, FormStand } from '../../../../hub/src/sprout/form-shape.ts';
 import type { OfferCard, OfferEnd } from '../../../../hub/src/sprout/offer-shape.ts';
 import type { Mark } from '../../../../hub/src/sprout/fact-marks.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
@@ -32,6 +33,8 @@ export type Entry =
   /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
   | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
   /** Work Sprout offers to hand to an agent of its own, held for the person's Start; `settled` once they answered it, or their order started it. */
+  /** An Orrery action's form, where Sprout last added to it, and what came of it. */
+  | (Placed & { readonly kind: 'form'; readonly turn: string; readonly card: FormCard; readonly stand?: FormStand })
   | (Placed & { readonly kind: 'offer'; readonly turn: string; readonly card: OfferCard; readonly settled?: OfferEnd })
   /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096); `undone` once they took it back. */
   | (Placed & { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[]; readonly undone?: true })
@@ -280,6 +283,14 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: [...c.entries, { kind: 'offer', id: e.offer, seq: e.seq, at: e.at, turn: e.turn, card: e.card }] };
     case 'offer.settled':
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'offer' && x.id === e.offer, (x) => ({ ...(x as EntryOf<'offer'>), settled: e.end })) };
+    case 'form': {
+      const entry: EntryOf<'form'> = { kind: 'form', id: e.form, seq: e.seq, at: e.at, turn: e.turn, card: e.card };
+      // Added to in the turn that showed it, it stays where it is; in a later one it comes down to that turn.
+      const here = c.entries.some((x) => x.kind === 'form' && x.id === e.form && x.turn === e.turn);
+      return { ...c, ...at, entries: here ? swapLast(c.entries, (x) => x.kind === 'form' && x.id === e.form, () => entry) : [...c.entries.filter((x) => !(x.kind === 'form' && x.id === e.form)), entry] };
+    }
+    case 'form.moved':
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'form' && x.id === e.form, (x) => ({ ...(x as EntryOf<'form'>), stand: e.stand })) };
     case 'note':
       return { ...c, ...at, entries: [...c.entries, { kind: 'note', id: `note:${e.id}`, seq: e.seq, at: e.at, text: e.text, ...(e.link ? { link: e.link } : {}) }] };
     case 'tuned':

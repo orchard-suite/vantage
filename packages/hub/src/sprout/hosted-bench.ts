@@ -137,9 +137,9 @@ const sharing = world(
 );
 
 /** `bare` is the hub before its admin allowed hosts; without it, hosts are allowed and Ana named `MACHINE`; `shared` turns the shared host on too. */
-export async function hostBench(o: { readonly bare?: boolean; readonly shared?: boolean; readonly meter?: Meter } = {}) {
+export async function hostBench(o: { readonly bare?: boolean; readonly shared?: boolean; readonly meter?: Meter; readonly env?: Readonly<Record<string, string>>; readonly fetch?: typeof fetch } = {}) {
   // No model credential: a conversation on a machine needs none of the hub's.
-  const t = await (o.bare ? bare : o.shared ? sharing : named)(o.meter ? { meter: o.meter } : {});
+  const t = await (o.bare ? bare : o.shared ? sharing : named)({ ...(o.meter ? { meter: o.meter } : {}), ...(o.env ? { env: o.env } : {}), ...(o.fetch ? { fetch: o.fetch } : {}) });
   const app = createHubApp(t.ctx, { sprout: { chats: hostedChats(t.ctx), conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
   const origin = originOf(t);
   const call = caller(app, origin);

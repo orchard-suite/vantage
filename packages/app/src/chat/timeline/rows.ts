@@ -104,6 +104,8 @@ type RowBody =
   | { readonly kind: 'tool-card'; readonly id: string; readonly entries: readonly CardEntry[]; readonly outcome?: TurnOutcome }
   /** An act held for the person's Send: its card, where the turn made it. */
   | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
+  /** An Orrery action's form (VAN-5109): its card, where Sprout last added to it. */
+  | { readonly kind: 'form'; readonly id: string; readonly entry: EntryOf<'form'> }
   | { readonly kind: 'offer'; readonly id: string; readonly entry: EntryOf<'offer'> }
   /** A card of the person's Sprout that Sprout changed for them, with Undo (VAN-5096). */
   | { readonly kind: 'tuned'; readonly id: string; readonly entry: EntryOf<'tuned'> }
@@ -187,16 +189,17 @@ function sentFiles(conversationId: string | null | undefined, attachments: reado
   return shown;
 }
 
-/** Once a turn ends, a card it changed for the person sits under its last words, which say so. */
-function tunedUnder({ turns }: Conversation, entries: readonly Entry[]): readonly Entry[] {
-  if (!entries.some((e) => e.kind === 'tuned')) return entries;
+/** Under a turn's last words, which speak of it: a form it opened, and, once it ends, a card it changed for the person. A form sits there from the start, since a frame that moves loads again. */
+function cardsUnder({ turns }: Conversation, entries: readonly Entry[]): readonly Entry[] {
   const ended = new Set(turns.flatMap((t) => (t.ended ? [t.id] : [])));
-  const out = entries.filter((e) => !(e.kind === 'tuned' && ended.has(e.turn)));
+  const goesUnder = (e: Entry): e is EntryOf<'tuned'> | EntryOf<'form'> => e.kind === 'form' || (e.kind === 'tuned' && ended.has(e.turn));
+  if (!entries.some(goesUnder)) return entries;
+  const out: Entry[] = entries.filter((e) => !goesUnder(e));
   for (const e of entries) {
-    if (e.kind !== 'tuned' || !ended.has(e.turn)) continue;
+    if (!goesUnder(e)) continue;
     const last = out.findLastIndex((x) => 'turn' in x && x.turn === e.turn);
-    if (last < 0) return entries;
-    out.splice(last + 1, 0, e);
+    // With nothing of its turn to sit under, it stands where it came.
+    out.splice(last < 0 ? out.filter((x) => x.seq < e.seq).length : last + 1, 0, e);
   }
   return out;
 }
@@ -205,7 +208,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
   const rows: MarkedRow[] = [];
   if (conversation) {
     // A subagent's steps are its own: its card opens them.
-    const entries = tunedUnder(conversation, conversation.entries.some(isSubagentStep) ? conversation.entries.filter((entry) => !isSubagentStep(entry)) : conversation.entries);
+    const entries = cardsUnder(conversation, conversation.entries.some(isSubagentStep) ? conversation.entries.filter((entry) => !isSubagentStep(entry)) : conversation.entries);
     const groups = groupEntriesByTurn(entries);
     const answersOnly = view.tools === 'zen';
     const quiet = (entry: Entry): boolean => stepHidden(entry, view.tools);
@@ -216,7 +219,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     for (const fold of folds.values()) for (const id of fold.hiddenEntryIds) foldOf.set(id, fold);
     const turns = new Map(conversation.turns.map((turn) => [turn.id, turn] as const));
     const terminalReplyIds = new Set(groups.flatMap((group) => group.entries[terminalReplyIndex(group)]?.id ?? []));
-    const last = entries[entries.length - 1];
+    const last = entries.findLast((entry) => entry.kind !== 'form');
     const working = conversation.state === 'working';
     const active = working ? openTurn(conversation) : undefined;
     const activeAnchorId = active ? groups.find((group) => group.turn === active.id)?.entries[0]?.id : undefined;
@@ -259,6 +262,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         }
         case 'act':
           return { kind: 'act', id: entry.id, entry };
+        case 'form':
+          return { kind: 'form', id: entry.id, entry };
         case 'offer':
           return { kind: 'offer', id: entry.id, entry };
         case 'tuned':

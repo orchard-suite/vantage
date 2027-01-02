@@ -13,6 +13,7 @@ import { askedIn } from './asked.ts';
 import { buildersOf } from './builders.ts';
 import { chiefNews } from './chief-news.ts';
 import { SPROUT_API } from './contract.ts';
+import { formNow } from './form.ts';
 import { offerFacts } from './offer.ts';
 import { ownConversation } from './store.ts';
 
@@ -42,6 +43,12 @@ export function sproutReadRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get(`${SPROUT_API}/:id/offer`, async (c) => {
     const { p, id } = await own(c);
     return c.json(await offerFacts(ctx, p, id));
+  });
+
+  // A form in the chat as its person left it, for its card to open with (VAN-5109).
+  app.get(`${SPROUT_API}/:id/forms/:form`, async (c) => {
+    const { p, id } = await own(c);
+    return c.json(await formNow(ctx, p, id, c.req.param('form')));
   });
 
   // What a chief of staff's conversation has for its person, for the dock's menu, which shows it unopened.
