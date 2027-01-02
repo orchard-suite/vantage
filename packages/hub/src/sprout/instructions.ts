@@ -14,7 +14,7 @@ import { commentsIn, commentsTitle } from '../page-comments/contract.ts';
 import { CHAT_FACTS } from './chat-facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SPROUT_NAME, type PageRef } from './contract.ts';
+import { FORM_DOOR, SPROUT_NAME, type PageRef } from './contract.ts';
 import { pageLine, type ActsBy } from './page-ref.ts';
 
 /** Where the chief of staff brief lives: the plugin's `orchestrate` skill, the one text a desktop client and the hub follow (VAN-5049 point 19). */
@@ -118,12 +118,15 @@ export const ASK_IN_WORDS = '[Your person reads this conversation in Vantage, wh
 export const ASK_ON_ITEM = '[Your person reads the item, not this conversation, and your question tool never reaches them: ask on the item (vantage_item with ask), then end your turn]';
 
 const HEARD = 'how-the-chat-shows-your-words';
+/** How an agent that holds only the hub's tools opens an Orrery action's form (VAN-5109). */
+const FORM_HEARD = `- When your person asks for something an Orrery self-service action does, such as a new account, access to an app, a restart, or a new report, open that action's form in this chat with what they said filled in: vantage_tool {"tool":"${FORM_DOOR}","arguments":{"action":"...","inputs":{}}}. Do this first, in place of running the action with Orrery's own tools or sending them there, and call it again as they tell you more. They check the form and submit it in the chat, and what came of it reaches you with their next message. An action that is only a step of work you were given, such as a deploy of what you built, you run yourself.`;
+const chatHeard = (forms: boolean): string => `<${HEARD}>\n${CHAT_FACTS}${forms ? `\n${FORM_HEARD}` : ''}\n</${HEARD}>`;
 /**
  * The chat's facts for an agent on its person's own machine, which has no
  * kernel of Sprout's to hear them from: once, with the first words of its
  * session (ORC-0080 point 1).
  */
-export const CHAT_HEARD = `<${HEARD}>\n${CHAT_FACTS}\n</${HEARD}>`;
+export const CHAT_HEARD = chatHeard(false);
 /** Words without the chat's facts before them, as this hub or an older one wrote them. */
 export const unheard = (words: string): string => {
   const end = `</${HEARD}>`;
@@ -141,13 +144,15 @@ export interface Place {
   readonly inWords?: boolean;
   /** The session is new, on a machine where nothing told it how the chat shows its words. */
   readonly unheard?: boolean;
+  /** The hub may show an Orrery action's form in the chat, which that same session is told of with the chat's facts. */
+  readonly forms?: boolean;
   /** The conversation builds an item: its questions go on the item. */
   readonly onItem?: boolean;
 }
 
 /** The person's words as their agent reads them: where they are, then what they wrote. */
 export function withPlace(text: string, place: Place): string {
-  const head = [place.day ? `[${dayLine(place.day.at, place.day.zone)}]` : '', place.page ? pageLine(place.page, place.acts) : '', place.inWords ? (place.onItem ? ASK_ON_ITEM : ASK_IN_WORDS) : '', place.unheard ? CHAT_HEARD : ''].filter((x) => x);
+  const head = [place.day ? `[${dayLine(place.day.at, place.day.zone)}]` : '', place.page ? pageLine(place.page, place.acts) : '', place.inWords ? (place.onItem ? ASK_ON_ITEM : ASK_IN_WORDS) : '', place.unheard ? chatHeard(place.forms ?? false) : ''].filter((x) => x);
   return head.length ? `${head.join('\n')}\n\n${text}` : text;
 }
 

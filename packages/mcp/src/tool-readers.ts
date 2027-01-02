@@ -29,6 +29,7 @@ export const TOOL_READERS: Readonly<Record<string, ToolReader>> = {
   vantage_deck_from: 'work',
   vantage_delete: 'none',
   vantage_exceptions_import: 'work',
+  vantage_fill_form: 'door',
   vantage_index: 'none',
   vantage_item: 'door',
   vantage_job_run: 'none',
