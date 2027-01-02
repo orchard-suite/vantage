@@ -38,6 +38,8 @@ export interface ItemLog {
   /** Its size label and that size's weight, when its kind sizes items. */
   readonly size?: string | undefined;
   readonly weight?: number | undefined;
+  /** Whether it was copied from another tracker, whose own history reaches back before the hub's. */
+  readonly copied?: boolean;
   readonly events: readonly FlowEvent[];
 }
 
@@ -76,6 +78,8 @@ export interface Spread {
 /** The flow of one group of items: cycle times in days, finished items per week, and the samples a forecast draws from. */
 export interface Group {
   readonly done: number;
+  /** How many finish a day: the hub's own work over the days the hub has tracked work, and work copied from another tracker over the whole window, since that tracker's history fills it. */
+  readonly perDay: number;
   /** Null when no item of the group entered an in-progress state before it finished. */
   readonly cycle: Spread | null;
   /** Items finished per week, over every week of the window, empty weeks counted. */
@@ -92,6 +96,8 @@ export interface Flow {
   readonly days: number;
   readonly weeks: number;
   readonly all: Group;
+  /** All the hub's own work, and all work copied from another tracker, by `copied`: people there work at another pace. */
+  readonly made: ReadonlyMap<'own' | 'copied', Group>;
   readonly kind: ReadonlyMap<string, Group>;
   readonly owner: ReadonlyMap<string, Group>;
   /** By the scope that owns the work: a team's own history. */
@@ -130,19 +136,25 @@ const round1 = (x: number): number => Math.round(x * 10) / 10;
 
 interface Tally {
   done: number;
+  copied: number;
   cycles: Sample[];
   weeks: number[];
 }
 
-/** Measures flow over the window that ends on `today` (an ISO instant), from the logs of the items that finished. */
-export function measureFlow(logs: readonly ItemLog[], today: string, days = FLOW_WINDOW_DAYS): Flow {
+/**
+ * Measures flow over the window that ends on `today` (an ISO instant), from
+ * the logs of the items that finished. `known` is how many of its days the
+ * hub has tracked work, which its own work is paced over.
+ */
+export function measureFlow(logs: readonly ItemLog[], today: string, window = FLOW_WINDOW_DAYS, known = window): Flow {
   const to = Date.parse(today);
+  const days = logs.some((l) => l.copied) ? window : Math.min(window, known);
   const from = to - days * DAY;
   const weeks = Math.max(1, Math.floor(days / 7));
-  const tallies = { all: new Map<string, Tally>(), kind: new Map<string, Tally>(), owner: new Map<string, Tally>(), scope: new Map<string, Tally>(), agent: new Map<string, Tally>() };
-  const tally = (m: Map<string, Tally>, key: string): Tally => {
+  const tallies = { all: new Map<string, Tally>(), made: new Map<'own' | 'copied', Tally>(), kind: new Map<string, Tally>(), owner: new Map<string, Tally>(), scope: new Map<string, Tally>(), agent: new Map<string, Tally>() };
+  const tally = <K>(m: Map<K, Tally>, key: K): Tally => {
     let t = m.get(key);
-    if (!t) m.set(key, (t = { done: 0, cycles: [], weeks: Array.from({ length: weeks }, () => 0) }));
+    if (!t) m.set(key, (t = { done: 0, copied: 0, cycles: [], weeks: Array.from({ length: weeks }, () => 0) }));
     return t;
   };
   for (const log of logs) {
@@ -153,9 +165,10 @@ export function measureFlow(logs: readonly ItemLog[], today: string, days = FLOW
     const week = Math.min(weeks - 1, Math.floor((to - end) / WEEK));
     const cycle = c.start !== undefined ? round1((end - Date.parse(c.start)) / DAY) : undefined;
     const agents = [...new Set(log.events.flatMap((e) => (e.type === 'claimed' && e.agent ? [e.agent] : [])))];
-    const groups = [tally(tallies.all, ''), tally(tallies.kind, log.kind), ...(log.owner ? [tally(tallies.owner, log.owner)] : []), ...(log.scope ? [tally(tallies.scope, log.scope)] : []), ...agents.map((a) => tally(tallies.agent, a))];
+    const groups = [tally(tallies.all, ''), tally(tallies.made, log.copied ? 'copied' : 'own'), tally(tallies.kind, log.kind), ...(log.owner ? [tally(tallies.owner, log.owner)] : []), ...(log.scope ? [tally(tallies.scope, log.scope)] : []), ...agents.map((a) => tally(tallies.agent, a))];
     for (const t of groups) {
       t.done += 1;
+      t.copied += log.copied ? 1 : 0;
       t.weeks[week]! += 1;
       if (cycle !== undefined) t.cycles.push({ cycle, ...(log.size ? { size: log.size } : {}), ...(log.weight ? { weight: log.weight } : {}) });
     }
@@ -163,10 +176,13 @@ export function measureFlow(logs: readonly ItemLog[], today: string, days = FLOW
   const group = (t: Tally | undefined): Group => {
     const sized = [...(t?.cycles ?? [])].sort((a, b) => a.cycle - b.cycle);
     const samples = sized.map((s) => s.cycle);
-    return { done: t?.done ?? 0, cycle: samples.length ? spreadOf(samples) : null, throughput: spreadOf(t?.weeks ?? Array.from({ length: weeks }, () => 0)), samples, sized };
+    const mine = Math.min(days, known);
+    const over = t?.copied ? days : mine;
+    const byWeek = t?.weeks ?? Array.from({ length: weeks }, () => 0);
+    return { done: t?.done ?? 0, perDay: t ? (t.done - t.copied) / mine + t.copied / days : 0, cycle: samples.length ? spreadOf(samples) : null, throughput: spreadOf(byWeek.slice(0, Math.max(1, Math.floor(over / 7)))), samples, sized };
   };
-  const groups = (m: Map<string, Tally>): Map<string, Group> => new Map([...m].map(([k, t]) => [k, group(t)]));
-  return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), days, weeks, all: group(tallies.all.get('')), kind: groups(tallies.kind), owner: groups(tallies.owner), scope: groups(tallies.scope), agent: groups(tallies.agent) };
+  const groups = <K>(m: Map<K, Tally>): Map<K, Group> => new Map([...m].map(([k, t]) => [k, group(t)]));
+  return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), days, weeks, all: group(tallies.all.get('')), made: groups(tallies.made), kind: groups(tallies.kind), owner: groups(tallies.owner), scope: groups(tallies.scope), agent: groups(tallies.agent) };
 }
 
 /** A group's flow in one line: `12 done; cycle 50% 3.5 days, 85% 9 days; 1 to 3 a week`. */

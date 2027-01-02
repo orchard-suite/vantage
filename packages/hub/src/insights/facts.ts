@@ -244,10 +244,10 @@ async function doubleKinds(db: Db, orgId: string): Promise<DoubleKind[]> {
 /** Per scope, kind, and size, the items finished lately that a run worked, and how many took more than one run (VAN-0007). */
 async function sizeFits(db: Db, orgId: string): Promise<SizeFit[]> {
   const rows = await db.query<{ scope: string | null; address: string; name: string; size: string; finished: number; over: number; worst: string[] | null }>(
-    `select ${SCOPE} as scope, k.address, k.name, i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over,
-            (array_agg(i.key || ' ' || i.runs order by i.runs desc, i.key) filter (where i.runs > 1))[1:5] as worst
-       from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and i.class = 'done' and i.runs > 0 and i.labels ? 'size' and i.state_since > now() - make_interval(days => $2) and ${inService('i.workspace_id')}
+    `select ${SCOPE} as scope, k.address, k.name, i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where r.runs > 1)::int as over,
+            (array_agg(i.key || ' ' || r.runs order by r.runs desc, i.key) filter (where r.runs > 1))[1:5] as worst
+       from items i join item_kinds k on k.id = i.kind_id left join item_times t on t.item_id = i.id cross join lateral (select greatest(i.runs, t.runs) as runs) r
+      where i.org_id = $1 and i.class = 'done' and r.runs > 0 and i.labels ? 'size' and i.state_since > now() - make_interval(days => $2) and ${inService('i.workspace_id')}
       group by 1, 2, 3, 4 order by 2, 4`,
     [orgId, SIZE_DAYS],
   );
@@ -260,7 +260,7 @@ async function estimateFits(db: Db, orgId: string): Promise<EstimateFit[]> {
     `select ${SCOPE} as scope, k.address, k.name, count(*)::int as scored, percentile_cont(0.5) within group (order by r.ratio) as ratio,
             (array_agg(i.key || ' ' || r.ratio order by r.ratio desc, i.key))[1:5] as worst
        from items i join item_kinds k on k.id = i.kind_id cross join lateral (${ITEM_TIME_SQL('i')}) r
-      where i.org_id = $1 and i.class = 'done' and i.runs > 0 and r.ratio is not null and i.state_since > now() - make_interval(days => $2) and ${inService('i.workspace_id')}
+      where i.org_id = $1 and i.class = 'done' and r.ratio is not null and i.state_since > now() - make_interval(days => $2) and ${inService('i.workspace_id')}
       group by 1, 2, 3 order by 2`,
     [orgId, SIZE_DAYS],
   );

@@ -10,7 +10,9 @@
  * played by itself. Anything else is played in the whole open plan of that
  * moment, since other work takes the lanes it waits for. The work stands
  * in the order its plan and place gave it, without the order the lineup
- * adds. The forecast job plays a few at a time.
+ * adds. Work copied from another tracker stands as its tracker's history
+ * says it did, on that tracker's days (moves.ts). The forecast job plays a
+ * few at a time.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -22,7 +24,9 @@ import { fold, type EventData, type ItemEvent, type ItemState } from '../trackin
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import { firstAt } from '../models/event-tallies.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, sizeWeight, type Flow, type ItemLog } from './flow.ts';
+import { epicsOf, growthAt, type Epic } from './growth.ts';
 import { HOLD_DAYS } from './holds.ts';
+import { BEGAN, STATUS_MOVES } from './moves.ts';
 import { NOT_WORK } from './not-work.ts';
 import { flowLogs, OUTSIDE, scopeOf, statedCapacity, statedHours } from './plan.ts';
 import { ownersOf, type Owners } from '../scopes/owning.ts';
@@ -30,7 +34,7 @@ import { simulate, type Plan, type PlanItem, type PlanMilestone } from './simula
 import { linesOf, stepRuns, stepTimesAt, type StepRun } from './steps.ts';
 
 /** How forecasts are played now. Raise it when the simulation or this file changes what a forecast says: every kept one is played again. */
-export const REPLAY_HOW = 3;
+export const REPLAY_HOW = 4;
 /** How far back work may have begun and still be played: a long piece of work whose line falls in the window began well before it. */
 export const REPLAY_DAYS = HOLD_DAYS * 2;
 /** How many forecasts one run plays; the rest wait for the next run, which it asks for. */
@@ -45,15 +49,14 @@ interface Due {
 
 /** The work and the milestones that began with no forecast played yet, newest first. */
 async function due(db: Db, orgId: string, now: Date): Promise<Due[]> {
-  const begun = (item: string): string => `(select min(e.at) from item_events e where e.item_id = ${item} and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress')`;
   return db.query<Due>(
     `select x.id, x.at from (
        select i.id, case when coalesce(k.root, '') = 'milestone'
-           then (select min(greatest(t.linked, t.began)) from (select ${begun('l.item_id')} as began, (select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = 'toward' and e.data ->> 'target' = i.id) as linked
-                   from item_links l where l.rel = 'toward' and l.target = i.id) t where t.began is not null and t.linked is not null)
-           else ${begun('i.id')} end as at
+           then (select min(greatest(t.linked, t.began)) from (select ${BEGAN('c')} as began, (select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = 'toward' and e.data ->> 'target' = i.id) as linked
+                   from item_links l join items c on c.id = l.item_id where l.rel = 'toward' and l.target = i.id) t where t.began is not null and t.linked is not null)
+           else ${BEGAN('i')} end as at
          from items i join item_kinds k on k.id = i.kind_id
-        where i.org_id = $1 and (coalesce(k.root, '') = 'milestone' or coalesce(k.root, '') <> all($2::text[])) and i.updated_at > $3 and ${inService('i.workspace_id')}
+        where i.org_id = $1 and (coalesce(k.root, '') = 'milestone' or coalesce(k.root, '') <> all($2::text[])) and i.updated_at > $3 and (i.state_since > $3 or coalesce(k.root, '') = 'milestone') and ${inService('i.workspace_id')}
           and not exists (select 1 from forecast_replays r where r.item_id = i.id and r.how = $4)) x
       where x.at > $3 and x.at <= $5 order by x.at desc limit $6`,
     [orgId, [...NOT_WORK], new Date(now.getTime() - REPLAY_DAYS * DAY), REPLAY_HOW, now, REPLAYS_A_RUN + 1],
@@ -69,40 +72,79 @@ interface Past {
   readonly capacity: ReadonlyMap<string, number>;
   /** Which scope owns each piece of work, by the tree as it is now. */
   readonly owners: Owners;
+  readonly epics: readonly Epic[];
   readonly kinds: ReadonlyMap<string, { readonly address: string; readonly definition: KindDef; readonly root: string }>;
 }
 
 /** The flow as it was measured at a moment: the window up to it, from the moves made by then. */
 function flowAt(past: Past, at: Date): Flow {
   const t = at.getTime();
-  const days = past.first === undefined ? FLOW_WINDOW_DAYS : Math.min(FLOW_WINDOW_DAYS, Math.max(1, Math.ceil((t - past.first) / DAY)));
+  const known = past.first === undefined ? FLOW_WINDOW_DAYS : Math.min(FLOW_WINDOW_DAYS, Math.max(1, Math.ceil((t - past.first) / DAY)));
   const upTo = past.logs.map((l) => ({ ...l, events: l.events.filter((e) => Date.parse(e.at) <= t) })).filter((l) => l.events.length > 0);
-  return measureFlow(upTo, at.toISOString(), days);
+  return measureFlow(upTo, at.toISOString(), FLOW_WINDOW_DAYS, known);
 }
 
 /** What the replay folds of an item: what makes, moves, links, orders, owns, and labels it. */
 const FOLDED = ['created', 'moved', 'mirrored', 'changed', 'linked', 'unlinked', 'assigned', 'scoped', 'placed', 'planned', 'rekinded', 'restated', 'relabeled', 'relocated', 'split', 'merged', 'discarded', 'restored'];
 
 /** The events of these items up to a moment, in the order they happened. */
-async function eventsOf(db: Db, ids: readonly string[], until: Date): Promise<ItemEvent[]> {
+async function eventsOf(db: Db, ids: readonly string[], until: Date, kinds: Past['kinds']): Promise<ItemEvent[]> {
   const rows = await db.query<{ position: string; id: string; item_id: string; at: Date; data: EventData; by: ItemEvent['by'] }>(
-    'select e.position, e.id, e.item_id, e.at, e.data, e.actor_kind as by from item_events e where e.item_id = any($1::text[]) and e.type = any($2::text[]) and e.at <= $3 order by e.at, e.position',
-    [ids, FOLDED, until],
+    `select e.position, e.id, e.item_id, e.at, e.data, e.actor_kind as by from item_events e where e.item_id = any($1::text[]) and e.type = any($2::text[])
+     union all select e.position, e.id || ':history', e.item_id, (e.data -> 'said' ->> 'at')::timestamptz, jsonb_build_object('type', 'mirrored', 'at', e.data -> 'said' ->> 'at', 'state', h.state, 'class', h.class), e.actor_kind
+       from item_events e join items i on i.id = e.item_id ${STATUS_MOVES('i.kind_id')} where e.item_id = any($1::text[]) and e.type = 'tracked'
+     order by at, position`,
+    [ids, FOLDED],
   );
-  return rows.map((r) => ({ position: Number(r.position), id: r.id, itemId: r.item_id, at: new Date(r.at).toISOString(), data: r.data, ...(r.by ? { by: r.by } : {}) }));
+  const events = rows.map((r) => ({ position: Number(r.position), id: r.id, itemId: r.item_id, at: new Date(r.at).toISOString(), data: r.data, ...(r.by ? { by: r.by } : {}) }));
+  const end = until.toISOString();
+  return asTracked(events, kinds).filter((e) => e.at <= end);
 }
+
+/**
+ * Events with each item copied from another tracker put back on that
+ * tracker's days: it was made when it was opened there, in its kind's first
+ * state, moved as its history says, and sat under its parent from the start.
+ * With no history it stood so until the day it closed, or was copied.
+ */
+function asTracked(events: readonly ItemEvent[], kinds: Past['kinds']): ItemEvent[] {
+  const copied = new Map(events.flatMap((e) => (e.data.type === 'created' && e.data.imported ? [[e.itemId, e.data] as const] : [])));
+  if (!copied.size) return [...events];
+  const known = new Set(events.flatMap((e) => (e.id.endsWith(':history') ? [e.itemId] : [])));
+  return events
+    .flatMap((e): ItemEvent[] => {
+      const made = copied.get(e.itemId);
+      if (!made) return [e];
+      const opened = new Date(made.imported!.opened).toISOString();
+      if (e.data.type === 'linked' && e.data.rel === 'part-of') return [{ ...e, at: opened }];
+      if (e.data.type === 'mirrored') return [{ ...e, at: new Date(e.data.at).toISOString() }];
+      if (e.data.type !== 'created') return [e];
+      const first = kinds.get(made.kindId)?.definition.states[0];
+      if (!first || e.data.class === 'not-started') return [{ ...e, at: opened }];
+      const opens: ItemEvent = { ...e, at: opened, data: { ...e.data, state: first.id, class: first.class } };
+      const stood = new Date((e.data.class === 'in-progress' ? undefined : made.imported!.closed) ?? e.at).toISOString();
+      return known.has(e.itemId) ? [opens] : [opens, { ...e, id: `${e.id}:stood`, at: stood, data: { type: 'mirrored', at: stood, state: e.data.state, class: e.data.class } }];
+    })
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.data.type === 'created' ? -1 : b.data.type === 'created' ? 1 : a.position - b.position));
+}
+
+/** The events that move an item into a class. */
+const MOVES: ReadonlySet<string> = new Set(['created', 'moved', 'mirrored', 'rekinded', 'restated']);
 
 /** Items as they stand after some of their events, and when each first got under way. */
 class Standing {
   readonly items = new Map<string, ItemState>();
   readonly began = new Map<string, string>();
+  /** The items copied from another tracker. */
+  readonly copied = new Set<string>();
   constructor(private readonly orgId: string) {}
   take(e: ItemEvent): void {
     const before = this.items.get(e.itemId);
     if ((e.data.type === 'created') === (before !== undefined)) return;
     const s = fold(before, e, this.orgId);
     this.items.set(e.itemId, s);
-    if ((e.data.type === 'created' || e.data.type === 'moved') && s.class === 'in-progress' && !this.began.has(s.id)) this.began.set(s.id, e.at);
+    if (e.data.type === 'created' && e.data.imported) this.copied.add(s.id);
+    if (MOVES.has(e.data.type) && s.class === 'in-progress' && !this.began.has(s.id)) this.began.set(s.id, e.at);
   }
 }
 
@@ -141,6 +183,7 @@ function planAt(past: Past, stand: Standing, today: string): Plan {
       kind: k.address,
       owner: s.owner ? `${s.owner.kind}:${s.owner.id}` : null,
       ...scopeOf(past.owners, { scope: s.scope, workspace_id: s.workspaceId, owner_kind: s.owner?.kind ?? null, owner_id: s.owner?.id ?? null }),
+      ...(stand.copied.has(s.id) ? { copied: true } : {}),
       class: s.class as PlanItem['class'],
       ...(s.class === 'in-progress' && stand.began.has(s.id) ? { started: stand.began.get(s.id)! } : {}),
       waits: s.links.filter((l) => l.rel === 'waits-on' && !OUTSIDE.test(l.target)).map((l) => l.target),
@@ -183,20 +226,22 @@ export async function playForecasts(db: Db, orgId: string, now = new Date()): Pr
   const [from, until] = [want[0]!.at, want.at(-1)!.at];
   const lines = await linesOf(db, orgId);
   const first = (await maybe<{ at: Date | null }>(db, `select ${firstAt('$1')} as at`, [orgId]))?.at;
+  const owners = await ownersOf(db, orgId);
   const past: Past = {
     logs: await flowLogs(db, orgId, now, FLOW_WINDOW_DAYS + Math.ceil((now.getTime() - from.getTime()) / DAY)),
     first: first ? new Date(first).getTime() : undefined,
     lines,
     runs: await stepRuns(db, lines),
     capacity: await statedCapacity(db, orgId),
-    owners: await ownersOf(db, orgId),
+    owners,
+    epics: await epicsOf(db, orgId, owners),
     kinds: new Map((await db.query<{ id: string; address: string; definition: KindDef; root: string | null }>('select id, address, definition, root from item_kinds where org_id = $1', [orgId])).map((k) => [k.id, { address: k.address, definition: k.definition, root: k.root ?? '' }])),
   };
   // Work with no wait and nothing under it by then reads its own events alone; the rest reads everything that was open.
   const ids = want.map((d) => d.id);
   const above = new Set((await db.query<{ target: string }>("select distinct target from item_links where rel in ('part-of', 'toward') and target = any($1::text[])", [ids])).map((r) => r.target));
   const own = new Map<string, ItemEvent[]>();
-  for (const e of await eventsOf(db, ids, until)) (own.get(e.itemId) ?? own.set(e.itemId, []).get(e.itemId)!).push(e);
+  for (const e of await eventsOf(db, ids, until, past.kinds)) (own.get(e.itemId) ?? own.set(e.itemId, []).get(e.itemId)!).push(e);
   const alone = new Map<string, Standing>();
   for (const d of want) {
     if (above.has(d.id)) continue;
@@ -206,7 +251,7 @@ export async function playForecasts(db: Db, orgId: string, now = new Date()): Pr
   }
   const whole = want.filter((d) => !alone.has(d.id));
   const events = whole.length
-    ? await eventsOf(db, (await db.query<{ id: string }>("select id from items where org_id = $1 and created_at <= $2 and (class in ('not-started', 'in-progress') or updated_at >= $3)", [orgId, until, whole[0]!.at])).map((r) => r.id), until)
+    ? await eventsOf(db, (await db.query<{ id: string }>("select id from items where org_id = $1 and created_at <= $2 and (class in ('not-started', 'in-progress') or state_since >= $3)", [orgId, until, whole[0]!.at])).map((r) => r.id), until, past.kinds)
     : [];
   const all = new Standing(orgId);
   let next = 0;
@@ -221,14 +266,15 @@ export async function playForecasts(db: Db, orgId: string, now = new Date()): Pr
     }
     const plan = planAt(past, stand, dayOf(d.at));
     const steps = new Map([...stepTimesAt(past.runs, d.at)].map(([id, samples]) => [id, { key: id, samples }]));
-    const fc = simulate(plan, flowAt(past, d.at), { capacity: past.capacity, ...(await statedHours(db, orgId, d.at)), steps });
+    const fc = simulate(plan, flowAt(past, d.at), { capacity: past.capacity, ...(await statedHours(db, orgId, d.at)), steps, growth: growthAt(past.epics, d.at.getTime()), only: d.id });
     const p85 = (fc.items[d.id] ?? fc.milestones[d.id])?.p85 ?? null;
     const waits = Object.fromEntries([...waitedOn(plan, d.id)].flatMap((w) => (fc.items[w] ? [[w, fc.items[w]!.p85]] : [])));
+    const parts = plan.items.some((x) => x.id === d.id && x.parts.length > 0);
     came ||= p85 !== null && p85 < today;
     await db.query(
-      `insert into forecast_replays (item_id, org_id, made_at, p85, waits, how) select $1, $2, $3, $4, $5, $6 where exists (select 1 from item_rows where id = $1)
-         on conflict (item_id) do update set made_at = excluded.made_at, p85 = excluded.p85, waits = excluded.waits, how = excluded.how`,
-      [d.id, orgId, d.at, p85, JSON.stringify(waits), REPLAY_HOW],
+      `insert into forecast_replays (item_id, org_id, made_at, p85, waits, parts, how) select $1, $2, $3, $4, $5, $6, $7 where exists (select 1 from item_rows where id = $1)
+         on conflict (item_id) do update set made_at = excluded.made_at, p85 = excluded.p85, waits = excluded.waits, parts = excluded.parts, how = excluded.how`,
+      [d.id, orgId, d.at, p85, JSON.stringify(waits), parts, REPLAY_HOW],
     );
   }
   return { played: want.length, more: found.length > want.length, came };
