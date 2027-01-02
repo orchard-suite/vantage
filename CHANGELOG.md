@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.201.0](https://github.com/orchard-suite/vantage/compare/v11.200.0...v11.201.0) (2027-01-02)
+
+### Features
+
+* **vantage:** answer a new question at once from the help pages ([2a168cd](https://github.com/orchard-suite/vantage/commit/2a168cd165ad184cba3e4eae5378b852f58f2bda))
+
 ## [11.200.0](https://github.com/orchard-suite/vantage/compare/v11.199.0...v11.200.0) (2027-01-02)
 
 ### Features
