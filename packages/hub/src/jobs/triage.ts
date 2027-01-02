@@ -17,6 +17,7 @@ import { maybe } from '../db/db.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
 import { itemTransaction } from '../tracking/feed.ts';
 import { classOf, kindById, type KindDef } from '../tracking/kinds.ts';
+import { holdingAsk } from '../tracking/question-shape.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import type { Principal } from '../auth/principal.ts';
 import { liveWorkspace } from '../in-service.ts';
@@ -77,7 +78,7 @@ export async function sendToJob(db: Db, orgId: string, itemId: string, act: JobA
 export async function itemsWithJob(db: Db, workspaceId: string, act: JobAct): Promise<{ id: string; key: string }[]> {
   return db.query<{ id: string; key: string }>(
     `select i.id, i.key from items i join item_kinds k on k.id = i.kind_id
-      where i.workspace_id = $1 and i.class = 'not-started' and jsonb_array_length(i.questions) = 0
+      where i.workspace_id = $1 and i.class = 'not-started' and not ${holdingAsk('i')}
         and exists (select 1 from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state and s ->> 'job' = $2)
       order by i.created_at`,
     [workspaceId, act],

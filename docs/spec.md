@@ -5549,6 +5549,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it: a public line says where it went and why, its askers and its
   history go with it, and it is new there, with that space's type, owner,
   triage, and targets. No request is declined for being in the wrong place.
+- **Answers from the help pages** (VAN-3155 point 6). A type whose nature
+  is a question may say `answers: true`. The triage job then answers a new
+  one with one public note (`tracking/help-answer.ts`) that names one to
+  three help pages and the words on each that answer. The hub reads the
+  pages as the asker, refuses a page they may not read and words a page
+  does not hold, links each page, and shows the note as Vantage's. The
+  request goes back to `new` and waits on its team; the askers are asked
+  whether it solved it, and only a yes resolves it and meets the first
+  answer target. It answers once. Where no page answers, no public note is
+  written, and a person's answer that links no help page raises one
+  insight on the space for each thing asked (`insights/help-gaps.ts`).
 - **Help pages, and what answers a request.** A space's owner or a
   Platform admin names one document of the space in `settings.help`
   (VAN-3155 point 6), kept by its id. Whoever may file in the space
@@ -7784,7 +7795,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker, fits it to the roadmap, or hands it back
   with what it needs. For a request filed with no type, as mail is, it
   also fills the labels that type asks, from the request's own words
-  (VAN-3163). The hub makes up no value for mail, and one the words do
+  (VAN-3163). It answers a question of a type that takes answers from the
+  space's help pages first, and then does nothing more with it. The hub makes up no value for mail, and one the words do
   not say stays blank. Such a request needs a look while a label its type
   asks is blank: a fact read from the labels, never a state and never
   stored. A person fills the blank on the request page, the last one

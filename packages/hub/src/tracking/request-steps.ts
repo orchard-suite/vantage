@@ -38,7 +38,7 @@ export interface StepInput {
   readonly asked?: boolean;
   readonly line?: NoticeInput['line'];
   readonly shipped?: NoticeInput['shipped'];
-  /** The question whether it is solved that this move puts to the follower. */
+  /** The question whether it is solved that this event puts to the follower. */
   readonly solves?: string;
 }
 
@@ -54,6 +54,7 @@ export function stepOf(x: StepInput): Step | undefined {
     case 'moved':
       return moved(x, data);
     case 'noted':
+      if (data.answer) return { title: `${after.key} has an answer: ${clip(after.title, 120)}`, text: clip(`${notePart(data)}${x.solves ? ` ${SOLVED_HEAD}` : ''}`), ...(x.solves ? { solves: x.solves } : {}) };
       return { title: on(who === ASKER || who === ALSO_ASKED ? 'wrote' : 'replied'), text: clip(notePart(data)) };
     case 'asked':
       return { title: on(x.asked ? 'asks you' : 'asked a question'), text: clip(data.text), once: `asked:${data.id}`, ...(x.asked ? { ask: itemAsk(after, { ...data, agent: null, run: null }) } : {}) };

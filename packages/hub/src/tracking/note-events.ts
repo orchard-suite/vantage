@@ -18,6 +18,13 @@ export interface SentTo {
   readonly to: string;
 }
 
+/** A help page an answer rests on: its address and title, and the words of it that answer. The public log leaves the quote out. */
+export interface AnswerPage {
+  readonly page: string;
+  readonly title: string;
+  readonly quote?: string;
+}
+
 export type NoteEvent =
   /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
   | {
@@ -31,6 +38,8 @@ export type NoteEvent =
       /** Which readers see it; the team when absent, as on every note from before VAN-3155. */
       readonly audience?: Audience;
       readonly files?: readonly NoteFile[];
+      /** Vantage answered the request with it, from these help pages and nothing else (VAN-3155 point 6): always public, and at most one on a request. */
+      readonly answer?: readonly AnswerPage[];
       /** The note or question it answers, by its event's position: always the one that began the thread. */
       readonly re?: number;
       /** The earlier note whose place it takes: that one leaves the notes, and the history keeps it. */

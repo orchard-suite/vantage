@@ -104,7 +104,7 @@ async function nearTo(ctx: AppContext, p: Principal, ws: { readonly id: string; 
   return { pages: closest(asked, pages.map((it) => ({ it, says: it.says })), MOST).map(bare), requests };
 }
 
-const bare = ({ says: _, ...page }: SaidPage): HelpPage => page;
+const bare = ({ says: _, text: _text, ...page }: SaidPage): HelpPage => page;
 
 interface Row {
   readonly key: string;

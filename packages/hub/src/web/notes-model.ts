@@ -22,9 +22,9 @@ import type { AgentTurns } from './item-turns.ts';
 import { ANSWER_MAX, headline } from './note-head.ts';
 import { nameOf } from './people.ts';
 
-/** Who wrote something: a person, an agent, the hub on proof or by a rule, or a person in the tracker the work came from. */
+/** Who wrote something: a person, an agent, the hub on proof, by a rule, or from the help pages, or a person in the tracker the work came from. */
 export interface NoteWriter {
-  readonly by: 'person' | 'agent' | 'proof' | 'rule' | 'tracker';
+  readonly by: 'person' | 'agent' | 'proof' | 'rule' | 'help' | 'tracker';
   /** The person's address, the agent's label, or the tracker: what its face draws. */
   readonly who: string;
   /** The name it goes by: You for the reader. */

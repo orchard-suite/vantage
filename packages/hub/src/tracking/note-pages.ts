@@ -40,6 +40,7 @@ async function publicNames(ctx: AppContext, f: Found, events: readonly PublicEve
   return {
     who: (e) => {
       const x = by.get(e.position)!;
+      if (x.data.type === 'noted' && x.data.answer) return 'the hub, from the help pages';
       return actingText(actor(x) ?? 'the hub', x.agent ? 'an agent' : undefined);
     },
     waits: (t) => (t.waits?.on === 'people' || t.waits?.on === 'answer' ? 'you' : t.waits?.on === 'agent' ? 'an agent' : 'an answer'),
@@ -57,6 +58,7 @@ async function teamNames(ctx: AppContext, threads: readonly Thread[]): Promise<N
   ]);
   return {
     who: (e) => {
+      if (e.data.type === 'noted' && e.data.answer) return `the hub, from the help pages ${e.data.answer.map((x) => x.page).join(', ')}`;
       if (e.data.type === 'noted' && e.data.outside) return `${e.data.outside} by email`;
       // A note an import brought across is its writer's there; the importer is only who carried it.
       const said = e.data.type === 'noted' ? e.data.said : undefined;

@@ -65,6 +65,7 @@ Ask your agent to do it. Tell it these things about each type:
 | What the form should ask | Those boxes show when someone picks it, and no others |
 | Who owns it | New requests of this type go to that person or team |
 | Who must approve it | The team cannot accept one until they all say yes. See [requests that need a yes first](#approvers) |
+| If Vantage may answer it | Only for a question. Vantage answers a new one from your [help pages](#answers-by-itself), when one of them has the answer |
 | If it is open or private | Everyone who can ask here can read an open one. If you do not say, it is private. See [who can read a request](view:work-the-desk#who-reads) |
 
 A type with its own questions looks like this to the person who asks:
@@ -91,6 +92,33 @@ From then on:
 The space's owner and Platform admins can change it. Pick **None** to stop. The document stays where it is, and people outside the space can no longer open it.
 
 Give each page a title in the words people use when they ask, such as "When a delivery is late". The form looks at the title first, then at the headings, then at the rest.
+
+### Let Vantage answer from your help pages {#answers-by-itself}
+
+Someone asks a question at night, and the answer is on one of your help pages. Vantage can send it to them at once. Nobody on your team has to be there.
+
+1. Write your help pages, and name them as above.
+2. Turn on the [triage job](view:desk-with-sprout#triage-job). It is the one that reads each new request.
+3. Ask your agent: "Let Vantage answer our questions from the help pages." It changes the type of request for you. You can turn it on for each type that is a question.
+
+What happens with each new question of that type:
+
+| Your help pages | What Vantage does |
+|---|---|
+| One of them has the answer | It writes one reply, with a link to the page. The person gets it by email, and is asked if it solved their question |
+| None of them has the answer | It writes nothing to the person. The request waits for your team, as always |
+
+![A question that Vantage answered from a help page, as the person who asked sees it](pictures/request-answered.webp)
+
+**The request stays open.** It waits in **New** until the person says the answer solved it, or someone on your team takes it. If they say no, your team is told, and a person answers.
+
+**It uses your help pages and nothing else.** It never uses your team's notes or another request. It never answers a problem or a change.
+
+**It answers once.** After that, a person does.
+
+Did a person have to answer a question, because no help page had the answer? Then your space gets [one card](view:insights) that says which page to write. Write the page, and send it to the person as a reply. The card closes by itself.
+
+To stop, ask your agent to turn it off for that type.
 
 ## Take requests by email {#by-email}
 

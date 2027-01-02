@@ -91,7 +91,7 @@ import { seedLinks } from './preview-seed-links.ts';
 import { seedBoard } from './preview-seed-board.ts';
 import { MAIL_ENV, mailEndpoint, seedSentNote } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
-import { seedServiceDesk } from './preview-seed-service-desk.ts';
+import { seedHelpAnswer, seedServiceDesk } from './preview-seed-service-desk.ts';
 import { seedSupport } from './preview-seed-support.ts';
 import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
 import { createHubApp, sproutParts } from '../packages/hub/src/web/app.ts';
@@ -545,6 +545,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // Last of all: their items take numbers after every one a picture names.
   await seedCrossing(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedEpicPlan(t, (h, m, path, b) => call(t, h, m, path, b), ada, epics);
+  await seedHelpAnswer((h, m, path, b) => call(t, h, m, path, b), dee, triage('run-help'));
   return stage;
 }
 

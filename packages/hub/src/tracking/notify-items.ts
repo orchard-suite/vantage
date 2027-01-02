@@ -38,11 +38,11 @@ import { noteAnchor } from './note-events.ts';
 import { inThread, mentionedIn } from './note-names.ts';
 import { shippedNotices, type FollowedRequest } from './request-steps.ts';
 import { waitsOnWork } from './request-work.ts';
-import { asksSolved, plainSolved, solvedWith } from './solved.ts';
+import { answersItself, asksSolved, plainSolved, solvedWith } from './solved.ts';
 import { solvedLinks } from './solved-link.ts';
 import { unfollowLink } from './unfollow.ts';
 import { quietSpaces, readersNotices, wholeAmong } from './public-notices.ts';
-import type { Actor } from './store.ts';
+import { HUB, type Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
 import { inService } from '../in-service.ts';
 
@@ -118,9 +118,9 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
   try {
     const names = new Map<Actor, Awaited<ReturnType<typeof actorNamed>>>();
     for (const a of appended) {
-      // Whether a request is solved is asked in the notice that says it is resolved, and a no is told by the move it makes.
-      if (plainSolved(a.before, a.data) || (asksSolved(a) && a.after.class === 'done')) continue;
-      const by = a.actor ?? actor;
+      // Whether a request is solved is asked in the notice that says it is resolved or answered, and a no is told by the move it makes.
+      if (plainSolved(a.before, a.data) || (asksSolved(a) && (a.after.class === 'done' || (a.data.type === 'asked' && a.data.helped)))) continue;
+      const by = answersItself(a) ? HUB : (a.actor ?? actor);
       const named = names.get(by) ?? names.set(by, await actorNamed(ctx.db, a.after.orgId, by)).get(by)!;
       const kind = await kindById(ctx.db, a.after.kindId);
       if (!kind) continue;

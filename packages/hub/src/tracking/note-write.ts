@@ -14,6 +14,7 @@ import { findReadable, requireAuthorOrAsker, requireMayReply, type Found } from 
 import type { Audience, NoteFile } from './audience.ts';
 import { audienceOf } from './audience-rule.ts';
 import { embeddedIn } from './file-names.ts';
+import { answerFrom, answerMoves, type AnswerFrom } from './help-answer.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { addressesFor, keepMails } from './note-mail.ts';
 import { filesOf } from './item-pages.ts';
@@ -43,6 +44,8 @@ export interface NoteInput {
   readonly reader?: 'person' | 'agent' | undefined;
   /** People outside the request it is sent to by mail, each by address or by their id here (VAN-3155 point 10): it stays a note for the team. */
   readonly sendTo?: readonly string[] | undefined;
+  /** It answers the request from the space's help pages (VAN-3155 point 6): each page it rests on, and the words on it that answer. */
+  readonly answerFrom?: readonly AnswerFrom[] | undefined;
   /** On a service desk's ticket: what the desk does next, and by when. */
   readonly then?: Then | undefined;
   /** The journal wrote it from a day that names the item by key. */
@@ -75,8 +78,11 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   if (input.replied) requireMayReply(f);
   else requireAuthorOrAsker(f);
   const { from, to } = input;
-  const t = text.trim();
-  if (!t) throw badRequest('a note has text');
+  const words = text.trim();
+  if (!words) throw badRequest('a note has text');
+  if (input.answerFrom && (input.audience === 'team' || to !== undefined || from !== undefined || input.sendTo?.length || input.replyTo !== undefined || input.replaces !== undefined)) throw badRequest('an answer from the help pages is a public note by itself: leave out to, from, send_to, reply_to, replaces, and an audience of team');
+  const answered = input.answerFrom && (await answerFrom(ctx, p, f, input.answerFrom, words));
+  const t = answered?.text ?? words;
   if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   if (from !== undefined && !/^https?:\/\/\S{1,2000}$/.test(from)) throw badRequest('from is the link to where the note came from, an http or https URL');
   if (from && !input.dayOwn && rootOf(f.kind.definition) === 'goal' && (await dayNames(ctx, p.orgId, from, f.item.key))) return { status: 'unchanged', line: `${f.item.key}: the day names it by key, so its own note stands; nothing noted`, key: f.item.key };
@@ -86,7 +92,7 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   if (mails.length && input.audience === 'public') throw badRequest('a note sent by mail to people outside the request is for the team; leave audience out');
   if (mails.length && (to !== undefined || from !== undefined)) throw badRequest('a note sent by mail goes to people; leave to and from out');
   // The asker never sees a note sent to others, whoever wrote it.
-  const audience = mails.length ? 'team' : audienceOf(f, p, input.audience);
+  const audience = mails.length ? 'team' : audienceOf(f, p, answered ? 'public' : input.audience);
   const named = await filesNamed(ctx.db, ctx, f, [...new Set(input.files ?? [])]);
   // A file its words embed is one it speaks of, so whoever reads the note sees the picture.
   const files = [...named, ...(await embedsOf(ctx, f, t)).filter((x) => !named.some((n) => n.id === x.id))];
@@ -104,6 +110,7 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
     const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
     const who = audience === undefined ? '' : audience === 'public' ? ', public: whoever reads it in public reads this too' : `, for the team${sent.length ? `, by mail to ${mails.join(', ')}` : ''}`;
     const after = beside(before!);
-    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(input.reader ? { reader: input.reader } : {}), ...(audience === 'public' ? { audience } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }, ...after.events], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}${after.said}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    const then = answered && (await answerMoves(tx, f, before!));
+    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(input.reader ? { reader: input.reader } : {}), ...(audience === 'public' ? { audience } : {}), ...(answered ? { answer: answered.pages } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }, ...(then?.events ?? []), ...after.events], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}${then?.said ?? ''}${after.said}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }

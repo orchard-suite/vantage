@@ -2620,6 +2620,11 @@
     "width": 956,
     "height": 292
   },
+  "pictures/request-answered.webp": {
+    "look": "8006060080008888",
+    "width": 956,
+    "height": 727
+  },
   "pictures/request-approve.webp": {
     "look": "800e8696808080c0",
     "width": 956,

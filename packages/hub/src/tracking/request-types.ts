@@ -24,6 +24,8 @@ export interface RequestType {
   readonly approvers?: readonly string[];
   /** Its requests are open; private when absent. */
   readonly open?: true;
+  /** The triage job answers a new one from the space's help pages, where one does (VAN-3155 point 6). */
+  readonly answers?: true;
   /** Accepting one starts an action in the catalog that does the work (VAN-3163 point 6). Which action is the catalog's to say. */
   readonly fulfilledBy?: 'action';
 }
@@ -36,7 +38,7 @@ export function layTypes(k: Block, root: string | undefined, base: readonly Requ
   if (k.types) {
     if (root !== 'request') throw badRequest(`kind ${k.name} lists types, which only a kind built on request takes (guide#types-of-request)`);
     if (own) throw badRequest(`kind ${k.name} lists its types and a label named type; leave the label out, its values are the types' names`);
-    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: t.approvers } : {}), ...(t.open ? { open: true as const } : {}), ...(t.fulfilled_by ? { fulfilledBy: t.fulfilled_by } : {}) }));
+    return k.types.map((t) => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: t.asks ?? [], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: t.approvers } : {}), ...(t.open ? { open: true as const } : {}), ...(t.answers ? { answers: true as const } : {}), ...(t.fulfilled_by ? { fulfilledBy: t.fulfilled_by } : {}) }));
   }
   if (!own || !base) return base;
   // A type label written before types were a list: a value its base knows is that type, and any other is weighed, as a change is.
@@ -78,6 +80,7 @@ export function checkTypes(def: KindDef): void {
     if (new Set(t.asks).size !== t.asks.length) throw badRequest(`type ${t.name} asks a label twice`);
     const owed = def.labels.filter((l) => l.required && l.name !== 'type' && !t.asks.includes(l.name)).map((l) => l.name);
     if (owed.length) throw badRequest(`every new ${def.name} names ${owed.join(', ')}, and type ${t.name} does not ask ${owed.length === 1 ? 'it' : 'them'}, so nobody could file one; add ${owed.length === 1 ? 'it' : 'them'} to its asks`);
+    if (t.answers && t.nature !== 'question') throw badRequest(`type ${t.name} answers from the help pages, and it is a ${t.nature}; only a type whose nature is question does`);
     checkApprovers(def, t);
   }
 }
@@ -105,7 +108,7 @@ export function natureOf(def: Pick<KindDef, 'types'> | undefined, type: unknown)
 export const beforeFiling = (space: string): string => `before you file, see what already answers it, and what a filing would hear of its words; nothing is filed: vantage_find {"query": "<title>\\n\\n<body>", "in": "request/${space}"} (guide#help-pages)`;
 
 /** A type on one line of its kind's outline: what it is, what it asks, who owns it, who approves it, and whether it is open. */
-export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map((a) => (a.startsWith(APPROVER_LABEL) ? `the person named in ${a.slice(APPROVER_LABEL.length)}` : a)).join(', ')} to approve it` : ''}${t.fulfilledBy ? '; accepting one starts its action' : ''}${t.hint ? `. ${t.hint}` : ''}`;
+export const typeLine = (t: RequestType): string => `  ${t.name}${t.title ? ` "${t.title}"` : ''} (${t.nature}, ${t.open ? 'open' : 'private'}): asks ${t.asks.length ? t.asks.join(', ') : 'no labels'}${t.owner ? `; ${t.owner} owns a new one` : ''}${t.approvers ? `; waits for ${t.approvers.map((a) => (a.startsWith(APPROVER_LABEL) ? `the person named in ${a.slice(APPROVER_LABEL.length)}` : a)).join(', ')} to approve it` : ''}${t.fulfilledBy ? '; accepting one starts its action' : ''}${t.answers ? '; the triage job answers a new one from the help pages, where one does' : ''}${t.hint ? `. ${t.hint}` : ''}`;
 
 /** A kind's form in words, for an agent that files for its person: each type, then each label the types ask, with what it takes and whether a request can go without it. */
 export function formLines(def: Pick<KindDef, 'types' | 'labels'>): string[] {

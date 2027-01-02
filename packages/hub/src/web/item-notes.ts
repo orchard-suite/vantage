@@ -47,6 +47,9 @@ export interface ItemTalk {
   readonly said: ReadonlySet<number>;
 }
 
+/** Who a request's answer from the help pages is from, whoever's agent the job runs as. */
+const VANTAGE: NoteWriter = { by: 'help', who: 'Vantage', name: 'Vantage' };
+
 /** How a reader names who wrote an event, and what they may change. */
 interface Reading {
   readonly writer: (e: TalkEvent) => NoteWriter;
@@ -161,6 +164,7 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
   const writer = (e: TalkEvent): NoteWriter => {
     const from = e.data.type === 'noted' ? e.data.said : undefined;
     const tracker = tl.tracker ?? 'its tracker';
+    if (e.data.type === 'noted' && e.data.answer) return VANTAGE;
     if (e.data.type === 'noted' && e.data.outside) return { by: 'person', who: e.data.outside, name: e.actorId === p.userId ? 'You' : outsideName(e.data.outside) };
     if (from) return { by: 'tracker', who: tracker, name: from.by === p.userId ? 'You' : from.by ? nameOf(names.get(from.by) ?? from.name) : from.name, from: trackerName(tracker) };
     if (e.agentId) {
@@ -208,6 +212,7 @@ export async function publicTalkOf(ctx: AppContext, p: Principal, f: Found, stre
   const labels = new Map(await people(ctx, tokensIn(threads).filter((x) => !x.includes('@'))));
   const writer = (e: TalkEvent): NoteWriter => {
     const x = by.get(e.position)!;
+    if (x.data.type === 'noted' && x.data.answer) return VANTAGE;
     if (x.agent) return { by: 'agent', who: 'An agent', name: 'An agent', shown: { label: 'An agent' } };
     const name = who(x);
     if (name === null) return { by: 'proof', who: 'Vantage', name: 'Vantage' };
