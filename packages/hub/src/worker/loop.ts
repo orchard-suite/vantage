@@ -24,6 +24,7 @@ import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { rulePass, runScheduled } from '../tracking/rule-pass.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
 import { bringOwn } from '../service-desk/mail-bring.ts';
+import { fileAnswered } from '../events/held-mail.ts';
 import { deskQuiet } from '../service-desk/quiet.ts';
 import { targetNotice } from '../tracking/target-notices.ts';
 import { queueTargets } from '../tracking/target-queue.ts';
@@ -288,6 +289,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     // A request's target runs low or has passed, or every open request's next moment is set again (VAN-3155 point 16).
     if (job.kind === 'target-notice') return targetNotice(ctx, job.org_id, job.payload);
     if (job.kind === 'desk-quiet') return Promise.all([deskQuiet(ctx, job.org_id), bringOwn(ctx, job.org_id)]);
+    // Mail held for its space: what the catalog did not answer for, and what a team member tied (VAN-3163 point 2).
+    if (job.kind === 'held-mail') return fileAnswered(ctx, job.org_id);
     if (job.kind === 'run-notice') return runNotice(ctx, job.org_id, job.payload);
     // A cap that names what ends it lifts once that ends (VAN-3173).
     if (job.kind === 'steering-lift') return liftEnded(ctx, job.org_id);

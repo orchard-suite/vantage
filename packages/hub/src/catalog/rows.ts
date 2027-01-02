@@ -10,7 +10,7 @@ import { z } from 'zod';
 /** One condition, as the catalog's query keeps it. A relation's `where` reads what it reaches. */
 export interface Clause {
   readonly field: string;
-  readonly op: 'eq' | 'in' | 'contains' | 'exists';
+  readonly op: 'eq' | 'neq' | 'in' | 'contains' | 'exists';
   readonly value: string;
   readonly where?: readonly Clause[];
 }
@@ -39,8 +39,8 @@ const ask = async (call: Call, kind: string, clauses: readonly Clause[], columns
   Answer.parse(await call('POST', `/v1/query?shaped=true&limit=${more.limit}`, { sources: [{ blueprint: kind, clauses }], columns, ...(more.group ? { view: { group: [more.group] } } : {}) }));
 
 /** The kind's entities that meet every clause, each a value for each column asked for; a column the kind does not hold is undefined. */
-export async function rowsOf(call: Call, kind: string, clauses: readonly Clause[], columns: readonly string[]): Promise<readonly (readonly unknown[])[]> {
-  const got = await ask(call, kind, clauses, columns, { limit: MOST_ROWS });
+export async function rowsOf(call: Call, kind: string, clauses: readonly Clause[], columns: readonly string[], limit = MOST_ROWS): Promise<readonly (readonly unknown[])[]> {
+  const got = await ask(call, kind, clauses, columns, { limit });
   const at = got.columns ? columns.map((c) => got.columns!.findIndex((x) => x.id === c)) : columns.map((_, i) => i);
   return got.rows.map((r) => at.map((i) => (i < 0 ? undefined : r.values[i])));
 }

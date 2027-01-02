@@ -13,7 +13,9 @@ import { accessibleWorkspaces } from '../authz.ts';
 import { dayOf } from '../day.ts';
 import { mineAt, placeOf, sharedAt, viewsKept, viewsShared } from '../prefs/display.ts';
 import { readPrefs } from '../prefs/repo.ts';
+import { listedLanes } from '../catalog/lane-list.ts';
 import { declinesByLine } from '../tracking/align.ts';
+import { spaceLanes } from '../tracking/lanes.ts';
 import { isRequest } from '../tracking/risk.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { viewsIn } from '../tracking/saved-query.ts';
@@ -53,7 +55,7 @@ export interface SpaceWorkView {
   /** The space keeps no work list yet: where to make one. */
   readonly none?: { readonly href: string };
   /** The space's request kind, by its address, and the lines its declines quote: its front door stands under a list of requests (VAN-3029). */
-  readonly door?: { readonly kind: string; readonly declines: readonly DeclineLine[] };
+  readonly door?: { readonly kind: string; readonly declines: readonly DeclineLine[]; /** A list in the catalog holds a group of its askers, so mail from people no list knows may wait for its team (VAN-3163). */ readonly held?: true };
   /** The reader last had the board open, and now the list: the page remembers it. */
   readonly remember?: true;
 }
@@ -161,7 +163,7 @@ export async function spaceWorkView(ctx: AppContext, p: Principal, ws: Accessibl
     orchestrate: orchestrateOf(ws),
     ...(dept !== undefined || steer !== undefined ? { lineup: true as const } : {}),
     ...(!kinds.length && dept === undefined && steer === undefined ? { none: { href: `${baseOf(ws)}/flow/new` } } : {}),
-    ...(request ? { door: { kind: request.address, declines: declines.slice(0, 5).map((d) => ({ ref: d.ref, quote: d.quote, n: d.declines, keys: d.keys.slice(0, 6).map((key) => ({ key, href: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}` })) })) } } : {}),
+    ...(request ? { door: { kind: request.address, declines: declines.slice(0, 5).map((d) => ({ ref: d.ref, quote: d.quote, n: d.declines, keys: d.keys.slice(0, 6).map((key) => ({ key, href: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}` })) })), ...(ws.role === 'author' && listedLanes(spaceLanes(ws)).length ? { held: true as const } : {}) } } : {}),
     ...(board && namesList(ask) ? { remember: true as const } : {}),
   };
 }

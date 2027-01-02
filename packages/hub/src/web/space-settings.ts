@@ -48,6 +48,8 @@ export interface LanesModel {
   readonly owner: boolean;
   readonly own: boolean;
   readonly list: readonly LaneView[];
+  /** A list in the catalog may hold a group of it (VAN-3163). */
+  readonly lists?: true;
   /** The space is a person's own, so its one group is their manager's and nobody changes it. */
   readonly person?: true;
 }
@@ -178,6 +180,8 @@ export interface SpaceSettingsData {
   readonly paged: readonly HelpDocument[];
   /** Whether the hub takes mail at all: an admin joined it to Dispatch's mailbox. */
   readonly takesMail: boolean;
+  /** Whether a list in the catalog may hold a group: the hub takes mail, and reads a catalog (VAN-3163). */
+  readonly lists: boolean;
   /** Its builder limits, for a reader who may see them. */
   readonly builders?: BuilderLimitsModel;
   /** The live version of the space's layer of Sprout's instructions, when it has one. */
@@ -257,7 +261,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
       : {
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
-          lanes: ws.kind === 'personal' ? { owner: false, own: false, list: d.lanes, person: true as const } : { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes },
+          lanes: ws.kind === 'personal' ? { owner: false, own: false, list: d.lanes, person: true as const } : { owner, own: ws.settings['lanes'] !== undefined, list: d.lanes, ...(d.lists ? { lists: true as const } : {}) },
           ...(ws.kind !== 'personal' && d.setup.some((k) => k.door) ? { help: { owner, ...(d.help ? { now: { ...d.help, href: `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.help.slug)}` } } : {}), from: d.paged } } : {}),
           ...(d.takesMail && ws.kind === 'team' && d.setup.some((k) => k.door) ? { mail: { owner, ...(typeof ws.settings['mail'] === 'string' ? { now: ws.settings['mail'] } : {}) } } : {}),
           ...(d.builders ? { builders: d.builders } : {}),

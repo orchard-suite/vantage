@@ -24,6 +24,7 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 import { nameOf } from '../lib/people.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
+import { ThingLink } from './catalog-link.tsx';
 import { ProseBlock } from './desk-marks.tsx';
 import { StepsCard } from './play-steps.tsx';
 import { Due, useMinute } from './service-desk.tsx';
@@ -470,6 +471,16 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
               {m.asks.map((q) => (
                 <p key={q}>
                   <a href={m.all}>{q}</a>
+                </p>
+              ))}
+            </section>
+          ) : null}
+          {m.about.length ? (
+            <section className="tk-card">
+              <h2>This is about</h2>
+              {m.about.map((t) => (
+                <p key={t.href}>
+                  <ThingLink href={t.href} text={t.key} />
                 </p>
               ))}
             </section>

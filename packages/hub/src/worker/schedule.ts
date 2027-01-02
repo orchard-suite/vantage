@@ -16,6 +16,7 @@ import type { AppContext } from '../context.ts';
 import { placeUnplaced } from '../tracking/spend-place.ts';
 import { dueDropOrgs } from '../tracking/step-secret.ts';
 import { cronMatches, cronProblem, minuteKey, parseCron } from './cron.ts';
+import { heldOrgs, queueHeld } from '../events/held-store.ts';
 import { enqueue } from './jobs.ts';
 import { blockedReason, scheduledPublications } from '../publishing/repo.ts';
 import { scheduledConnectors } from '../sources/repo.ts';
@@ -155,6 +156,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
       else await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });
     }
   }
+  // Mail that waits on the catalog is tried again (VAN-3163 point 2).
+  if (cronMatches(NET_CRON, at)) for (const orgId of await heldOrgs(ctx.db)) await queueHeld(ctx.db, orgId);
   // A kind's rule on a time runs once in its minute (VAN-3176); the net reads any item events a pass missed.
   for (const r of await dueRules(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'rules', payload: { kind: r.kind, rule: r.rule, minute }, scheduleKey: `rule:${r.kind}:${r.rule}:${minute}` });
   if (cronMatches(NET_CRON, at)) for (const orgId of await ruleOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'rules', payload: {}, dedupeKey: rulesKey(orgId) });

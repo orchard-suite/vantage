@@ -55,11 +55,36 @@ export const LaneTargetsSchema = z
   })
   .strict();
 
+/** The most conditions a lane's catalog list keeps. */
+const LIST_CLAUSES_MAX = 5;
+const FieldName = z.string().trim().regex(/^[\w-]{1,100}$/, 'a field of the catalog, by its id');
+
+/**
+ * A list in the catalog that holds a lane (VAN-3163 point 1): people outside
+ * the organization, each known by the thing of the list they belong to. The
+ * hub asks the catalog for each mail, and keeps none of the list.
+ */
+export const LaneListSchema = z
+  .object({
+    kind: z.string().trim().regex(/^[a-z][a-z0-9_]{0,99}$/, "a kind of thing, by its blueprint's id").describe('The kind of thing on the list, as the catalog names it: account'),
+    filter: z
+      .array(z.object({ field: FieldName, op: z.enum(['eq', 'neq', 'contains', 'exists']), value: z.string().trim().max(200).default('') }).strict())
+      .max(LIST_CLAUSES_MAX)
+      .optional()
+      .describe('Only the things that meet every one of these: [{ field: stage, op: eq, value: live }]'),
+    contacts: z.string().trim().regex(/^(<-)?[\w:-]{1,100}(\.(<-)?[\w:-]{1,100}){0,3}$/, 'a relation of the kind, by its id').describe("The relation from a thing to its contacts: contacts. A dot goes one relation further, and <-kind:relation follows one that points at the thing"),
+    address: FieldName.default('email').describe('The field of a contact that holds its mail address'),
+    add: z.string().trim().min(1).max(200).describe("The id of the catalog's action that adds a contact to a thing on the list. It runs on that kind, and takes the address as an input named as the address field is"),
+  })
+  .strict();
+export type LaneList = z.infer<typeof LaneListSchema>;
+
 /** One group of askers a space's owner names (VAN-3155 point 1): who is in it, its gate, and its targets. */
 export const LaneSchema = z
   .object({
     name: z.string().trim().min(1).max(40).describe('What the space calls this group of askers: Managers'),
     holders: z.array(z.string().trim().min(1).max(254)).max(HOLDERS_MAX).describe('Who is in it: an email, team:<slug>, writers, managers, stakeholders, filers, or org. The last lane takes everyone the others leave, so it may name nobody'),
+    catalog: LaneListSchema.optional().describe('In place of holders: a list in the catalog whose contacts are in it, each a person outside the organization who writes to the space by mail'),
     gate: LaneGateSchema,
     targets: LaneTargetsSchema.optional().describe('How fast a request from this lane is answered and resolved, in working hours; none promises nothing'),
   })
@@ -79,7 +104,9 @@ export const LanesSchema = z
       const name = l.name.toLowerCase();
       if (names.has(name)) at.addIssue({ code: 'custom', path: [i, 'name'], message: `two lanes are named ${l.name}` });
       names.add(name);
-      if (!l.holders.length && i < lanes.length - 1) at.addIssue({ code: 'custom', path: [i, 'holders'], message: `${l.name} names nobody; only the last lane may, since it takes everyone else` });
+      if (l.catalog && l.holders.length) at.addIssue({ code: 'custom', path: [i, 'holders'], message: `${l.name} is held by a list in the catalog, so it names nobody itself` });
+      if (l.catalog && i === lanes.length - 1) at.addIssue({ code: 'custom', path: [i, 'catalog'], message: `${l.name} is the last lane, which takes everyone else; put the lane of a catalog list above it` });
+      if (!l.holders.length && !l.catalog && i < lanes.length - 1) at.addIssue({ code: 'custom', path: [i, 'holders'], message: `${l.name} names nobody; only the last lane may, since it takes everyone else` });
     });
   });
 

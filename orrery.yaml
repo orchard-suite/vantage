@@ -899,7 +899,12 @@ features:
     - PUT /api/v1/service-desk/mail/own
     - POST /api/v1/service-desk/step
     - POST /api/v1/service-desk/take
+    - GET /api/v1/held-mail
+    - GET /api/v1/held-mail/:id/things
+    - POST /api/v1/held-mail/:id/tie
+    - POST /api/v1/held-mail/:id/drop
     pages: [/desk]
+    jobs: [held-mail]
 - id: desk-team
   title: The team of a desk
   domain: desk

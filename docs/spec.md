@@ -5529,6 +5529,28 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   not a lane's to say. A person's own space has one lane, their direct
   manager's, which is not weighed and which nobody sets (VAN-3155 point
   19).
+- **A lane of people outside** (VAN-3163 points 1, 2, and 7,
+  `catalog/lane-list.ts`, `events/held-mail.ts`). In place of holders a
+  lane may name a list in the catalog: a kind, an optional filter on its
+  fields, the relation that leads to its contacts, the field that holds a
+  contact's address, and the action that adds one. It is never the last
+  lane, and `org` holds nobody outside. The catalog's own model checks the
+  list when it is saved. The hub keeps no copy of it. Each mail to the
+  space asks the catalog which things have a contact at the sender's
+  address. A contact's mail is a request of theirs in that lane, `about`
+  each of those things (at most five), and `lane_contacts` keeps only
+  which lane held them last. They follow and answer by mail and never sign
+  in. Mail from someone on no list is a row of `held_mails`, swept for
+  secrets, and its sender hears nothing. The team reads it on the Desk and
+  under the space's requests (`GET /held-mail`). A person of the team ties
+  it to a thing on a list: the list's action runs in their name and adds
+  the contact, and everything held from that address is filed. Or they
+  drop it, and the row is gone. An agent does neither. Where the action
+  waits for a yes, the mail waits with it. A catalog that does not answer
+  is never a no: the mail is held as `unanswered`, and the `held-mail` job
+  files it once the catalog does. Mail nobody vouched for is dropped as
+  ever. `vantage.answers` counts what is held, filed, and dropped, by
+  reason.
 - **Where a request goes.** One read takes a request's words and answers
   the space it belongs in, the lane its asker enters there, and why
   (`tracking/request-route.ts`, VAN-3155 point 6). It holds the words
@@ -5607,7 +5629,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   who may not file there is mailed whom to ask. A sender the
   hub has not met becomes a pending person when the organization's catalog
   lists their address (`people/listed.ts`). A sender nobody vouched for, or
-  one neither knows, gets no answer. Words are swept for
+  one neither knows, gets no answer; where a lane of the space is a list
+  in the catalog, the mail of one neither knows waits for the team. Words are swept for
   secrets first, and a file is read from Dispatch by the `file-sweep`
   job, at most 10 MB. `vantage.answers` counts each by kind, outcome, and
   reason. Dispatch reads the mailbox, drops what a machine sent, and

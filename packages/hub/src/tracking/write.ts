@@ -31,7 +31,7 @@ import { answered, append, beatClaims, PendingStates, stateById, type Actor, typ
 import { CLAIM_MINUTES, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_RULE, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, findReadable, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
-import { aboutTarget } from './about.ts';
+import { aboutTargets } from './about.ts';
 import { appActor, appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { turnWoken, wakeAnswered, type MadeWake } from './wake.ts';
@@ -285,6 +285,7 @@ export interface PutInput {
   readonly waits?: readonly string[] | undefined;
   /** For a new item: the things of the catalog it is about (VAN-3160), each as an `about` link names it, linked in the same act that makes it. */
   readonly about?: readonly string[] | undefined;
+  /** As `about`, for what the hub itself read from the catalog (VAN-3163): the sender of a mail sees nothing there, so nobody's sight is asked. Never a caller's word. */ readonly things?: Parameters<typeof aboutTargets>[4] | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -373,7 +374,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const open = opensNew(def, labels, input.private) && !input.copied && !own;
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const waits = await findItems(ctx, p, input.waits ?? []);
-  const about = await Promise.all([...new Set(input.about ?? [])].map((t) => aboutTarget(ctx, p, kind.workspace_id, t)));
+  const about = await aboutTargets(ctx, p, kind.workspace_id, input.about ?? [], input.things ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
   const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
   const forOther = await filedForOther(ctx, p, kind, input, writes);

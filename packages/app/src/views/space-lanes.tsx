@@ -6,11 +6,14 @@
  * place, and each save sends the whole list.
  */
 import { useState } from 'react';
+import type { LaneList } from '@vantage/model';
+import { listText } from '../../../hub/src/tracking/list-words.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { spaceApi } from '../../../hub/src/web/space-words.ts';
 import { Segmented } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { CallButton, Note, Row, Sec, useCall } from '../kit/settings.tsx';
+import { ListFields, listOf, NO_LIST } from './space-lane-list.tsx';
 
 type Lanes = NonNullable<ViewOf<'space-settings'>['lanes']>;
 type Lane = Lanes['list'][number];
@@ -43,7 +46,7 @@ function promised(t: Lane['targets']): string[] {
 /** One group as its row says it: who is in it, what its requests need, then what it is promised. */
 function said(l: Lane, person = false): string {
   // A person or a team is said by name; the hub's own words read on in one sentence.
-  const names = [...l.holders.map((h) => (person ? undefined : wordOf(h.ref)) ?? h.name), ...(l.rest ? ['Everyone else'] : [])];
+  const names = [...l.holders.map((h) => (person ? undefined : wordOf(h.ref)) ?? h.name), ...(l.catalog ? [`${listText(l.catalog)}, who write by mail`] : []), ...(l.rest ? ['Everyone else'] : [])];
   const who = names.map((n, i) => (i && !l.holders.some((h) => h.name === n) ? low(n) : n)).join(', ');
   return [
     `${who ? who.charAt(0).toUpperCase() + who.slice(1) : 'Nobody now'}.`,
@@ -55,20 +58,22 @@ function said(l: Lane, person = false): string {
 }
 
 /** The list as the hub takes it. */
-const sent = (list: readonly Lane[]) => list.map((l) => ({ name: l.name, holders: l.holders.map((h) => h.ref), gate: l.gate, ...(l.targets ? { targets: l.targets } : {}) }));
+const sent = (list: readonly Lane[]) => list.map((l) => ({ name: l.name, holders: l.holders.map((h) => h.ref), ...(l.catalog ? { catalog: l.catalog } : {}), gate: l.gate, ...(l.targets ? { targets: l.targets } : {}) }));
 
 const EMPTY: Lane = { name: '', holders: [], gate: { weigh: true } };
 
 /** One group's fields, open in place of its row. */
-function Edit({ lane, first, last, only, busy, save, close, up, remove }: { readonly lane: Lane; readonly first: boolean; readonly last: boolean; readonly only: boolean; readonly busy: boolean; readonly save: (l: Lane) => void; readonly close: () => void; readonly up?: () => void; readonly remove?: () => void }) {
+function Edit({ lane, lists, first, last, only, busy, save, close, up, remove }: { readonly lane: Lane; /** Whether a list in the catalog may hold it. */ readonly lists: boolean; readonly first: boolean; readonly last: boolean; readonly only: boolean; readonly busy: boolean; readonly save: (l: Lane) => void; readonly close: () => void; readonly up?: () => void; readonly remove?: () => void }) {
   const [name, setName] = useState(lane.name);
   const [groups, setGroups] = useState<readonly string[]>(lane.holders.map((h) => h.ref).filter((r) => wordOf(r)));
   const [people, setPeople] = useState(lane.holders.map((h) => h.ref).filter((r) => !wordOf(r)).join(', '));
+  const [list, setList] = useState<LaneList | undefined>(lane.catalog);
   const [gate, setGate] = useState<Gate>(lane.gate);
   const [answer, setAnswer] = useState(String(lane.targets?.answer ?? ''));
   const [resolve, setResolve] = useState(String(lane.targets?.resolve ?? ''));
   const targets = { ...(answer ? { answer: Number(answer) } : {}), ...(resolve ? { resolve: Number(resolve) } : {}) };
-  const refs = [...groups, ...people.split(/[\s,;]+/).filter(Boolean)];
+  const refs = list ? [] : [...groups, ...people.split(/[\s,;]+/).filter(Boolean)];
+  const catalog = list && listOf(list);
   const level = <K extends 'plan' | 'check'>(k: K, v: string): void => {
     const { [k]: _, ...rest } = gate;
     setGate((v ? { ...rest, [k]: v } : rest) as Gate);
@@ -93,25 +98,43 @@ function Edit({ lane, first, last, only, busy, save, close, up, remove }: { read
       aria-label={lane.name ? `Edit ${lane.name}` : 'Add a group'}
       onSubmit={(e) => {
         e.preventDefault();
-        save({ name: name.trim(), holders: refs.map((ref) => ({ ref, name: ref })), gate, ...(answer || resolve ? { targets } : {}) });
+        save({ name: name.trim(), holders: refs.map((ref) => ({ ref, name: ref })), ...(catalog ? { catalog } : {}), gate, ...(answer || resolve ? { targets } : {}) });
       }}
     >
       <Row label={<label htmlFor="ln-name">Name</label>} small="What this space calls the group.">
         <input className="field" id="ln-name" value={name} maxLength={40} required autoFocus onChange={(e) => setName(e.target.value)} />
       </Row>
-      <Row label="Who is in it">
-        <div className="st-picks" role="group" aria-label="Who is in it">
-          {WORDS.map((w) => (
-            <label key={w.ref} className="choice">
-              <input type="checkbox" className="check" checked={groups.includes(w.ref)} onChange={(e) => setGroups(e.target.checked ? [...groups, w.ref] : groups.filter((g) => g !== w.ref))} />
-              {w.label}
-            </label>
-          ))}
-        </div>
-      </Row>
-      <Row label={<label htmlFor="ln-people">People and teams</label>} small={`Emails, or team: and a team's short name, with a comma between.${last ? ' Everyone no other group names is here too.' : ''}`}>
-        <input className="field" id="ln-people" value={people} placeholder="user@example.com, team:checkout" autoComplete="off" onChange={(e) => setPeople(e.target.value)} />
-      </Row>
+      {(lists && !last) || list ? (
+        <Row label="Who is in it">
+          <Segmented
+            label="Who is in it"
+            options={[
+              { label: 'People here', value: 'people', pressed: !list },
+              { label: 'People outside, on a list', value: 'list', pressed: list !== undefined },
+            ]}
+            onPick={(v) => setList(v === 'list' ? (list ?? lane.catalog ?? NO_LIST) : undefined)}
+          />
+        </Row>
+      ) : null}
+      {list ? (
+        <ListFields list={list} set={setList} />
+      ) : (
+        <>
+          <Row label={lists && !last ? 'Which people' : 'Who is in it'}>
+            <div className="st-picks" role="group" aria-label="Who is in it">
+              {WORDS.map((w) => (
+                <label key={w.ref} className="choice">
+                  <input type="checkbox" className="check" checked={groups.includes(w.ref)} onChange={(e) => setGroups(e.target.checked ? [...groups, w.ref] : groups.filter((g) => g !== w.ref))} />
+                  {w.label}
+                </label>
+              ))}
+            </div>
+          </Row>
+          <Row label={<label htmlFor="ln-people">People and teams</label>} small={`Emails, or team: and a team's short name, with a comma between.${last ? ' Everyone no other group names is here too.' : ''}`}>
+            <input className="field" id="ln-people" value={people} placeholder="user@example.com, team:checkout" autoComplete="off" onChange={(e) => setPeople(e.target.value)} />
+          </Row>
+        </>
+      )}
       <Row label="Check each request first" small="An agent or a person reads it against what the program wrote down. Nobody can accept it until then.">
         <Segmented
           label="Check each request first"
@@ -144,7 +167,7 @@ function Edit({ lane, first, last, only, busy, save, close, up, remove }: { read
         <button className="btn sm" type="button" onClick={close}>
           Cancel
         </button>
-        <button className="btn sm primary" type="submit" disabled={busy || !name.trim() || (!last && !refs.length)}>
+        <button className="btn sm primary" type="submit" disabled={busy || !name.trim() || (list ? !catalog : !last && !refs.length)}>
           Save
         </button>
       </Row>
@@ -161,7 +184,7 @@ export function LanesSec({ slug, l: m }: { readonly slug: string; readonly l: La
   const close = (): void => setOpen(null);
   const row = (x: Lane, i: number) =>
     open === i ? (
-      <Edit key={x.name} lane={x} first={i === 0 || !x.holders.length} last={i === list.length - 1} only={list.length === 1} busy={busy} close={close} save={(n) => put(list.map((y, k) => (k === i ? n : y)))} up={() => put(swap(i))} remove={() => put(list.filter((_, k) => k !== i))} />
+      <Edit key={x.name} lane={x} lists={m.lists === true} first={i === 0 || (!x.holders.length && !x.catalog)} last={i === list.length - 1} only={list.length === 1} busy={busy} close={close} save={(n) => put(list.map((y, k) => (k === i ? n : y)))} up={() => put(swap(i))} remove={() => put(list.filter((_, k) => k !== i))} />
     ) : (
       <Row key={x.name} label={x.name} small={m.person ? `${said(x, true)} They read where their own request is, and nothing else here.` : said(x)}>
         {x.gate.weigh ? <span className="pill">Checked first</span> : null}
@@ -184,7 +207,7 @@ export function LanesSec({ slug, l: m }: { readonly slug: string; readonly l: La
   return (
     <Sec id="sp-lanes" title="Who asks" lead={m.person ? 'This space belongs to one person, so one group asks: their manager. A Platform admin may ask too, and nobody else.' : 'Each person who sends a request here is in one group: the first one that names them, or else the last.'} {...(add ? { act: add } : {})}>
       {list.slice(0, -1).map(row)}
-      {open === 'new' ? <Edit lane={EMPTY} first last={false} only busy={busy} close={close} save={(n) => put([...list.slice(0, -1), n, ...list.slice(-1)])} /> : null}
+      {open === 'new' ? <Edit lane={EMPTY} lists={m.lists === true} first last={false} only busy={busy} close={close} save={(n) => put([...list.slice(0, -1), n, ...list.slice(-1)])} /> : null}
       {list.slice(-1).map((x) => row(x, list.length - 1))}
       {m.person ? null : (
         <Row label="Playbook" small="One answer there sets the same times for every group here.">

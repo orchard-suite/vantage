@@ -21,6 +21,7 @@ import { reloadPage } from '../lib/page-reload.ts';
 import { nameOf } from '../lib/people.ts';
 import { bringToDesk, canBring, MailActs, OwnMail, useDeskMail } from './desk-mail.tsx';
 import { DeskTabs } from './desk-tabs.tsx';
+import { HeldMail } from './held-mail.tsx';
 import { DeskNews } from './playbook-tell.tsx';
 import { navigate } from '../lib/router.ts';
 import { usePhone } from '../lib/window-width.ts';
@@ -239,6 +240,7 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
       )}
       {missing.length ? <p className="qd-miss">The {missing.join(' and the ')} could not be read. The page asks again by itself.</p> : null}
       {!shown.length ? <p className="qd-none">{reading.length ? `Reading the ${reading.join(' and the ')}.` : NONE[cut]}</p> : phone ? <PhoneRows rows={shown} desks={m.desks} dayHours={m.dayHours} now={now} /> : <Rows rows={shown} desks={m.desks} dayHours={m.dayHours} now={now} />}
+      {m.held ? <HeldMail /> : null}
       {mail.data ? <OwnMail own={mail.data.own} desks={m.desks} /> : null}
       <DeskNews news={m.news} />
       {phone ? (

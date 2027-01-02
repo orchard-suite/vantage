@@ -7,6 +7,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { listedLanes, listingOf } from '../catalog/lane-list.ts';
 import { signInLink } from '../live/gate.ts';
 import { sha256 } from '../crypto.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -15,6 +16,7 @@ import { SignIn, withTools } from '../day/read.ts';
 import { wordsOf } from '../day/sources/microsoft-teams.ts';
 import { GRAPH } from '../day/sources/microsoft.ts';
 import { BODY_MAX, keptWords, theirNote } from '../events/answers.ts';
+import { keepLane } from '../events/held-store.ts';
 import { holdFiles, SENT_FILE_MAX, type SentFile } from '../events/sent-files.ts';
 import { sweeper } from '../events/swept.ts';
 import { conflict, forbidden, HttpError } from '../http.ts';
@@ -22,10 +24,12 @@ import { personPrincipal } from '../models/desk.ts';
 import { noteOn } from '../tracking/attach-write.ts';
 import { outsidePerson } from '../auth/people.ts';
 import { jobKindOf } from '../tracking/kinds.ts';
+import { spaceLanes } from '../tracking/lanes.ts';
 import { itemOfMail, keepMail, mailTitle } from '../tracking/mail-thread.ts';
 import { NOTE_MAX } from '../tracking/state.ts';
 import { HUB_CATALOG } from '../tracking/thing-ref.ts';
 import { put } from '../tracking/write.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import { itemHref } from '../web/item-href.ts';
 import { mailOwed, type WaitingMail } from './mail.ts';
 import { worked } from './queue.ts';
@@ -159,6 +163,14 @@ async function rest(ctx: AppContext, p: Principal, item: string, customer: strin
   await holdFiles(ctx, p.orgId, 'desk-mail', item, sent, [...(words.whole ? [{ name: 'message.txt', bytes: words.whole }] : []), ...l.files], customer);
 }
 
+/** Keeps which of the desk's groups a list in the catalog puts a customer in, as mail to the desk's address does; a catalog that does not answer changes nothing. */
+async function laneOfCustomer(ctx: AppContext, orgId: string, spaceId: string, userId: string, address: string): Promise<void> {
+  const lanes = listedLanes(spaceLanes(await workspaceById(ctx.db, spaceId)));
+  if (!lanes.length) return;
+  const at = await listingOf(ctx, orgId, lanes, address.toLowerCase()).catch((err: unknown) => void ctx.log.warn('desk.mail.lane.unread', { workspaceId: spaceId, error: (err as Error).message }));
+  if (at) await keepLane(ctx.db, spaceId, userId, at.lane);
+}
+
 /** Makes one row's mail a ticket of this desk, or the next words on the ticket its thread has. */
 async function bring(ctx: AppContext, p: Principal, desk: MyDesk, m: WaitingMail): Promise<{ readonly item: string; readonly key: string }> {
   const letters = await lettersOf(ctx, p, m);
@@ -169,6 +181,7 @@ async function bring(ctx: AppContext, p: Principal, desk: MyDesk, m: WaitingMail
   const from = await outsidePerson(ctx.db, p.orgId, m.sender, first.name);
   const customer = from && !from.disabled ? await personPrincipal(ctx.db, from.userId) : undefined;
   if (!customer) throw conflict(`Vantage files nothing for ${m.sender}: that account is turned off.`);
+  await laneOfCustomer(ctx, p.orgId, desk.id, customer.userId, m.sender);
   let item = await itemOfMail(ctx.db, p.orgId, letters.flatMap((l) => [l.id, ...l.answers]));
   for (const l of letters) {
     const words = await keptWords({ text: item ? l.added : l.text, files: l.files }, item ? NOTE_MAX : BODY_MAX);
