@@ -4,7 +4,7 @@
  * named, and what links to it in another program is pulled out by name at
  * the row's end, with the line that joins the two.
  */
-import { el, link, place, svg, type Plan } from './plan.ts';
+import { el, link, path, place, svg, type Plan } from './plan.ts';
 
 /** How many linked epics of one program are named before the rest are counted; one more than the limit is named too. */
 const NAMED = 3;
@@ -95,7 +95,7 @@ function howLinked(p: Plan, k: string): string {
 }
 
 /** The lines from each named epic to the one in view, in two lanes where some waits stand and some are over, so they never cross. */
-function joins(p: Plan, pulled: ReadonlyMap<string, { readonly x: number; readonly y: number }>, own: { readonly x: number; readonly y: number; readonly base: number }, gutter: number): string {
+function joins(p: Plan, pulled: ReadonlyMap<string, { readonly x: number; readonly y: number }>, own: { readonly x: number; readonly y: number; readonly base: number }, gutter: number): SVGElement[] {
   const { g, here } = p;
   const waits = (k: string): boolean => {
     if (g.beforeOf(here).includes(k)) return g.held(k, here);
@@ -104,14 +104,14 @@ function joins(p: Plan, pulled: ReadonlyMap<string, { readonly x: number; readon
   };
   const low = (still: boolean): number => Math.max(0, ...[...pulled].filter(([k]) => waits(k) === still).map(([, at]) => at.y));
   const both = low(true) > 0 && low(false) > 0;
-  const draw = ([k, at]: readonly [string, { readonly x: number; readonly y: number }]): string => {
+  const draw = ([k, at]: readonly [string, { readonly x: number; readonly y: number }]): SVGElement => {
     const still = waits(k);
     const inner = low(still) >= low(!still);
     const X = gutter - (both && inner ? 7 : 0);
     const H = own.x + (both ? (inner ? -3 : 3) : 0);
     const B = own.base - (both && !inner ? 6 : 0);
-    return `<path class="${still ? 'e wait' : 'e'}" d="M${at.x - 4} ${at.y}H${X + 7}Q${X} ${at.y} ${X} ${at.y - 7}V${B + 7}Q${X} ${B} ${X - 7} ${B}H${H + 7}Q${H} ${B} ${H} ${Math.max(own.y + 5, B - 7)}V${own.y + 5}"/>`;
+    return path(still ? 'e wait' : 'e', `M${at.x - 4} ${at.y}H${X + 7}Q${X} ${at.y} ${X} ${at.y - 7}V${B + 7}Q${X} ${B} ${X - 7} ${B}H${H + 7}Q${H} ${B} ${H} ${Math.max(own.y + 5, B - 7)}V${own.y + 5}`);
   };
   const all = [...pulled];
-  return [...all.filter(([k]) => !waits(k)), ...all.filter(([k]) => waits(k))].map(draw).join('');
+  return [...all.filter(([k]) => !waits(k)), ...all.filter(([k]) => waits(k))].map(draw);
 }

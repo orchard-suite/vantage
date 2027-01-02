@@ -5,7 +5,7 @@
  * wait that is over and a dotted one still stands. It holds as many epics
  * as the card has room for, nearest first, and counts the rest.
  */
-import { COUNTED, SIDES, STANDS, el, link, svg, type Plan } from './plan.ts';
+import { COUNTED, SIDES, STANDS, el, link, path, svg, type Plan } from './plan.ts';
 
 interface Stop {
   /** The epics side by side at this step. */
@@ -118,7 +118,7 @@ export function drawStrip(road: HTMLElement, p: Plan, programStep: () => void): 
     a.style.width = `${k === here ? own : width(k)}px`;
     return a;
   };
-  const line = (waits: boolean): HTMLElement => (waits ? el('span', 'er-l wait') : el('span', 'er-l', svg('', '100%', 4, '<path d="M1 2H400" class="e"/>')));
+  const line = (waits: boolean): HTMLElement => (waits ? el('span', 'er-l wait') : el('span', 'er-l', svg('', '100%', 4, [path('e', 'M1 2H400')])));
   const more = (n: number, words: string): HTMLElement => {
     const b = el('button', 'er-n', el('em', '', String(n)), el('small', '', words)) as HTMLButtonElement;
     b.type = 'button';

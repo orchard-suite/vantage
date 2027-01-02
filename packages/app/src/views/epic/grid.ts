@@ -7,7 +7,7 @@
  */
 import { lanesOf } from './lanes.ts';
 import { isRun, keysOf, nearColumns, programColumns, roomOf, trunkOf } from './columns.ts';
-import { el, link, place, ring, squaresOf, svg, type Plan, type Square } from './plan.ts';
+import { el, link, path, place, ring, squaresOf, svg, type Plan, type Square } from './plan.ts';
 
 /** A line between two columns, and how high it rises over what stands between them. */
 interface Edge {
@@ -134,13 +134,13 @@ export function drawGrid(box: HTMLElement, p: Plan, w: number, near: boolean): v
   const paths = edges.map((e) => {
     const dir = Math.sign(e.b - e.a) || 1;
     const cls = e.waits ? 'e wait' : 'e';
-    if (!e.level) return `<path class="${cls}" d="M${mid(e.b) - dir * (radius(e.b) + 1)} ${ys}H${mid(e.a) + dir * (radius(e.a) + 1)}"/>`;
+    if (!e.level) return path(cls, `M${mid(e.b) - dir * (radius(e.b) + 1)} ${ys}H${mid(e.a) + dir * (radius(e.a) + 1)}`);
     const Y = ys - 14 - e.level * 13;
     const [da, db] = [shift(e.a, e), shift(e.b, e)];
     const [a, b] = [mid(e.a) + da, mid(e.b) + db];
-    return `<path class="${cls}" d="M${b} ${rim(e.b, db)}V${Y + 9}Q${b} ${Y} ${b - dir * 9} ${Y}H${a + dir * 9}Q${a} ${Y} ${a} ${Y + 9}V${rim(e.a, da)}"/>`;
+    return path(cls, `M${b} ${rim(e.b, db)}V${Y + 9}Q${b} ${Y} ${b - dir * 9} ${Y}H${a + dir * 9}Q${a} ${Y} ${a} ${Y + 9}V${rim(e.a, da)}`);
   });
-  field.append(svg('em-l', w, y0, paths.join('')));
+  field.append(svg('em-l', w, y0, paths));
 }
 
 /** A cell of Neighbors: each feature with its parts' squares; one of another program has no features here to name. */

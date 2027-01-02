@@ -5,7 +5,7 @@
  */
 import { isRun, keysOf, nearColumns, phoneColumns, trunkOf } from './columns.ts';
 import { NO_AREA } from './lanes.ts';
-import { el, link, ring, squaresOf, svg, type Plan, type Square } from './plan.ts';
+import { el, link, path, ring, squaresOf, svg, type Plan, type Square } from './plan.ts';
 
 /** As many neighbors as a phone shows, in the room a wide page would give them. */
 const NEAR_ROOM = 500;
@@ -54,7 +54,7 @@ export function drawRows(box: HTMLElement, p: Plan, near: boolean): void {
   };
   const paths = rail.slice(1).map((i, n) => {
     const [a, b] = [dot(rail[n]!), dot(i)];
-    return `<path class="${g.held(one(i)!, one(rail[n]!)!) ? 'e wait' : 'e'}" d="M${b.x} ${b.y - b.r}V${a.y + a.r}"/>`;
+    return path(g.held(one(i)!, one(rail[n]!)!) ? 'e wait' : 'e', `M${b.x} ${b.y - b.r}V${a.y + a.r}`);
   });
-  list.append(svg('em-l', o.width, o.height, paths.join('')));
+  list.append(svg('em-l', o.width, o.height, paths));
 }

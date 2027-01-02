@@ -38,11 +38,19 @@ export function link(n: EpicNode, cls: string, ...kids: Parameters<typeof el>[2]
   return a;
 }
 
-/** A drawing from its markup, which holds numbers and class names alone. */
-export function svg(cls: string, width: number | string, height: number, inner: string, box?: string): SVGElement {
-  const t = document.createElement('template');
-  t.innerHTML = `<svg class="${cls}" width="${width}" height="${height}"${box ? ` viewBox="${box}"` : ''} aria-hidden="true">${inner}</svg>`;
-  return t.content.firstElementChild as SVGElement;
+/** One shape of a drawing. */
+function shape(tag: 'svg' | 'path' | 'circle', at: Readonly<Record<string, string | number>>): SVGElement {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(at)) e.setAttribute(k, `${v}`);
+  return e;
+}
+/** One line of a drawing. */
+export const path = (cls: string, d: string): SVGElement => shape('path', { class: cls, d });
+/** A drawing of shapes, which no reader hears. */
+export function svg(cls: string, width: number | string, height: number, shapes: readonly SVGElement[], box?: string): SVGElement {
+  const e = shape('svg', { class: cls, width, height, ...(box ? { viewBox: box } : {}), 'aria-hidden': 'true' });
+  e.append(...shapes);
+  return e;
 }
 
 export const place = (e: HTMLElement, at: Readonly<Partial<Record<'left' | 'top' | 'width' | 'height', number>>>): HTMLElement => {
@@ -122,6 +130,9 @@ export function ring(p: Plan, k: string): SVGElement {
   const all = p.parts(k).length;
   const done = all ? p.count(k, 'shipped') / all : 0;
   const around = 2 * Math.PI * r;
-  const inner = at === 'shipped' ? '<path class="ck" d="M-3 .2-.9 2.3 3-2"/>' : done ? `<circle class="p" r="${r}" stroke-dasharray="${done * around} ${around}" transform="rotate(-90)"/>` : '';
-  return svg(`em-ring ${at}`, s, s, `<circle class="b" r="${r}"/>${inner}${at === 'working' ? `<circle class="d" r="${big ? 4.5 : 3}"/>` : ''}`, `${-s / 2} ${-s / 2} ${s} ${s}`);
+  const marks = [shape('circle', { class: 'b', r })];
+  if (at === 'shipped') marks.push(path('ck', 'M-3 .2-.9 2.3 3-2'));
+  else if (done) marks.push(shape('circle', { class: 'p', r, 'stroke-dasharray': `${done * around} ${around}`, transform: 'rotate(-90)' }));
+  if (at === 'working') marks.push(shape('circle', { class: 'd', r: big ? 4.5 : 3 }));
+  return svg(`em-ring ${at}`, s, s, marks, `${-s / 2} ${-s / 2} ${s} ${s}`);
 }
