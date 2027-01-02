@@ -92,10 +92,12 @@ export interface TalkRow {
   readonly actor_id: string | null;
   readonly theirs: boolean;
   readonly outside: string | null;
+  /** The ticket was set under way, and nobody wrote a word. */
+  readonly silent: boolean;
 }
 
 /** SQL: every word said between the desk and whoever asked on the tickets in $1. */
-const WORDS = `select w.item_id, w.position, w.at, w.actor_id, w.theirs, w.outside from (
+const WORDS = `select w.item_id, w.position, w.at, w.actor_id, w.theirs, w.outside, w.type = 'moved' and not w.theirs and w.data ->> 'audience' is distinct from 'public' as silent from (
        select e.item_id, e.position, e.at, e.type, e.data, e.actor_id, e.actor_kind, e.data ->> 'outside' as outside, i.asker_id,
               e.type in ('noted', 'answered', 'moved') and (e.data ? 'mailed' or e.data ? 'outside'
                 or ((e.actor_id = i.asker_id or i.askers ? coalesce(e.actor_id, '')) and (i.owner_kind = 'user' and i.owner_id = e.actor_id) is not true)) as theirs
@@ -119,7 +121,7 @@ type WaitAct = 'question' | 'settled' | 'allowed' | 'wait' | 'write' | 'dropped'
  * put to them, its end, one more follow-up its owner allowed, what the team
  * said it does next, and a follow-up a person threw away.
  */
-const ACTS = `select e.item_id, e.position, e.at, null::text, false, null::text, a.act, coalesce(e.data ->> 'id', e.data ->> 'asked') as ref
+const ACTS = `select e.item_id, e.position, e.at, null::text, false, null::text, false, a.act, coalesce(e.data ->> 'id', e.data ->> 'asked') as ref
        from item_events e join item_rows i on i.id = e.item_id
        cross join lateral (select case e.type
          when 'asked' then case when e.data -> 'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', i.asker_id)) and not (e.data ->> 'by' is null and coalesce(e.data ->> 'header', '') = $2) then 'question' end

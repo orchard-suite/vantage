@@ -902,6 +902,17 @@ features:
     - POST /api/v1/service-desk/step
     - POST /api/v1/service-desk/take
     pages: [/desk]
+- id: desk-customers
+  title: The customers of a desk
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/service-desk/customers
+    - GET /api/v1/service-desk/customers/:key
+    - GET /api/v1/service-desk/customers/ticket/:ticket
+    - GET /api/v1/service-desk/customers/tickets
+    pages: [/desk/customers, '/desk/customers/:key']
 - id: desk-team
   title: The team of a desk
   domain: desk

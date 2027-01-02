@@ -16,6 +16,7 @@ import { Time } from '../kit/time.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { nameOf } from '../lib/people.ts';
+import { Story, useStory } from './desk-customers.tsx';
 
 /** How many facts and changes the page says before a press shows the rest. */
 const FACTS = 12;
@@ -47,8 +48,10 @@ const Item = ({ r }: { readonly r: ThingItem }) => (
 );
 
 /** The items about it, open ones first; a page of the list may hold both. */
-function Items({ m }: { readonly m: ViewOf<'catalog-thing'> }) {
-  const { rows, open, closed, page, pages } = m.items;
+function Items({ m, told }: { readonly m: ViewOf<'catalog-thing'>; /** The tickets the page says above already, by their address. */ readonly told: ReadonlySet<string> }) {
+  const { open, closed, page, pages } = m.items;
+  const rows = m.items.rows.filter((r) => !told.has(r.href));
+  if (!rows.length && m.items.rows.length && pages === 1) return null;
   const shut = (r: ThingItem): boolean => r.cls === 'done' || r.cls === 'parked';
   const live = rows.filter((r) => !shut(r));
   const over = rows.filter(shut);
@@ -194,6 +197,8 @@ function Past({ history, older, page }: { readonly history: readonly ThingChange
 
 export function CatalogThingView({ view: m }: { readonly view: ViewOf<'catalog-thing'> }) {
   const t = m.thing;
+  const story = useStory(m.customer);
+  const told = new Set(story.data?.past.flatMap((x) => x.href ?? []));
   const { create } = useActs();
   const frame = useFrame();
   const writes = createSpaces(frame.workspaces, frame.shell.spaces, undefined).length > 0;
@@ -235,7 +240,8 @@ export function CatalogThingView({ view: m }: { readonly view: ViewOf<'catalog-t
         }
       />
       <div className="thingpage">
-        <Items key={m.items.page} m={m} />
+        {m.customer ? <Story r={story} /> : null}
+        <Items key={m.items.page} m={m} told={told} />
         <aside className="th-side" aria-label="What the catalog says">
           <Facts key={t.href} m={m} />
           <Ties ties={t.ties} />

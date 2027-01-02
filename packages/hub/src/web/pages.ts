@@ -53,6 +53,7 @@ import { guideRoutes } from './guide-routes.ts';
 import { profileRoutes } from './profile-page.ts';
 import { DESK_PAGE, serviceDeskRoutes } from './service-desk-page.ts';
 import { playbookRoutes } from './playbook-page.ts';
+import { deskCustomersRoutes } from './desk-customers-page.ts';
 import { deskNumbersRoutes } from './desk-numbers-page.ts';
 import { deskTeamRoutes } from './desk-team-page.ts';
 import { stakeholderRoutes } from './stakeholder-page.ts';
@@ -218,6 +219,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   // A space opens for its stakeholder on its queue and its roadmap (VAN-3155).
   app.route('/', stakeholderRoutes(ctx));
   app.route('/', serviceDeskRoutes(ctx));
+  app.route('/', deskCustomersRoutes(ctx));
   app.route('/', deskTeamRoutes(ctx));
   app.route('/', deskNumbersRoutes(ctx));
   app.route('/', playbookRoutes(ctx));

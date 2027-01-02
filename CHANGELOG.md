@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.207.0](https://github.com/orchard-suite/vantage/compare/v11.206.1...v11.207.0) (2027-01-02)
+
+### Features
+
+* **vantage:** count the parts an epic will gain ([1f4ce55](https://github.com/orchard-suite/vantage/commit/1f4ce55a7e4da5020dc7829eff8d7a484abe361a))
+* **vantage:** time finished work however it ends ([4ab0b74](https://github.com/orchard-suite/vantage/commit/4ab0b74b416b05ea4e6f23b8af08f5f1878393b8))
+
 ## [11.206.1](https://github.com/orchard-suite/vantage/compare/v11.206.0...v11.206.1) (2027-01-02)
 
 ### Bug Fixes

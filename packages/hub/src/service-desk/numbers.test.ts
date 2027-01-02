@@ -89,7 +89,7 @@ describe('the numbers of a desk', () => {
     expect([theirs.cases[0]!.who, theirs.cases[0]!.title]).toEqual([undefined, 'Price labels print half']);
     for (const path of ['/desk/numbers/shop', '/desk/numbers/shop?all=1', '/api/v1/service-desk/numbers/shop', ...(['first', 'word', 'back', 'messages', 'time', 'came', 'age', 'solved'] as const).map((w) => `/api/v1/service-desk/numbers/shop/cases?what=${w}`)]) {
       const text = await (await t.app.request(path, { headers: { ...cy.headers, 'x-vantage-page': '1' } })).text();
-      expect([path, /Price labels|ASK-1|gus/i.exec(text)?.[0]]).toEqual([path, undefined]);
+      expect([path, /Price labels|ASK-1|\bgus\b/i.exec(text)?.[0]]).toEqual([path, undefined]);
     }
     expect([reads.total, reads.good]).toEqual([told.total, told.good]);
 

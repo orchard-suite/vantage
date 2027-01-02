@@ -1281,10 +1281,17 @@ The fields the hub reads are the same in every catalog:
 | On | It reads |
 |---|---|
 | A queue | The relations `agents` and `owner`, to the people who answer and run it, and `team` |
-| A call | `started_at`, `answered_at`, `ended_at`, `talk_seconds`, `caller_number` (with its country code), `outcome` (`answered` or `unanswered`), `voicemail` (`left` when there is one), and `repeat` (`repeat` when the number called before) |
+| A call | `started_at`, `answered_at`, `ended_at`, `talk_seconds`, `caller_number` (with its country code), `outcome` (`answered` or `unanswered`), `voicemail` (`left` when there is one), `voicemail_seconds` (how long it is), and `repeat` (`repeat` when the number called before) |
 | A call, on the way back | `callback`: `open` while the caller is owed a call, then `called_back`, `emailed`, or `caller_returned`, or a word for one that lapsed; `returned_at` and `returned_talk_seconds` |
 | A call's relations | `queue`, `agents` (who took it), `rang` (whom it rang), and `returned_by` |
 | A customer | `phones` and `shared_phones`; a contact, `phones` and `emails` |
+
+The Desk's customers come from the same setting. A request is a customer's
+when its asker's address is one of a contact's `emails`, and, with
+`DESK_MAIL` set, when that address last wrote as one of the customer's
+people. So fill `emails`, and set `contact`: without them a request shows
+under the name of its asker, and a call is never tied to a ticket. An
+answer to the one who called, on their own request, answers their call.
 
 A missed call is owed for four days. The day is read again each minute
 while the person has it open, and it is as fresh as the catalog's own

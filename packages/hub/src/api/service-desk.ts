@@ -8,6 +8,8 @@ import { mailRows } from '../service-desk/mail.ts';
 import { worked } from '../service-desk/queue.ts';
 import { handOn } from '../service-desk/hand.ts';
 import { setAway } from '../service-desk/away.ts';
+import { deskCustomers, ticketsNamed } from '../service-desk/customers/book.ts';
+import { customerStory, ticketCustomer } from '../service-desk/customers/story.ts';
 import { giveOut } from '../service-desk/give.ts';
 import { casesOf } from '../service-desk/numbers/cases.ts';
 import { beforeOf, numbersDesks } from '../service-desk/numbers/look.ts';
@@ -118,6 +120,29 @@ export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const p = principal(c);
     await setAway(ctx, p, who(p), await body(c, AwayBody));
     return c.body(null, 204);
+  });
+
+  reg.add({ method: 'get', path: '/service-desk/customers', summary: "The customers of the desks the caller works (VAN-5108), each with something open or in touch in the last thirty days: how many tickets, calls, and mails of theirs are open, the longest any of it has waited for the desk in working milliseconds, who of the desk last reached them and how, and how often they called since and nobody answered. Calls and mail are read from the estate's catalog as the caller, and kept nowhere", tag: 'service desk', auth: 'user', responses: { '200': '{ customers: [{ key, name, tickets, calls, mails, wait, late, last: { who, me, at, how }, again }], dayHours }' } });
+  app.get('/service-desk/customers', async (c) => {
+    const p = principal(c);
+    return c.json(await deskCustomers(ctx, p, await worked(ctx, p)));
+  });
+  reg.add({ method: 'get', path: '/service-desk/customers/tickets', summary: "Whose customer each open ticket of the caller's desks is, as the estate's catalog knows them, by the ticket's id. A ticket of someone it does not know is left out", tag: 'service desk', auth: 'user', responses: { '200': '{ tickets: { <id>: { key, name } } }' } });
+  app.get('/service-desk/customers/tickets', async (c) => {
+    const p = principal(c);
+    return c.json({ tickets: await ticketsNamed(ctx, p, await worked(ctx, p)) });
+  });
+  reg.add({ method: 'get', path: '/service-desk/customers/ticket/:ticket', summary: "Whose customer one open ticket of the caller's desks is, what else they have open, and whether the one who asked called and nobody has reached them; no customer where the estate's catalog does not know them", tag: 'service desk', auth: 'user', responses: { '200': '{ customer: { key, name, open, called: { at, number } } }, or { customer: null }' } });
+  app.get('/service-desk/customers/ticket/:ticket', async (c) => {
+    const p = principal(c);
+    return c.json({ customer: (await ticketCustomer(ctx, p, await worked(ctx, p), c.req.param('ticket'))) ?? null });
+  });
+  reg.add({ method: 'get', path: '/service-desk/customers/:key', summary: "One customer as the caller's desks know them: what is open now, then their calls and mail of the last ninety days and their tickets, the newest first. The key is the catalog's <kind>:<key>, or the one the list gives for someone the catalog does not know", tag: 'service desk', auth: 'user', responses: { '200': '{ key, name, open, past: [{ id, kind, at, title, href, says, bad }], last, again, days, dayHours }', '404': 'no such customer, or none the caller may see' } });
+  app.get('/service-desk/customers/:key', async (c) => {
+    const p = principal(c);
+    const story = await customerStory(ctx, p, await worked(ctx, p), c.req.param('key'));
+    if (!story) throw notFound('customer');
+    return c.json(story);
   });
 
   reg.add({ method: 'get', path: '/service-desk/team/:space', summary: "What the estate's catalog says of a desk's team now (VAN-5108): the missed calls and the customer mail it owes, each person's calls today and the one they are on, whether they are free, and the calls of its latest working days by hour. Someone who runs the desk also reads what of it needs them. Read as the caller, and kept nowhere. Only people who work the desk", tag: 'service desk', auth: 'user', responses: { '200': '{ rows, people: { <id>: { calls, call, is, since, back } }, calls: { hours, days, lead, rest }, needs }' } });
