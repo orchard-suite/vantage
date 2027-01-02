@@ -7,7 +7,7 @@
 import type { AppContext } from '../../context.ts';
 import { normalAddress } from '../../auth/address.ts';
 import type { Principal } from '../../auth/principal.ts';
-import { every, firstName, refsAt, some, textAt, textsAt, type Ref, type Thing } from '../../day/calls/catalog.ts';
+import { between, firstName, refsAt, some, textAt, textsAt, type Ref, type Thing } from '../../day/calls/catalog.ts';
 import { dayCalls } from '../../day/calls/setting.ts';
 import { numberText } from '../../day/phone.ts';
 import { callerRelations, customerOf } from '../../day/sources/calls.ts';
@@ -17,13 +17,13 @@ import { namesFor } from '../../web/people.ts';
 import { callsOwed, linesFor } from '../calls.ts';
 import { deskMail } from '../mail-setting.ts';
 import { boxesOf, mailRows } from '../mail.ts';
-import { between, whoIs } from '../numbers/catalog.ts';
+import { whoIs } from '../numbers/catalog.ts';
 import { ticketsOf } from '../queue.ts';
 import { staffOf, type MyDesk } from '../roster.ts';
 import type { DeskRow } from '../rows.ts';
 import { talkOn } from '../step.ts';
 import { customerRef, wroteBack, wroteTo } from './known.ts';
-import { byNeed, keyOf, LATELY_DAYS, numberKey, type Customer, type CustomerRow, type How } from './shape.ts';
+import { addressKey, byNeed, keyOf, LATELY_DAYS, numberKey, type Customer, type CustomerRow, type How } from './shape.ts';
 import { customerKinds, customersOf } from './whose.ts';
 
 const MINUTE_MS = 60_000;
@@ -143,7 +143,7 @@ async function lately(ctx: AppContext, p: Principal, desks: readonly MyDesk[], f
     const at = Date.parse(textAt(t, 'received_at') ?? '');
     if (textAt(t, 'direction') !== 'outbound' || !Number.isFinite(at)) continue;
     const id = who(textAt(t, 'sender'));
-    for (const c of new Map(textsAt(t, 'outside').flatMap((a) => { const x = of.get(normalAddress(a) ?? ''); return x ? [[x.key, x] as const] : []; })).values()) touch(c, { at, how: 'mail', ...(id ? { id } : {}) });
+    for (const c of new Map(textsAt(t, 'outside').flatMap((a) => { const to = normalAddress(a); const x = to ? (of.get(to) ?? { key: addressKey(to), name: to }) : undefined; return x ? [[x.key, x] as const] : []; })).values()) touch(c, { at, how: 'mail', ...(id ? { id } : {}) });
   }
   return { names, touched, missed };
 }
@@ -185,8 +185,8 @@ export async function deskCustomers(ctx: AppContext, p: Principal, desks: readon
     const waits = rows.flatMap((r) => open.waited.get(r.id) ?? []);
     const count = (kind: DeskRow['kind']): number => rows.filter((r) => r.kind === kind).length;
     const [at, again] = [last.get(key), againSince(seen.missed.get(key), touched.get(key))];
-    // A number nobody knows is a customer only while it waits.
-    if (!rows.length && !again && keyOf(key)?.is === 'number') return [];
+    // A number or an address nobody knows is a customer only while it waits.
+    if (!rows.length && !again && ['number', 'address'].includes(keyOf(key)?.is ?? '')) return [];
     const wait = waits.length ? Math.max(...waits.map((w) => w.work)) : undefined;
     const closed = wait !== undefined && wait < MINUTE_MS && waits.some((w) => w.clock >= MINUTE_MS);
     return [{ key, name, tickets: count('ticket'), calls: count('call'), mails: count('mail'), ...(wait === undefined ? {} : { wait }), ...(closed ? { closed: true as const } : {}), ...(rows.some((r) => !r.waits && r.owed?.late !== undefined) ? { late: true as const } : {}), ...(at ? { last: at } : {}), ...(again ? { again } : {}) }];

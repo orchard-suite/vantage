@@ -10,19 +10,19 @@ import { normalAddress } from '../../auth/address.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { sha256 } from '../../crypto.ts';
 import type { Db } from '../../db/db.ts';
-import { every, numberAt, refsAt, some, textAt, textsAt, thingsOf, type Filter, type Ref, type Thing } from '../../day/calls/catalog.ts';
+import { between, numberAt, refsAt, some, textAt, textsAt, type Filter, type Ref, type Thing } from '../../day/calls/catalog.ts';
 import { dayCalls, type DayCalls } from '../../day/calls/setting.ts';
 import { numberText } from '../../day/phone.ts';
 import { callerRelations, customerOf } from '../../day/sources/calls.ts';
 import { byMachine } from '../../day/sources/microsoft-mail.ts';
 import { bareSubject } from '../../tracking/mail-thread.ts';
-import { asThey, readerFor, type Reader } from '../../widgets/panel/orrery.ts';
+import { readerFor } from '../../widgets/panel/orrery.ts';
 import { workspaceById } from '../../workspace-by-id.ts';
 import { phonesOf } from '../calls.ts';
 import { customerRef, wroteBack, wroteTo, type Wrote } from '../customers/known.ts';
 import type { Customer } from '../customers/shape.ts';
 import { callsGiven } from '../give.ts';
-import { deskMail } from '../mail-setting.ts';
+import { deskMail, fromCustomers } from '../mail-setting.ts';
 import { boxesOf, promisedBy } from '../mail.ts';
 import type { DeskWay } from '../playbook/answers.ts';
 import { staffOf, type MyDesk, type Staff } from '../roster.ts';
@@ -31,8 +31,6 @@ import type { Case } from './record.ts';
 const DAY_MS = 86_400_000;
 /** The same number again within this long is the same trouble. */
 const AGAIN_MS = 2 * DAY_MS;
-/** A stretch of time is not halved below this to read all of it. */
-const SHORTEST_MS = 60_000;
 /** Mail is read a week at a time. */
 const WEEK_MS = 7 * DAY_MS;
 
@@ -40,6 +38,8 @@ const WEEK_MS = 7 * DAY_MS;
 export interface Subject {
   readonly title: string;
   readonly customer?: Customer;
+  /** The address a mail came from. */
+  readonly from?: string;
   /** Nothing rang, or whom it rang, by id. */
   readonly rang?: readonly string[];
   /** From when to when somebody was on it. */
@@ -56,16 +56,6 @@ export interface CatalogCases {
 export const NOTHING: CatalogCases = { cases: [], subjects: new Map(), known: new Map() };
 
 export const joinCases = (all: readonly CatalogCases[]): CatalogCases => ({ cases: all.flatMap((x) => x.cases), subjects: new Map(all.flatMap((x) => [...x.subjects])), known: new Map(all.flatMap((x) => [...x.known])) });
-
-const iso = (at: number): string => new Date(at).toISOString();
-
-/** Everything of a kind in a stretch of time. What the catalog will not hand over at once is read in halves, so nothing is left out of a count. */
-export async function between(r: Reader, kind: string, field: string, from: number, to: number, ask: { readonly filter: readonly Filter[]; readonly fields: readonly string[]; readonly relations: readonly string[] }): Promise<readonly Thing[]> {
-  const got = await asThey(() => thingsOf(r, kind, { ...ask, filter: every({ field, op: 'gte', value: iso(from) }, { field, op: 'lt', value: iso(to) }, ...ask.filter) }), { things: [], total: 0 });
-  if (got.total <= got.things.length || to - from <= SHORTEST_MS) return got.things;
-  const half = from + Math.floor((to - from) / 2);
-  return (await Promise.all([between(r, kind, field, from, half, ask), between(r, kind, field, half, to, ask)])).flat();
-}
 
 /** Which of these people an address, or a person of the catalog, is. */
 export function whoIs(staff: readonly Staff[]): (r: Ref | string | undefined) => string | undefined {
@@ -181,7 +171,8 @@ interface Came {
   readonly at: number;
   readonly sender: string;
   readonly subject: string;
-  readonly customer: Customer;
+  /** None when the catalog cannot say whose it is. */
+  readonly customer?: Customer;
   readonly desk: string;
   /** It reached a desk's own address. */
   readonly shared: boolean;
@@ -195,12 +186,12 @@ export function customerMail(things: readonly Thing[], { relation, staff, boxes,
     .flatMap((t): Came[] => {
       const [at, sender, customer] = [timeAt(t, 'received_at'), normalAddress(textAt(t, 'sender')), customerRef(refsAt(t, relation)[0])];
       const subject = bareSubject(textAt(t, 'subject') ?? '');
-      if (at === undefined || !sender || !customer || who(sender) || boxes.has(sender) || byMachine(sender, subject)) return [];
+      if (at === undefined || !sender || who(sender) || boxes.has(sender) || byMachine(sender, subject)) return [];
       const mailboxes = textsAt(t, 'mailboxes').flatMap((a) => normalAddress(a) ?? []);
       const to = [...new Set(mailboxes.flatMap((a) => who(a) ?? []))];
       const box = mailboxes.find((a) => boxes.has(a));
       const desk = box ? boxes.get(box)!.id : desks.find((d) => staff.some((w) => to.includes(w.id) && w.desks.includes(d.id)))?.id;
-      return desk ? [{ key: t.key, id: textAt(t, 'message_id'), at, sender, subject: subject || 'No subject', customer, desk, shared: box !== undefined, to }] : [];
+      return desk ? [{ key: t.key, id: textAt(t, 'message_id'), at, sender, subject: subject || 'No subject', ...(customer ? { customer } : {}), desk, shared: box !== undefined, to }] : [];
     })
     .sort((a, b) => a.at - b.at);
 }
@@ -251,7 +242,7 @@ export async function readMail(ctx: AppContext, p: Principal, desks: readonly My
     return Promise.all(weeks.map((w) => between(r, s.mail, 'received_at', w, Math.min(to, w + WEEK_MS), { filter: [{ field: 'direction', op: 'eq', value: direction }, ours, ...more], fields, relations }))).then((x) => x.flat());
   };
   const [inbound, sent] = await Promise.all([
-    read('inbound', from, ['message_id', 'received_at', 'sender', 'mailboxes', 'subject'], [s.customer.relation], { relation: s.customer.relation, op: 'exists' }, ...(s.filter ? [s.filter] : [])),
+    read('inbound', from, ['message_id', 'received_at', 'sender', 'mailboxes', 'subject'], [s.customer.relation], fromCustomers(s)),
     read('outbound', answered, ['received_at', 'sender', 'outside'], []),
   ]);
   const came = customerMail(inbound, { relation: s.customer.relation, staff, boxes, desks });
@@ -259,7 +250,7 @@ export async function readMail(ctx: AppContext, p: Principal, desks: readonly My
   const back = mailBack(own, sent, await settled(db, p.orgId, own), ways, promised, whoIs(staff), now);
   return {
     cases: [...came.map((m): Case => ({ what: 'mail', id: `mail:${m.key}`, of: `mail:${m.key}`, desk: m.desk, at: m.at, good: m.shared, ...(m.to[0] && !m.shared ? { who: m.to[0] } : {}) })), ...back],
-    subjects: new Map(came.map((m) => [`mail:${m.key}`, { title: m.subject, customer: m.customer }])),
-    known: new Map(came.map((m) => [m.sender, m.customer])),
+    subjects: new Map(came.map((m) => [`mail:${m.key}`, { title: m.subject, from: m.sender, ...(m.customer ? { customer: m.customer } : {}) }])),
+    known: new Map(came.flatMap((m) => (m.customer ? [[m.sender, m.customer] as const] : []))),
   };
 }

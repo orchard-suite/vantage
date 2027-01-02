@@ -191,7 +191,7 @@ async function bring(ctx: AppContext, p: Principal, desk: MyDesk, m: WaitingMail
     } else {
       const given = desk.standing !== 'manager' && (await waysOf(ctx.db, p.orgId, [desk.id])).get(desk.id)!.rules.given;
       const title = mailTitle(words.sweep.take(m.subject), words.text);
-      await put(ctx, p, { kind: kind.address, title, body: words.text, copied: true, mailed: true, customer: { name: first.name }, for: m.sender, since: new Date(m.at).toISOString(), about: [`${HUB_CATALOG}:${m.customer.blueprint}:${m.customer.key}`], owner: given ? null : 'me' }, key);
+      await put(ctx, p, { kind: kind.address, title, body: words.text, copied: true, mailed: true, customer: { name: first.name }, for: m.sender, since: new Date(m.at).toISOString(), ...(m.customer ? { about: [`${HUB_CATALOG}:${m.customer.key}`] } : {}), owner: given ? null : 'me' }, key);
       item = (await maybe<{ item_id: string }>(ctx.db, 'select item_id from item_event_keys where org_id = $1 and key = $2', [p.orgId, key]))!.item_id;
     }
     await keepMail(ctx.db, p.orgId, item, l.id);
@@ -256,7 +256,8 @@ export async function bringOwn(ctx: AppContext, orgId: string, now = Date.now())
     }
     try {
       for (const m of await mailOwed(ctx, p, desks, now)) {
-        if (!m.to.includes(p.userId) || m.at < +own.since) continue;
+        // Mail from an address nobody knows may be no customer's, so a person looks at it first.
+        if (!m.customer || !m.to.includes(p.userId) || m.at < +own.since) continue;
         await bring(ctx, p, desk, m);
         n++;
       }

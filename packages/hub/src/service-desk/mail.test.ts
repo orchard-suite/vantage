@@ -8,7 +8,7 @@ import { bringOwn, mailWords } from './mail-bring.ts';
 const GATE = 'https://runtime-gate.example.com';
 const LIVE = 'https://runtime-events.example.com/v1/live';
 const REQUEST = 'title: Requests\nkind: { prefix: ASK, name: Requests, base: request }\nviews: []\n';
-const DESK_MAIL = JSON.stringify({ mail: 'customer_mail', customer: { kind: 'store', relation: 'store' }, contact: 'contact' });
+const DESK_MAIL = JSON.stringify({ mail: 'customer_mail', customer: { kind: 'store', relation: 'store' }, contact: 'contact', unnamed: { field: 'guess', op: 'eq', value: 'store' } });
 const SENDER = 'dee@umbrella.example';
 
 const floor = jobsWorld(async (t, { ada }) => {
@@ -25,6 +25,8 @@ interface Mail {
   readonly out?: true;
   readonly to?: string;
   readonly subject?: string;
+  /** Written from an address the catalog ties to no customer, and guesses is one. */
+  readonly from?: string;
   readonly answers?: string;
   readonly html?: string;
 }
@@ -40,13 +42,15 @@ async function desk(...mails: Mail[]) {
     const url = new URL(c.url);
     if (url.pathname === '/v1/entities') {
       if (url.searchParams.get('blueprint') !== 'customer_mail') return undefined;
-      const out = url.searchParams.get('filter')!.includes('"outbound"');
-      const entities = mails.filter((m) => (m.out === true) === out).map((m) => ({
+      const filter = url.searchParams.get('filter')!;
+      const out = filter.includes('"outbound"');
+      const asked = (m: Mail) => (filter.includes('"sender"') ? filter.includes(m.from ?? SENDER) : true) && (out ? !filter.includes('"outside"') || filter.includes(m.from ?? SENDER) : !m.from || filter.includes('"guess"'));
+      const entities = mails.filter((m) => (m.out === true) === out && asked(m)).map((m) => ({
         blueprint: 'customer_mail',
         key: m.id,
         title: m.subject ?? 'Order screen is blank',
-        fields: { message_id: `<${m.id}@umbrella.example>`, received_at: new Date(Date.now() - m.ago).toISOString(), direction: out ? 'outbound' : 'inbound', sender: out ? (m.to ?? 'gus@example.com') : SENDER, outside: [SENDER], mailboxes: [m.to ?? 'gus@example.com'], subject: m.subject ?? 'Order screen is blank' },
-        relations: { store: [{ blueprint: 'store', key: 'umbrella', title: 'Umbrella' }], contact: [{ blueprint: 'store_contact', key: 'dee', title: 'Dee Sample' }] },
+        fields: { message_id: `<${m.id}@umbrella.example>`, received_at: new Date(Date.now() - m.ago).toISOString(), direction: out ? 'outbound' : 'inbound', sender: out ? (m.to ?? 'gus@example.com') : (m.from ?? SENDER), outside: [m.from ?? SENDER], mailboxes: [m.to ?? 'gus@example.com'], subject: m.subject ?? 'Order screen is blank' },
+        relations: m.from ? {} : { store: [{ blueprint: 'store', key: 'umbrella', title: 'Umbrella' }], contact: [{ blueprint: 'store_contact', key: 'dee', title: 'Dee Sample' }] },
       }));
       return Response.json({ entities, total: entities.length });
     }
@@ -127,6 +131,30 @@ describe('customer mail on a desk', () => {
     await t.json('/api/v1/workspaces/shop-floor/desk', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ remove: ['gus@example.com'] }) });
     await bringOwn(t.ctx, ada.principal.orgId);
     expect(await t.ctx.db.query('select user_id from desk_mail_own')).toEqual([]);
+  });
+
+  test('from an address nobody can name is not lost: it stands by that address, has a page, waits for a person to look, and comes with no customer guessed', async () => {
+    const { t, ada, gus, fay, list, post, tickets, mails } = await desk({ id: 'm1', ago: 2 * HOUR, from: 'hal@globex.example' });
+    expect((await list(fay)).mail.map((m) => [m.from, m.says])).toEqual([['hal@globex.example', 'Nobody has said which customer this is. It came to their own mailbox.']]);
+    const customers = async () => ((await t.json('/api/v1/service-desk/customers', { headers: gus.headers })).body as { customers: { key: string; name: string; mails: number; last?: { how: string } }[] }).customers;
+    expect(await customers()).toMatchObject([{ key: 'mail-address:hal@globex.example', name: 'hal@globex.example', mails: 1 }]);
+    const story = async (key: string) => (await t.json(`/api/v1/service-desk/customers/${encodeURIComponent(key)}`, { headers: gus.headers })).body as { name: string; open: unknown[]; past: { title: string; kind: string }[] };
+    expect(await story('mail-address:hal@globex.example')).toMatchObject({ name: 'hal@globex.example', open: [{ id: 'mail:m1' }], past: [{ kind: 'mail', title: 'Order screen is blank' }] });
+    expect((await t.json('/api/v1/service-desk/customers/mail-address%3Anobody%40globex.example', { headers: gus.headers })).status).toBe(404);
+    expect((await pageModel(t, '/desk/customers/mail-address%3Ahal%40globex.example', gus.headers, 'desk-customer')).view.name).toBe('hal@globex.example');
+    await post(gus, 'own', { desk: 'shop-floor' }, 'PUT');
+    mails.push({ id: 'm2', ago: -1000, from: 'hal@globex.example', subject: 'A second thing' });
+    expect(await bringOwn(t.ctx, ada.principal.orgId, Date.now() + 5000)).toBe(0);
+    expect((await post(gus, 'bring', { mail: 'm1' })).body).toMatchObject({ key: 'ASK-1' });
+    expect(await t.ctx.db.query("select target from item_links where rel = 'about'")).toEqual([]);
+    expect(await tickets()).toHaveLength(1);
+    mails.push({ id: 'm3', ago: HOUR / 2, from: 'hal@globex.example', subject: 'A third thing' });
+    const [hal] = await customers();
+    expect(hal!.key).toMatch(/^hub-user:/);
+    expect(hal).toMatchObject({ name: 'Dee Sample', mails: 2, tickets: 1 });
+    expect((await story(hal!.key)).past.map((m) => m.title).sort()).toEqual(['A second thing', 'A third thing', 'Order screen is blank']);
+    mails.push({ id: 'm4', ago: -2000, from: 'hal@globex.example', out: true });
+    expect((await list(gus)).mail).toEqual([]);
   });
 
   test('keeps the lines of its words, and nothing of how they were drawn', () => {

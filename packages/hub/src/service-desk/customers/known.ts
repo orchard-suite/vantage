@@ -85,5 +85,9 @@ export async function wroteTo(ctx: AppContext, r: Reader, desks: readonly string
 export const addressesOf = (ctx: AppContext, users: readonly string[]): Promise<readonly { readonly id: string; readonly address: string }[]> =>
   users.length ? ctx.dbRead.query<{ id: string; address: string }>('select user_id as id, lower(address) as address from person_addresses where user_id = any($1::text[]) order by learned_at', [[...users]]) : Promise.resolve([]);
 
+/** The people of the hub who write from these addresses, by the name each goes by. */
+export const usersAt = (ctx: AppContext, orgId: string, addresses: readonly string[]): Promise<readonly { readonly id: string; readonly address: string; readonly name: string | null }[]> =>
+  addresses.length ? ctx.dbRead.query('select distinct a.user_id as id, lower(a.address) as address, u.display_name as name from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and lower(a.address) = any($2::text[])', [orgId, [...addresses]]) : Promise.resolve([]);
+
 /** The first word of the desk to whoever made this call after they made it. */
 export const wroteBack = (call: Thing, relation: string | undefined, at: number, wrote: ReadonlyMap<string, readonly Wrote[]> | undefined): Wrote | undefined => wrote?.get(refsAt(call, relation)[0]?.key ?? '')?.find((w) => w.at > at);

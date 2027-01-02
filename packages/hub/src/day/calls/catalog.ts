@@ -1,6 +1,6 @@
 /** Things of the catalog a person's calls are told from, read as that person, so the catalog says what they may see. */
 import { z } from 'zod';
-import type { Reader } from '../../widgets/panel/orrery.ts';
+import { asThey, type Reader } from '../../widgets/panel/orrery.ts';
 
 /** The most rows the catalog answers at once. */
 const MOST = 2000;
@@ -57,3 +57,14 @@ export const firstName = (r: Ref | undefined): string | undefined => r?.title?.t
 
 export const every = (...filters: readonly Filter[]): Filter => (filters.length === 1 ? filters[0]! : { and: filters });
 export const some = (...filters: readonly Filter[]): Filter => (filters.length === 1 ? filters[0]! : { or: filters });
+
+/** A stretch of time is not halved below this to read all of it. */
+const SHORTEST_MS = 60_000;
+
+/** Everything of a kind in a stretch of time. What the catalog will not hand over at once is read in halves, so nothing is left out of a count. */
+export async function between(r: Reader, kind: string, field: string, from: number, to: number, ask: { readonly filter: readonly Filter[]; readonly fields: readonly string[]; readonly relations: readonly string[] }): Promise<readonly Thing[]> {
+  const got = await asThey(() => thingsOf(r, kind, { ...ask, filter: every({ field, op: 'gte', value: new Date(from).toISOString() }, { field, op: 'lt', value: new Date(to).toISOString() }, ...ask.filter) }), { things: [], total: 0 });
+  if (got.total <= got.things.length || to - from <= SHORTEST_MS) return got.things;
+  const half = from + Math.floor((to - from) / 2);
+  return (await Promise.all([between(r, kind, field, from, half, ask), between(r, kind, field, half, to, ask)])).flat();
+}

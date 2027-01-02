@@ -181,8 +181,9 @@ describe('a case', () => {
   test('of mail is one customer\'s wait, however often they wrote, and who wrote back to them ends it', () => {
     const mail = (key: string, when: string, to: string, sender = 'dee@umbrella.example') => ({ blueprint: 'customer_mail', key, title: key, fields: { received_at: when, sender, mailboxes: [to], subject: 'The order screen', outside: ['dee@umbrella.example'] }, relations: { store: [{ blueprint: 'store', key: 'umbrella', title: 'Umbrella' }] } });
     const desk = { id: 'shop', slug: 'shop', name: 'Shop', standing: 'reader' } as const;
-    const came = customerMail([mail('m1', '2026-12-15T16:00:00Z', 'gus@example.com'), mail('m2', '2026-12-15T16:10:00Z', 'gus@example.com'), mail('m3', '2026-12-15T17:00:00Z', 'shop@example.com'), mail('m4', '2026-12-15T17:30:00Z', 'gus@example.com', 'fay@example.com')], { relation: 'store', staff, boxes: new Map([['shop@example.com', desk]]), desks: [desk] });
-    expect(came.map((m) => [m.key, m.shared])).toEqual([['m1', false], ['m2', false], ['m3', true]]);
+    const came = customerMail([mail('m1', '2026-12-15T16:00:00Z', 'gus@example.com'), mail('m2', '2026-12-15T16:10:00Z', 'gus@example.com'), mail('m3', '2026-12-15T17:00:00Z', 'shop@example.com'), mail('m4', '2026-12-15T17:30:00Z', 'gus@example.com', 'fay@example.com'), { ...mail('m5', '2026-12-15T18:00:00Z', 'shop@example.com', 'hal@globex.example'), relations: {} }], { relation: 'store', staff, boxes: new Map([['shop@example.com', desk]]), desks: [desk] });
+    // One from an address nobody can name counts, and is no customer's.
+    expect(came.map((m) => [m.key, m.shared, m.customer?.name])).toEqual([['m1', false, 'Umbrella'], ['m2', false, 'Umbrella'], ['m3', true, 'Umbrella'], ['m5', true, undefined]]);
     const back = mailBack(came, [mail('o1', '2026-12-15T16:30:00Z', 'fay@example.com', 'fay@example.com')], new Set(), ways, new Map(), whoIs(staff), at('2026-12-16T20:00:00Z'));
     expect(back.map((c) => [c.of, c.good, c.who, c.size! / 60_000])).toEqual([['mail:m1', true, 'fay', 30]]);
   });

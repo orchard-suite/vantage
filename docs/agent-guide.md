@@ -11327,7 +11327,7 @@ desk's. The space's owner and Platform admins change it.
   nobody has. Two people who press at once never get the same one.
 - **Customer mail to one person** stands in their queue where the hub
   reads it (`GET /api/v1/service-desk/mail`): who wrote, when, and the
-  subject. `POST /api/v1/service-desk/mail/bring` makes it a ticket with
+  subject. One from an address the catalog cannot name says so. `POST /api/v1/service-desk/mail/bring` makes it a ticket with
   its words and its files, and only the person it came to may. A customer's
   later mail on that thread joins the ticket.
 - **Their customers are at `/desk/customers`**: what each waits for, and

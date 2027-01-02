@@ -1317,16 +1317,18 @@ words stay in the mailbox.
   "mail": "customer_mail",
   "customer": { "kind": "store", "relation": "store" },
   "contact": "contact",
-  "filter": { "field": "kind", "op": "eq", "value": "support" }
+  "filter": { "field": "kind", "op": "eq", "value": "support" },
+  "unnamed": { "field": "guess", "op": "eq", "value": "store" }
 }
 ```
 
 | Setting | What it holds |
 |---|---|
 | `mail` | The kind of a mail |
-| `customer` | The kind of a customer, and the mail's relation to it. A mail tied to no customer is not shown |
+| `customer` | The kind of a customer, and the mail's relation to it. A mail tied to no customer is shown only where `unnamed` holds |
 | `contact` | The mail's relation to the person at the customer. Optional; its title is the name a row shows |
 | `filter` | A catalog filter that holds for customer mail alone. Optional |
+| `unnamed` | A catalog filter that holds for mail from a customer the catalog cannot name yet, such as one it guessed the kind of. It is asked only of mail tied to no customer. The Desk shows such a mail by the address it came from, and counts it in the desk's numbers, but in no one customer's. Optional; unset, mail tied to no customer is not shown |
 
 The fields of a mail are the same in every catalog: `message_id` (the
 mail's own Message-ID, in its angle brackets), `received_at`, `direction`
