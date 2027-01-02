@@ -99,10 +99,10 @@ Press a name. The person's own page opens, with what is wrong at the top.
 **What their agent starts with** can show a chat, their chief of staff, or a builder. **Where** picks a space, because a space can add words of its own.
 
 - **By source** has a line for each place, with how long it is and the tools it brings.
-- **Tools** has a line for each tool: where it comes from, how often they used it, and who took it away.
+- **Tools** has a line for each tool: where it comes from, how its calls went on each of the last 14 days, and whether it works now. Calls that failed are red. On a narrow screen the line leaves out where the tool comes from.
 - **Words** has the text, as the agent reads it.
 
-![Where each tool of one person comes from](pictures/person-tools.webp)
+![Each tool of one person, with where it comes from and how its calls went](pictures/person-tools.webp)
 
 The rest of the page says how their agent is set up, what they are signed in to, what acts in their name, and where they can go. Press **Change** at the end of a line to change it.
 
