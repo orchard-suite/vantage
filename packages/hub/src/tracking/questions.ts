@@ -450,7 +450,7 @@ export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: strin
     if (titled.length > 1) throw new HttpError(409, `${s.key} has ${titled.length} open questions titled "${want}"; name one by its id.${open}`);
     const q = want ? (s.questions.find((x) => x.id === want) ?? titled[0]) : mine[0];
     if (!q) throw new HttpError(409, want ? `${s.key} has no open question "${want}".${open}` : `${s.key} has no open question your side asked`);
-    if (q.gate || q.approval) throw new HttpError(409, q.gate ? `${s.key} asks for the yes its start waits on; stop the start to take the question back` : `${s.key} asks its approver, as its type says; the question goes when they answer, or when the request no longer needs them`);
+    if (q.gate || q.approval) throw new HttpError(409, q.gate ? `${s.key} asks for the yes its start waits on; stop the start to take the question back` : `${s.key} asks its approver, as its type says; the question goes when they answer, or when the ${q.approval?.draft === undefined ? 'request' : 'reply'} no longer needs them`);
     if (!askingSide(q, s, p)) throw forbidden(`${s.key}'s question was asked by someone else; only the side that asked withdraws it, and only the person it asks answers it`);
     if (input.done) {
       // The side that asked tried what the step was for, and it works (VAN-3188): the step is found done, in the words of what it saw.

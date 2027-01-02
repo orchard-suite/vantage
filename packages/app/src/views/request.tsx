@@ -69,7 +69,7 @@ function Asked({ field: f, was = '' }: { readonly field: AskedField; readonly wa
 
 /** Who has to say yes before the team takes it on, said before it is filed; nothing for a type nobody approves. */
 function Approvers({ type }: { readonly type: AskedType }) {
-  const named = [...(type.approvers ?? []).map((a) => nameOf(a)), ...(type.asks.some((a) => a.person) ? ['the person you name'] : [])];
+  const named = [...(type.approvers ?? []).map((a) => nameOf(a)), ...(type.asks.some((a) => a.approves) ? ['the person you name'] : [])];
   if (!named.length) return null;
   const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
   return <span className="f-hint">{`Before the team can take it on, ${list} ${named.length === 1 ? 'has' : 'each have'} to approve it. The hub asks for you.`}</span>;

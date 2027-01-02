@@ -26,6 +26,7 @@ kind:
     - { name: problem, title: Something is broken, nature: problem, hint: "A screen, a till, or a printer does not work." }
     - { name: question, title: A question, nature: question, hint: You want an answer. }
     - { name: change, title: A change, nature: change, hint: You want something added or moved. }
+    - { name: refund, title: Money back, nature: problem, hint: You paid too much or for the wrong thing., reply_approvers: [hal@example.com] }
 views: []
 `;
 
@@ -33,7 +34,7 @@ interface Filed {
   readonly by: 'bob' | 'cy' | 'dee' | 'eve';
   readonly title: string;
   readonly body: string;
-  readonly type: 'problem' | 'question' | 'change';
+  readonly type: 'problem' | 'question' | 'change' | 'refund';
   readonly high?: true;
   /** How many minutes ago it came in. */
   readonly ago: number;
@@ -43,6 +44,8 @@ interface Filed {
   readonly said?: string;
   /** What that reply said happens next: they write again in so many hours, or they wait for the customer. */
   readonly then?: { readonly what: 'write' | 'wait'; readonly hours: number };
+  /** The reply Fay's agent wrote, which waits for a Send. */
+  readonly draft?: string;
   /** How many minutes ago they said it; just now when left out. */
   readonly told?: number;
   /** What the customer wrote back. */
@@ -61,7 +64,7 @@ const TICKETS: readonly Filed[] = [
   { by: 'dee', title: 'The order screen is blank', body: 'It is blank on both tills. Yesterday it worked.', type: 'problem', ago: 35 },
   { by: 'eve', title: 'Till 3 will not open', body: 'The drawer on till 3 is stuck shut. We open at nine and it is our busiest lane.', type: 'problem', high: true, ago: 80, has: 'gus', said: 'Can you turn the till off for a full minute, then on, and tell me if the light by the key goes green?', told: 60, steps: ['', 'Red'], back: 'Did that. The light stays red.' },
   { by: 'cy', title: 'Add our new store to the portal', body: 'It opens next month. It needs its own orders page.', type: 'change', ago: DAY + 120, has: 'gus', said: 'I can do that. I will have it ready this week.', then: { what: 'write', hours: 48 } },
-  { by: 'eve', title: 'The night count runs twice', body: 'We get two counts each night since Monday.', type: 'problem', ago: DAY + 30, has: 'fay', said: 'I found the second job. I will turn it off today.', then: { what: 'write', hours: 3 } },
+  { by: 'eve', title: 'The night count runs twice', body: 'We get two counts each night since Monday.', type: 'problem', ago: DAY + 30, has: 'fay', said: 'I found the second job. I will turn it off today.', then: { what: 'write', hours: 3 }, draft: 'The second count is off now. Tonight you get one count, at ten as always. Please check it tomorrow, and write to me if you see two again.' },
   { by: 'cy', title: 'The scale at the deli reads high', body: 'It is off by a few grams.', type: 'problem', ago: DAY * 4, has: 'gus', said: 'Press the zero key with nothing on it. Does it hold?', then: { what: 'wait', hours: 0.5 }, told: 3 * DAY },
   { by: 'dee', title: 'The gift card page is slow', body: 'It takes a minute to open.', type: 'problem', ago: DAY, has: 'gus', said: 'Which store are you in when it is slow?', then: { what: 'wait', hours: 30 } },
   { by: 'bob', title: 'Move the returns desk to the front till', body: 'People wait in two lines now.', type: 'change', ago: 2 * DAY, has: 'gus', said: 'Yes, we can move it.', asks: { header: 'Which till takes the returns?', why: 'Two tills stand at the front.', question: 'Which till should take the returns?' } },
@@ -70,6 +73,7 @@ const TICKETS: readonly Filed[] = [
   { by: 'dee', title: 'The back door scanner beeps all day', body: 'It beeps each time someone walks by.', type: 'problem', ago: 2 * DAY, has: 'fay', solved: { note: 'I turned it away from the hall, so it only sees the door.' } },
   { by: 'bob', title: 'The stock count is one short', body: 'Every night it says one less than we have.', type: 'problem', ago: DAY + 200, has: 'sam', said: 'I see it too. I will look at what changed.', then: { what: 'write', hours: 5 } },
   { by: 'eve', title: 'Our logo is missing on receipts', body: 'It left after the update.', type: 'problem', ago: 2 * DAY + 90, has: 'sam', said: 'Can you send me the logo you want?', then: { what: 'wait', hours: 28 } },
+  { by: 'cy', title: 'We paid for the same labels twice', body: 'The March bill has the order of 40 rolls on it two times.', type: 'refund', ago: 200, has: 'fay', draft: 'You are right, the bill has the same order twice. We send the money for the second one back to your card today. It takes about five working days.' },
 ];
 
 /** How long ago the desk was set up. What changed since is still news. */
@@ -95,7 +99,7 @@ const PLAYS: readonly { readonly title: string; readonly types: readonly string[
   { title: 'Someone needs a page opened', types: ['question'], steps: [{ kind: 'ask', text: 'Ask for their email address' }, { text: 'Open the page for them' }] },
 ];
 
-export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { readonly gus: Person; readonly fay: Person; readonly sam: Person; readonly hal: Person }, customers: Readonly<Record<Filed['by'], Person>>): Promise<void> {
+export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { readonly gus: Person; readonly fay: Person; readonly sam: Person; readonly hal: Person }, customers: Readonly<Record<Filed['by'], Person>>, /** Fay's agent, which writes the drafts. */ agent: (run: string) => Headers): Promise<void> {
   const db = t.ctx.db;
   // What a person says themselves goes as their browser sends it: a word on a token is their agent's, and answers nobody.
   const press = (who: Person): Headers => ({ 'x-forwarded-user': who.email.slice(0, who.email.indexOf('@')), 'x-forwarded-email': who.email, origin: t.ctx.config.PUBLIC_URL });
@@ -125,6 +129,7 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
       const who = desk[f.has];
       await call(who.headers, 'PUT', '/items', { item: key, owner: who.email });
       if (f.said) await call(press(who), 'POST', `/items/${key}/notes`, { text: f.said, audience: 'public', ...(f.then ? { then: { what: f.then.what, at: new Date(Date.now() + f.then.hours * 3_600_000).toISOString() } } : {}) });
+      if (f.draft) await call(agent('run-reply'), 'POST', `/items/${key}/notes`, { text: f.draft, draft: true });
       if (f.told) {
         await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type in ('noted', 'next')", [row!.id, f.told]);
         // A step said that long ago has run out by now.

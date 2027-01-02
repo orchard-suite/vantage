@@ -63,6 +63,7 @@ const WRITES: Readonly<Record<string, unknown>> = {
   'POST /items/:item/notes': { text: 'Hello.' },
   'PATCH /items/:item/notes/:note': { text: 'Other words.' },
   'POST /items/:item/notes/:note/retract': { reason: 'Wrong.' },
+  'POST /items/:item/notes/:note/send': { text: 'Yes.' },
   'POST /items/:item/notes/:note/settle': { outcome: 'Yes.' },
   'POST /items/:item/notes/:note/reopen': {},
   'POST /items/:item/suggest': { move: 'accepted' },

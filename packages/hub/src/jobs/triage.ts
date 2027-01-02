@@ -53,7 +53,7 @@ export const backMove = (def: KindDef, state: string, act: JobAct) => def.moves.
 /** The words that name the agent doing an act. */
 export const JOB_WORDS: Readonly<Record<JobAct, string>> = { triage: 'the triage agent' };
 /** The same words where they start a sentence. */
-const JOB_NAMED: Readonly<Record<JobAct, string>> = { triage: 'The triage agent' };
+export const JOB_NAMED: Readonly<Record<JobAct, string>> = { triage: 'The triage agent' };
 
 /**
  * Sends one item to the job, as the hub, when it still sits where the move

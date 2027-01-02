@@ -65,6 +65,7 @@ Ask your agent to do it. Tell it these things about each type:
 | What the form should ask | Those boxes show when someone picks it, and no others |
 | Who owns it | New requests of this type go to that person or team |
 | Who must approve it | The team cannot accept one until they all say yes. See [requests that need a yes first](#approvers) |
+| Who must approve each reply | No reply goes out until they all say yes. See [replies that need a yes first](#reply-approvers) |
 | If Vantage may answer it | Only for a question. Vantage answers a new one from your [help pages](#answers-by-itself), when one of them has the answer |
 | If it is open or private | Everyone who can ask here can read an open one. If you do not say, it is private. See [who can read a request](view:work-the-desk#who-reads) |
 
@@ -109,6 +110,8 @@ What happens with each new question of that type:
 | None of them has the answer | It writes nothing to the person. The request waits for your team, as always |
 
 ![A question that Vantage answered from a help page, as the person who asked sees it](pictures/request-answered.webp)
+
+**Did a customer ask, or someone else outside your organization?** Then the answer waits for your team as a [draft](view:work-the-desk#drafts). It goes out when one of you presses **Send**.
 
 **The request stays open.** It waits in **New** until the person says the answer solved it, or someone on your team takes it. If they say no, your team is told, and a person answers.
 
@@ -235,6 +238,20 @@ When everyone has said yes, the team can accept the request. One **Decline** end
 If the request changes after you said yes, you are asked again.
 
 **If you asked:** your page names who it still waits for. You cannot approve your own request, even if you are on the list. If you are the only one on it, ask the team to name someone else.
+
+## Replies that need a yes first {#reply-approvers}
+
+Some answers should be read by someone else before they go out, such as what you tell a customer about money. A type can name who approves its replies. Tell your agent who that is. You can name the same people as for [approving a request](#approvers).
+
+From then on, each reply on a request of that type waits as a [draft](view:work-the-desk#drafts), also one you wrote yourself.
+
+1. Each person you named gets a question in their [Inbox](view:inbox), with the words of the reply.
+2. They pick **Approve**, or **Decline** and say why.
+3. When everyone has said yes, **Send** shows on the draft, and someone on your team presses it.
+
+![A draft reply that waits for the person who must approve it](pictures/request-draft-waits.webp)
+
+The draft says who it still waits for. If you change its words, they are asked again. If someone says no, change the words, or throw the draft away. The request itself stays as it is.
 
 ## Let an action do the work {#by-action}
 

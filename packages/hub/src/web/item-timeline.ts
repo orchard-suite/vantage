@@ -123,10 +123,15 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
   // A note reads as its newest edit says, and one taken back leaves with its words; that both happened stays.
   const edits = new Map<number, string>();
   const retracted = new Set<number>();
+  const drafts = new Set<number>();
   for (const e of events) {
+    if ((e.data.type === 'noted' || e.data.type === 'moved') && e.data.draft && e.position !== undefined) drafts.add(e.position);
     if (e.data.type === 'note-edited') edits.set(e.data.note, e.data.text);
     if (e.data.type === 'note-retracted') retracted.add(e.data.note);
+    if (e.data.type === 'note-audience' && e.data.sent) drafts.delete(e.data.note);
   }
+  // A draft nobody sent keeps its words here once it is thrown away: what would have gone out is part of the request's story (VAN-3163).
+  for (const d of drafts) retracted.delete(d);
   let state: string | undefined;
   let title: string | undefined;
   let owner: string | undefined;
@@ -272,11 +277,11 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'noted':
         if (d.said) theirs(d.said, `commented in ${trackerName(tracker ?? 'its tracker')}`, [], { text: d.text });
         else if (d.outside) out.push({ ...place, at: base.at, by: 'person', who: d.outside, what: 'answered by email', changes: [], text: d.text });
-        else push(d.sent ? `sent a note by email to ${d.sent.map((x) => x.to).join(', ')}` : d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : d.re !== undefined ? 'replied to a note' : d.replaces !== undefined ? 'wrote a note in place of an earlier one' : 'added a note', [], { text: d.text });
+        else push(d.sent ? `sent a note by email to ${d.sent.map((x) => x.to).join(', ')}` : d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : d.draft && d.re !== undefined ? 'wrote a draft reply' : d.re !== undefined ? 'replied to a note' : d.replaces !== undefined ? 'wrote a note in place of an earlier one' : d.draft ? 'wrote a draft reply' : 'added a note', [], { text: d.text });
         break;
       case 'note-edited':
         // What a note said before stays readable, unless the note was taken back with its words.
-        push('edited a note', [], d.was && !retracted.has(d.note) ? { text: `It said: ${d.was}` } : {});
+        push(drafts.has(d.note) ? 'changed the draft reply' : 'edited a note', [], d.was && !retracted.has(d.note) ? { text: `It said: ${d.was}` } : {});
         break;
       case 'note-settled':
         push('settled a note', [], d.outcome ? { text: d.outcome } : {});
@@ -288,7 +293,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push('opened a note again');
         break;
       case 'note-audience':
-        push(d.audience === 'public' ? 'made a note public' : 'kept a note for the team');
+        push(d.sent ? `sent the draft reply${d.sent === 'changed' ? ', with its words changed' : ''}` : d.audience === 'public' ? 'made a note public' : 'kept a note for the team');
         break;
       case 'next':
         push(nextText(d.step));
@@ -303,7 +308,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(joinedText(d, names.get(d.userId)));
         break;
       case 'note-retracted':
-        push('took a note back', [], d.reason ? { text: d.reason } : {});
+        push(drafts.has(d.note) ? 'threw the draft reply away' : 'took a note back', [], d.reason ? { text: d.reason } : {});
         break;
       // A run's steps live in its runs panel; the timeline keeps its start, its end, and what a person did about it (VAN-3065).
       case 'run-started':

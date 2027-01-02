@@ -54,7 +54,7 @@ function optional(l: KindLabel, over: Partial<KindLabel> = {}): KindLabel {
   return rest;
 }
 
-const typeBlock = (t: RequestType, asks: readonly string[]): RequestTypeBlock => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: [...asks], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: [...t.approvers] } : {}), ...(t.open ? { open: true } : {}), ...(t.answers ? { answers: true } : {}), ...(t.fulfilledBy ? { fulfilled_by: t.fulfilledBy } : {}) });
+const typeBlock = (t: RequestType, asks: readonly string[]): RequestTypeBlock => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: [...asks], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: [...t.approvers] } : {}), ...(t.replyApprovers ? { reply_approvers: [...t.replyApprovers] } : {}), ...(t.open ? { open: true } : {}), ...(t.answers ? { answers: true } : {}), ...(t.fulfilledBy ? { fulfilled_by: t.fulfilledBy } : {}) });
 
 /** The labels a document names itself, by name. */
 const labelNodes = (block: YAMLMap): Map<string, YAMLMap> => {
@@ -125,7 +125,8 @@ export async function mergeOf(db: Db, from: KindRow, into: KindRow): Promise<Mer
   if (!doc) return { ...base, problem: `${into.address} is a list the hub ships, with no file to gain ${base.gains.join(', ')}; give the space a type of its own for it first` };
   const owed = into.definition.labels.filter((l) => l.required && l.name !== 'type').map((l) => l.name);
   const asksOf = (t: RequestType): string[] => [...new Set([...t.asks.map((a) => labels[a]?.label ?? a), ...owed])];
-  const renamed = (t: RequestType): RequestType => (t.approvers ? { ...t, approvers: t.approvers.map((a) => (a.startsWith('label:') ? `label:${labels[a.slice(6)]?.label ?? a.slice(6)}` : a)) } : t);
+  const there = (a: string): string => (a.startsWith('label:') ? `label:${labels[a.slice(6)]?.label ?? a.slice(6)}` : a);
+  const renamed = (t: RequestType): RequestType => ({ ...t, ...(t.approvers ? { approvers: t.approvers.map(there) } : {}), ...(t.replyApprovers ? { replyApprovers: t.replyApprovers.map(there) } : {}) });
   const listed: RequestTypeBlock[] = missing.length + stray.length ? [...types!.map((t) => typeBlock(t, t.asks)), ...missing.map((t) => typeBlock(renamed(t), asksOf(t))), ...stray.map((name) => typeBlock({ name, nature: 'change', asks: [] }, owed))] : [];
   try {
     const text = parseDocument(doc.yaml);

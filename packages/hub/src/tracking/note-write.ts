@@ -22,6 +22,8 @@ import { rootOf } from './kinds.ts';
 import { namedOthers } from './note-names.ts';
 import { replaceable, threadOf } from './note-thread.ts';
 import { logOf } from './public-view.ts';
+import { heldFor, heldSays } from './reply-hold.ts';
+import { isRequest } from './risk.ts';
 import { NEXT_ROUND, NOTE_MAX, working } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 
@@ -32,6 +34,8 @@ export interface NoteInput {
   readonly to?: string | undefined;
   /** On a request: who it is for; the team when absent. */
   readonly audience?: Audience | undefined;
+  /** A reply to whoever asked that waits for a person's Send (VAN-3163 point 4): it goes alone, on a request. */
+  readonly draft?: boolean | undefined;
   /** The files it speaks of, by their ids on the item: each is read by whoever reads the note. */
   readonly files?: readonly string[] | undefined;
   /** The note or question it answers, by its id: an answer to an answer joins the same thread. */
@@ -48,6 +52,8 @@ export interface NoteInput {
   readonly answerFrom?: readonly AnswerFrom[] | undefined;
   /** On a service desk's ticket: what the desk does next, and by when. */
   readonly then?: Then | undefined;
+  /** Its writer said it in a mail they answered. */
+  readonly byMail?: true | undefined;
   /** The journal wrote it from a day that names the item by key. */
   readonly dayOwn?: boolean | undefined;
 }
@@ -81,6 +87,8 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   const words = text.trim();
   if (!words) throw badRequest('a note has text');
   if (input.answerFrom && (input.audience === 'team' || to !== undefined || from !== undefined || input.sendTo?.length || input.replyTo !== undefined || input.replaces !== undefined)) throw badRequest('an answer from the help pages is a public note by itself: leave out to, from, send_to, reply_to, replaces, and an audience of team');
+  if (input.draft && (!isRequest(f.kind.definition) || f.publicly)) throw badRequest(`a draft is a reply to whoever asked for a request, written by its team; leave draft out on ${f.item.key}`);
+  if (input.draft && (input.audience !== undefined || to !== undefined || from !== undefined || input.sendTo?.length || input.then)) throw badRequest('a draft is a note for the team until a person sends it: leave out audience, to, from, send_to, and then');
   const answered = input.answerFrom && (await answerFrom(ctx, p, f, input.answerFrom, words));
   const t = answered?.text ?? words;
   if (t.length > NOTE_MAX) throw badRequest(tooLong('note', t.length, `a note is at most ${NOTE_MAX} characters; attach a longer text as a file`));
@@ -92,25 +100,29 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   if (mails.length && input.audience === 'public') throw badRequest('a note sent by mail to people outside the request is for the team; leave audience out');
   if (mails.length && (to !== undefined || from !== undefined)) throw badRequest('a note sent by mail goes to people; leave to and from out');
   // The asker never sees a note sent to others, whoever wrote it.
-  const audience = mails.length ? 'team' : audienceOf(f, p, answered ? 'public' : input.audience);
+  const said = mails.length || input.draft ? 'team' : audienceOf(f, p, answered ? 'public' : input.audience);
+  const plain = f.publicly ? { plain: true as const } : {};
+  const held = said === 'public' ? await heldFor(ctx.db, f.kind.definition, f.item, { p, ...plain, ...(input.byMail ? { byMail: true as const } : {}) }) : undefined;
+  const draft = input.draft || held !== undefined;
+  const audience = held ? 'team' : said;
   const named = await filesNamed(ctx.db, ctx, f, [...new Set(input.files ?? [])]);
   // A file its words embed is one it speaks of, so whoever reads the note sees the picture.
   const files = [...named, ...(await embedsOf(ctx, f, t)).filter((x) => !named.some((n) => n.id === x.id))];
   if (mails.length && files.length) throw badRequest('a note sent by mail carries words alone; leave its files out, or say where they are');
   const names = await namedOthers(ctx.db, p, f.item.workspaceId, t);
   if (input.replyTo !== undefined && input.replaces !== undefined) throw badRequest('a note answers a thread, or takes the place of a note, never both');
-  const beside = await replied(ctx, p, f, { then: input.then, toAsker: audience === 'public' });
-  return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
+  const beside = await replied(ctx, p, f, { then: draft ? undefined : input.then, toAsker: audience === 'public' });
+  return commit({ ctx, p, key, ...plain, ...(input.byMail ? { byMail: true as const } : {}) }, f.item.id, async (tx, before) => {
     const re = input.replyTo === undefined ? undefined : (await threadOf(tx, f, before!, input.replyTo)).root;
     const old = input.replaces === undefined ? undefined : await replaceable(ctx, tx, p, f, before!, input.replaces);
     // The run a note to `run` reaches: the one a runtime reports at work, else the one whose claim holds, else the next round.
-    const held = before!.claim && Date.parse(before!.claim.until) > Date.now() ? before!.claim.run : undefined;
-    const run = to === 'run' ? (working(before!.live) ? before!.live.run : (held ?? NEXT_ROUND)) : to;
+    const claimed = before!.claim && Date.parse(before!.claim.until) > Date.now() ? before!.claim.run : undefined;
+    const run = to === 'run' ? (working(before!.live) ? before!.live.run : (claimed ?? NEXT_ROUND)) : to;
     const sent = await keepMails(tx, p.orgId, before!.id, mails);
-    const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
-    const who = audience === undefined ? '' : audience === 'public' ? ', public: whoever reads it in public reads this too' : `, for the team${sent.length ? `, by mail to ${mails.join(', ')}` : ''}`;
+    const toRun = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
+    const who = draft ? (held ? heldSays(held) : ', a draft for the team: a person reads it, changes what they like, and presses Send') : audience === undefined ? '' : audience === 'public' ? ', public: whoever reads it in public reads this too' : `, for the team${sent.length ? `, by mail to ${mails.join(', ')}` : ''}`;
     const after = beside(before!);
-    const then = answered && (await answerMoves(tx, f, before!));
-    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(input.reader ? { reader: input.reader } : {}), ...(audience === 'public' ? { audience } : {}), ...(answered ? { answer: answered.pages } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }, ...(then?.events ?? []), ...after.events], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}${then?.said ?? ''}${after.said}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    const then = answered && (await answerMoves(tx, f, before!, draft));
+    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(input.reader ? { reader: input.reader } : {}), ...(audience === 'public' ? { audience } : {}), ...(draft ? { draft: true as const } : {}), ...(answered ? { answer: answered.pages } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }, ...(then?.events ?? []), ...after.events], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${toRun}${from ? `, from ${from}` : ''}${who}${then?.said ?? ''}${after.said}${draft && input.then ? '; the ticket has no next step from it yet: say it when you send it' : ''}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }

@@ -109,6 +109,8 @@ export interface QuestionShape {
 export interface ApprovalAsk {
   readonly who: string;
   readonly of: string;
+  /** The yes is for the words of a reply that waits as a draft, by its note's id, and not for the request. */
+  readonly draft?: number;
 }
 
 /** The two answers an approver gives. */

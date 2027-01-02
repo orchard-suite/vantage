@@ -557,6 +557,7 @@ features:
     - PATCH /api/v1/items/:item/notes/:note
     - POST /api/v1/items/:item/notes/:note/reopen
     - POST /api/v1/items/:item/notes/:note/retract
+    - POST /api/v1/items/:item/notes/:note/send
     - POST /api/v1/items/:item/notes/:note/settle
     - POST /api/v1/items/:item/release
     - POST /api/v1/items/:item/restore

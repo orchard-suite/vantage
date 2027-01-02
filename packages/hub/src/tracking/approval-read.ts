@@ -62,10 +62,10 @@ async function wordsOf(db: Db, type: RequestType, item: Pick<ItemState, 'title' 
   return { words, of: createHash('sha256').update(JSON.stringify([item.title, type.name, labels, words])).digest('hex').slice(0, 24) };
 }
 
-/** Who a type's approvers are on one request, by the names the type or its asker gave them. */
-async function approversOf(db: Db, def: KindDef, item: ItemState, type: RequestType): Promise<{ readonly name: string; readonly owner?: Owner; readonly blank?: boolean }[]> {
+/** Who a list of a type's approvers is on one request, by the names the type or its asker gave them. */
+async function approversOf(db: Db, def: KindDef, item: ItemState, list: readonly string[]): Promise<{ readonly name: string; readonly owner?: Owner; readonly blank?: boolean }[]> {
   const out: { name: string; owner?: Owner; blank?: boolean }[] = [];
-  for (const a of type.approvers ?? []) {
+  for (const a of list) {
     const label = a.startsWith(APPROVER_LABEL) ? a.slice(APPROVER_LABEL.length) : undefined;
     const said = label ? String(item.labels[label] ?? '').trim() : a;
     const owner = said && !(label && said.startsWith('team:')) ? await namedOwner(db, item.orgId, said) : undefined;
@@ -80,7 +80,12 @@ export async function approvalOf(db: Db, def: KindDef, item: ItemState): Promise
   const type = typeNamed(def, item.labels['type']);
   if (!type?.approvers?.length || !(acceptAhead(def, item.state) || (await stalled(db, def, item)))) return undefined;
   const { of, words } = await wordsOf(db, type, item);
-  const named = await approversOf(db, def, item, type);
+  return { of, words, ...(await saidYes(db, def, item, type.approvers, of)) };
+}
+
+/** Who of a list of approvers said yes to what the digest `of` stands for, and whom it still waits on. The one rule for a request and for a reply (reply-approvals.ts). */
+export async function saidYes(db: Db, def: KindDef, item: ItemState, list: readonly string[], of: string): Promise<Pick<Approval, 'waits' | 'approved' | 'askerLeftOut'>> {
+  const named = await approversOf(db, def, item, list);
   const teamIds = named.flatMap((a) => (a.owner?.kind === 'team' ? [a.owner.id] : []));
   const members = teamIds.length ? await db.query<{ team_id: string; user_id: string }>('select m.team_id, m.user_id from team_members m join users u on u.id = m.user_id where m.team_id = any($1::text[]) and u.disabled_at is null order by m.user_id', [teamIds]) : [];
   const inTeam = (team: string): string[] => members.filter((m) => m.team_id === team).map((m) => m.user_id);
@@ -106,7 +111,7 @@ export async function approvalOf(db: Db, def: KindDef, item: ItemState): Promise
     else waits.push({ who, name, to });
   }
   // The asker is no approver of theirs; where nobody else is one, the request waits until its team names somebody.
-  return { of, words, waits: waits.length || approved.length ? waits : own, approved, askerLeftOut: own.length > 0 };
+  return { waits: waits.length || approved.length ? waits : own, approved, askerLeftOut: own.length > 0 };
 }
 
 /** The same, for an item of any kind. */
@@ -115,7 +120,7 @@ export async function approvalOn(db: Db, item: ItemState): Promise<Approval | un
   return def && rootOf(def) === 'request' ? approvalOf(db, def, item) : undefined;
 }
 
-const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+export const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** Whom the hub has asked and not heard from, in a sentence's words. */
 export const approversLeft = (a: Pick<Approval, 'waits'>): string => listed(a.waits.filter((w) => !w.blocked).map((w) => w.name));

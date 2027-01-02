@@ -9,7 +9,7 @@ import { isAsker } from '../tracking/asker-shape.ts';
 import type { KeyLinks } from '@vantage/model';
 import { keysIn } from '@vantage/model';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
 import { agentShort } from '../auth/agent-shown.ts';
 import { agentsShown, type AgentRef } from '../auth/agents-shown.ts';
 import { MENTION_TOKEN } from '../comments.ts';
@@ -24,6 +24,7 @@ import { ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { people } from '../tracking/read.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { publicActors, readerOfPublic } from '../tracking/public-view.ts';
+import { replyApproval, replyWaits } from '../tracking/reply-approvals.ts';
 import type { PublicLog } from '../tracking/public-log.ts';
 import type { EventData, Owner } from '../tracking/state.ts';
 import { keysOf } from './decisions-page.ts';
@@ -62,6 +63,10 @@ interface Reading {
   readonly request: boolean;
   /** Where each mail of a note stands, by its id. */
   readonly mails: ReadonlyMap<string, MailState>;
+  /** What a draft reply waits for before a person may send it, by its note. */
+  readonly held: ReadonlyMap<number, string>;
+  /** The reader may send a draft. */
+  readonly sends: boolean;
   /** Said in person by one who asked for the request. */
   readonly asker: (e: TalkEvent) => boolean;
 }
@@ -81,7 +86,7 @@ function wordOf(s: Saying, r: Reading): Word {
   const chose = d.type === 'answered' ? (d.answer ?? d.picks?.join(', ')) : undefined;
   return {
     id: String(e.position),
-    at: d.type === 'noted' && d.said ? d.said.at : e.at,
+    at: s.sent?.at ?? (d.type === 'noted' && d.said ? d.said.at : e.at),
     writer: r.writer(e),
     mine: r.mine(e),
     text: `${text}${d.type === 'noted' && d.from ? `\n\nFrom ${d.from}` : ''}`,
@@ -89,8 +94,10 @@ function wordOf(s: Saying, r: Reading): Word {
     ...(d.type === 'answered' ? { answer: chose ? { chose } : {} } : {}),
     ...(s.edited ? { edited: true } : {}),
     ...(e.first && !s.edited ? { first: e.first } : {}),
-    ...(CHANGES.has(d.type) && r.may(e) ? { edit: text } : {}),
+    ...(CHANGES.has(d.type) && !s.draft && r.may(e) ? { edit: text } : {}),
     ...(r.request && (d.type === 'noted' || d.type === 'moved') ? { audience: s.audience, ...(s.audience === 'public' && r.asker(e) ? { asker: true as const } : {}) } : {}),
+    ...(s.draft ? { draft: { words: s.text, edit: { text, ...(names.length ? { names } : {}) }, ...(r.held.has(e.position) ? { waits: r.held.get(e.position)! } : {}), may: r.sends } } : {}),
+    ...(s.sent ? { sentBy: r.writer(s.sent) } : {}),
     ...(s.files.length ? { files: s.files } : {}),
     ...(d.type === 'noted' && d.sent ? { mailed: d.sent.map((m) => ({ who: outsideName(m.to), state: r.mails.get(m.mail) ?? 'sent' })) } : {}),
     ...(d.type === 'noted' && d.outside ? { outside: true as const } : {}),
@@ -139,25 +146,34 @@ const turnEvents = (rows: readonly Pick<LogRow, 'at' | 'actor_id' | 'agent_id' |
 /** The claims and releases of an item whose log is longer than its page folds, oldest first. */
 const claimsOf = async (ctx: AppContext, itemId: string): Promise<TurnEvent[]> => turnEvents(await ctx.dbRead.query<Pick<LogRow, 'at' | 'actor_id' | 'agent_id' | 'run' | 'data'>>("select at, actor_id, agent_id, run, data from item_events where item_id = $1 and type in ('claimed', 'released') order by position", [itemId]));
 
+/** What each draft reply waits for before a person may send it, by its note. */
+async function heldDrafts(ctx: AppContext, f: Found, threads: readonly Thread[]): Promise<ReadonlyMap<number, string>> {
+  const drafts = threads.flatMap((t) => t.said.filter((s) => s.draft));
+  const says = await Promise.all(drafts.map(async (s) => [s.event.position, replyWaits(await replyApproval(ctx.dbRead, f.kind.definition, f.item, { note: s.event.position, text: s.text, files: s.files }))] as const));
+  return new Map(says.flatMap(([note, line]) => (line ? [[note, line] as const] : [])));
+}
+
 /** An item's notes for a reader of the whole of it, from the timeline its page read. */
 export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Timeline): Promise<ItemTalk> {
   const whole = tl.older === 0;
   const refOf = (e: Pick<TurnEvent, 'agentId' | 'run' | 'actorId'>): AgentRef => ({ agent: e.agentId, run: e.run, user: e.actorId });
-  const [events, held] = whole ? [tl.rows.map((r): TalkEvent => ({ position: Number(r.position), at: new Date(r.at).toISOString(), actorId: r.actor_id, agentId: r.agent_id, run: r.run, hub: isHub(r), data: r.data, first: firstText(r.was) })), turnEvents(tl.rows)] : await Promise.all([talkOf(ctx.dbRead, f.item.id), claimsOf(ctx, f.item.id)]);
+  const [events, turned] = whole ? [tl.rows.map((r): TalkEvent => ({ position: Number(r.position), at: new Date(r.at).toISOString(), actorId: r.actor_id, agentId: r.agent_id, run: r.run, hub: isHub(r), data: r.data, first: firstText(r.was) })), turnEvents(tl.rows)] : await Promise.all([talkOf(ctx.dbRead, f.item.id), claimsOf(ctx, f.item.id)]);
   const threads = threadsOf(events, { ended: isEnded(f) });
-  const said = threads.flatMap((t) => [...t.said.map((s) => s.event), ...(t.settled ? [t.settled.by] : [])]);
+  const said = threads.flatMap((t) => [...t.said.flatMap((s) => [s.event, ...(s.sent ? [s.sent] : [])]), ...(t.settled ? [t.settled.by] : [])]);
   const asked = threads.flatMap((t): readonly Owner[] => (t.waits?.on === 'answer' ? t.waits.to : []));
   const ids = [...said.map((e) => e.actorId), ...said.map((e) => (e.data.type === 'noted' ? (e.data.said?.by ?? null) : null)), ...threads.flatMap((t) => (t.waits?.on === 'people' ? t.waits.ids : []))].filter((id): id is string => !!id && !tl.names.has(id));
   const tokens = tokensIn(threads).filter((x) => !tl.names.has(x) && !x.includes('@'));
-  const last = held.findLast((e) => e.agentId && e.data.type === 'claimed');
+  const last = turned.findLast((e) => e.agentId && e.data.type === 'claimed');
   const change = !f.locked && !f.managed && !f.bundled;
-  const [more, apps, owners, shown, mayAll, mails] = await Promise.all([
+  const sends = change && f.caller.role === 'author' && !f.caller.stakes && !isAgent(p);
+  const [more, apps, owners, shown, mayAll, mails, held] = await Promise.all([
     ids.length || tokens.length ? people(ctx, [...ids, ...tokens]) : new Map<string, string>(),
     appNames(ctx, f.item.orgId, ids),
     asked.length ? ownerLabels(ctx.dbRead, asked) : new Map<string, string>(),
     whole ? tl.agents : agentsShown(ctx.dbRead, f.item.orgId, [...said, ...(last ? [last] : [])].filter((e) => e.agentId).map(refOf)),
     change && threads.length ? mayChangeNote(ctx.dbRead, p, f, { actorId: null }) : false,
     mailStates(ctx.dbRead, said.flatMap((e) => (e.data.type === 'noted' ? (e.data.sent ?? []).map((m) => m.mail) : []))),
+    heldDrafts(ctx, f, threads),
   ]);
   const names = new Map([...tl.names, ...more, ...apps]);
   const person = (id: string): NoteWriter => ({ by: 'person', who: names.get(id) ?? 'a person', name: id === p.userId ? 'You' : nameOf(names.get(id) ?? 'A person') });
@@ -181,6 +197,7 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
     may: (e) => change && (mayAll || e.actorId === p.userId || mine(e)),
     waits: (t) => {
       const w = t.waits!;
+      if (w.on === 'send') return { you: sends && !held.has(w.note), says: `Draft reply. ${held.get(w.note) ?? 'It goes out when someone presses Send.'}` };
       if (w.on === 'answer') {
         const you = w.to.some((o) => (o.kind === 'user' ? o.id === p.userId : p.teamIds.includes(o.id)));
         return { you, says: you ? 'Waits on you, on the card above' : `Waits on ${listOf(w.to.map((o) => nameOf(owners.get(ownerKey(o)) ?? 'someone')))}` };
@@ -196,9 +213,11 @@ export async function itemTalk(ctx: AppContext, p: Principal, f: Found, tl: Time
     labels: names,
     request: isRequest(f.kind.definition),
     mails,
+    held,
+    sends,
     asker: (e) => !e.agentId && isAsker(f.item, e.actorId),
   };
-  const turns = turnsOf(held, !!f.item.claim);
+  const turns = turnsOf(turned, !!f.item.claim);
   return finish(threads, reading, { entries: tl.entries, older: tl.older, ...(turns ? { turns } : {}) });
 }
 
@@ -212,7 +231,7 @@ export async function publicTalkOf(ctx: AppContext, p: Principal, f: Found, stre
   const labels = new Map(await people(ctx, tokensIn(threads).filter((x) => !x.includes('@'))));
   const writer = (e: TalkEvent): NoteWriter => {
     const x = by.get(e.position)!;
-    if (x.data.type === 'noted' && x.data.answer) return VANTAGE;
+    if (x.data.type === 'noted' && x.data.answer && x.actorId === null) return VANTAGE;
     if (x.agent) return { by: 'agent', who: 'An agent', name: 'An agent', shown: { label: 'An agent' } };
     const name = who(x);
     if (name === null) return { by: 'proof', who: 'Vantage', name: 'Vantage' };
@@ -227,6 +246,8 @@ export async function publicTalkOf(ctx: AppContext, p: Principal, f: Found, stre
     labels,
     request: false,
     mails: new Map(),
+    held: new Map(),
+    sends: false,
     asker: () => false,
   };
   return finish(threads, reading, { entries, older: 0 });
