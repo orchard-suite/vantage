@@ -424,6 +424,8 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
   const box = useRef<HTMLDivElement>(null);
   const who = m.row.who ? nameOf(m.row.who).split(' ')[0]! : 'the one who asked';
   const customer = useTicketCustomer(m.key);
+  // The customer has a card of their own, so the thing they are is not named twice.
+  const about = m.about.filter((t) => !customer || t.href !== customerHref(customer.key));
   useLateCrumb(customer?.name, customer ? customerHref(customer.key) : undefined);
   const set = (b: Partial<Pick<Box, 'to' | 'next'>>): void => {
     if (b.to) setTo(b.to);
@@ -480,10 +482,10 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
               ))}
             </section>
           ) : null}
-          {m.about.length ? (
+          {about.length ? (
             <section className="tk-card">
               <h2>This is about</h2>
-              {m.about.map((t) => (
+              {about.map((t) => (
                 <p key={t.href}>
                   <ThingLink href={t.href} text={t.key} />
                 </p>
