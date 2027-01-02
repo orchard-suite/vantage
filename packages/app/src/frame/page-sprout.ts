@@ -60,6 +60,7 @@ export const DECLARATIONS: Declarations = {
   doc: (v, title) => ({ things: [{ kind: 'diagram', title, address: v.file }], acts: READS }),
   text: (v) => ({ things: [{ kind: 'document page', title: v.title, address: v.ref }], acts: READS }),
   record: (v) => ({ things: [{ kind: 'record', title: v.title, address: v.ref }], acts: READS }),
+  'record-ties': (v) => ({ things: [{ kind: 'record', title: v.title, address: v.ref }], acts: READS }),
   asked: (v) => ({ things: [{ kind: 'item', title: v.ask.title, address: v.ask.key }], acts: READS }),
   item: (v) => ({ things: [{ kind: 'item', title: v.item.title, address: v.item.key }], acts: READS }),
   work: (v) => ({ things: [{ kind: 'work list', title: v.work.head.title, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: workFilters(v) }),

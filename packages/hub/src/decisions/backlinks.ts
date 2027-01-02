@@ -10,6 +10,7 @@ import { linksOf, placedByIds, refOf, stubOf } from './repo.ts';
 import { present, reach, recordUrl, requireDecision } from './read.ts';
 import type { DecisionStub, Governs } from './types.ts';
 import type { PlaceKind } from './citations.ts';
+import { RELATED, whereOf } from './points.ts';
 
 export interface CitingPlace {
   readonly kind: 'box' | 'page';
@@ -34,6 +35,8 @@ export interface CitingRecord extends DecisionStub {
   /** body (the record's prose names it) and related (its Related list holds it). */
   readonly places: readonly ('related' | 'body')[];
   readonly citedAs: readonly string[];
+  /** The part of that record the citation first stands in: "Decision, point 4", Context, or Related when its text never names this one. */
+  readonly where: string;
 }
 
 export interface Backlinks {
@@ -97,11 +100,13 @@ export async function decisionCitations(ctx: AppContext, p: Principal, ref: stri
       continue;
     }
     const mine = rows.filter((r) => r.source_decision_id === src.id);
+    const written = [...new Set(mine.filter((r) => r.place_kind === 'body').map((r) => r.cited_as))];
     records.push({
       ...stubOf(src),
       url: recordUrl(seen.slugs.get(src.workspace_id) ?? '', refOf(src)),
       places: [...new Set(mine.map((r) => (r.place_kind === 'related' ? 'related' : 'body') as 'related' | 'body'))],
-      citedAs: [...new Set(mine.filter((r) => r.place_kind === 'body').map((r) => r.cited_as))],
+      citedAs: written,
+      where: whereOf(src, written) ?? RELATED,
     });
   }
   const governs = (await present(ctx, p, [row], seen))[0]!.governs;

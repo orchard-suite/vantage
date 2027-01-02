@@ -1,4 +1,5 @@
 /** Alignment (VAN-3151, VAN-3148, VAN-3149): an ask from outside the team is weighed before anyone accepts it, a decline alone quotes its line, and its asker answers back. */
+import { itemsAgainst } from '../decisions/items.ts';
 import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
 import { jobsWorld } from '../jobs/fixture.ts';
@@ -107,12 +108,17 @@ describe('an ask from outside the team', () => {
     const made = await s.bobDoes('POST', '/items/REQ-1/align', { verdict: 'against', brief: BRIEF, line: { record: s.record, quote: `  ${LINE.toUpperCase()} ` } });
     expect(made.status).toBe(200);
     expect(await itemOutline(s.t.ctx, s.bob.principal, 'REQ-1')).toContain(`alignment: against ${s.record}, by `);
+    // The record's own page names the work against it, until its owner weighs it again.
+    const [record] = await s.t.ctx.db.query<{ id: string }>('select id from decisions');
+    const named = async () => (await itemsAgainst(s.t.ctx, s.bob.principal, record!.id)).map((i) => i.key);
+    expect(await named()).toEqual(['REQ-1']);
     await s.fileWork('REQ-1');
     const held = await s.bobDoes('POST', '/items/REQ-1/move', { to: 'accepted', note: 'I want it anyway.' });
     expect(held.status).toBe(409);
     expect(s.said(held)).toContain('goes against a line');
     // The owner rules by weighing it themselves.
     await s.bobDoes('POST', '/items/REQ-1/align', { verdict: 'fits', brief: 'The owner rules: the cache answers it, and no page reads the database.' });
+    expect(await named()).toEqual([]);
     await s.fileWork('REQ-1');
     expect((await s.bobDoes('POST', '/items/REQ-1/move', { to: 'accepted', note: 'Ruled.' })).status).toBe(200);
   });

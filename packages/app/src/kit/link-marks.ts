@@ -144,3 +144,6 @@ export function keepLinksMarked(root: HTMLElement, origin: string): () => void {
   seen.observe(root, { childList: true, subtree: true });
   return () => seen.disconnect();
 }
+
+/** An address a click may follow: one of the hub's own, or one on the web. A script or any other kind gives none, so its words are no link. */
+export const validHref = (href: string): string | undefined => (/^(?:https?:\/\/|[/?#])/i.test(href) ? href : undefined);

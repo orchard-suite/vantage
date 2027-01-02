@@ -9,6 +9,9 @@
  */
 import { themeSkins, READ_WIDTH } from '@vantage/render';
 
+/** What the wide reading width adds to a page that is wider than one column of text, such as a record. */
+const READ_MORE = READ_WIDTH.wide - READ_WIDTH.comfortable;
+
 export const SETTINGS_CSS = `
 ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .main:has(>.wrap>.sett)>.wrap{max-width:none;padding:0;gap:0;flex:1 0 auto;display:flex}
@@ -285,6 +288,10 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .shell[data-read=wide]{--read-w:${READ_WIDTH.wide}px}
 .shell[data-read=full]{--read-w:none}
 .shell[data-read] :is(.dec-page,.dec-body){max-width:var(--read-w)}
+.shell[data-read=wide] .rd-page{max-width:calc(1148px + ${READ_MORE}px)}
+.shell[data-read=wide] .rd-paper{--tx:calc(644px + ${READ_MORE}px - var(--in));max-width:calc(916px + ${READ_MORE}px)}
+.shell[data-read=full] :is(.rd-page,.rd-paper){max-width:none}
+.shell[data-read=full] .rd-paper{--tx:100%}
 .shell[data-keys=off] :is(.btn,.kbtn,.newbtn,.st-hint) kbd{display:none}
 .rb .ri{position:relative}
 .tabbar>a{position:relative}
@@ -297,7 +304,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .wr-ex-h{display:flex;gap:8px;align-items:center}
 .wr-ex-h .field{flex:1;min-width:0}
 .wr-save{display:flex;justify-content:flex-end;padding:4px 0 24px}
-@media (min-width:641px){.shell[data-density=compact] :is(.lrow,.ib-row,.dec-row,.drow,.mem-row,.a-row,.rl-row,.st-tr,.st-find){padding-top:4px;padding-bottom:4px;min-height:28px}}
+@media (min-width:641px){.shell[data-density=compact] :is(.lrow,.ib-row,.drow,.mem-row,.a-row,.st-tr,.st-find){padding-top:4px;padding-bottom:4px;min-height:28px}}
 @container main (max-width:860px){.st-body{padding:24px 24px 64px}.st-ex{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container main (max-width:760px){.sett,.sett.adm-menu{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;background:none}.sett.adm-menu>.st-nav{display:none}.st-pick,.st-pick>.vt-seg{width:100%}.st-pick>.vt-seg>button{flex:1}.st-nav{display:none}.st-pagepick{display:block}.st-body{padding:20px 16px 40px}.st-row{grid-template-columns:minmax(0,1fr)}.st-ctl{justify-content:flex-start}.st-themes{grid-template-columns:minmax(0,1fr)}.st-homes{grid-template-columns:repeat(2,minmax(0,1fr))}.st-radios{width:100%}.st-radios label{padding:10px 0}.st-order .grip{width:44px;height:44px}.st-theme{flex-direction:row;align-items:center}.st-theme .st-mini{width:96px;flex:none}.st-theme .lbl{flex:1;flex-direction:column;align-items:flex-start}.st-tr{grid-template-columns:minmax(0,1fr) auto}.st-tr.h{display:none}.st-td[data-l]{grid-column:1;color:var(--muted);font-size:var(--fs-s)}.st-td[data-l]::before{content:attr(data-l) ": ";flex:none;color:var(--faint)}.st-td.end{grid-column:2;grid-row:1}.st-tr:has(.spr-give){grid-template-columns:minmax(0,1fr)}.st-tr:has(.spr-give) .st-td.end{grid-column:1;grid-row:auto}.st-make{grid-template-columns:minmax(0,1fr)}.st-form{grid-template-columns:28px minmax(0,1fr)}.st-form .go{grid-column:1/-1;justify-content:flex-start}}
 @media (max-width:640px){.st-hint,.st-keys{display:none!important}.st-ex{grid-template-columns:minmax(0,1fr)}.st-mi{min-height:56px}}

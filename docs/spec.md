@@ -4347,6 +4347,19 @@ the systems they decide about (VAN-3001).
   list each document (with its boxes and pages), each record, and what it
   governs. A reader sees only sources in workspaces and registries they
   can open; the rest are a count, never a name.
+- **Read point by point.** A record's page numbers each point of its
+  Decision, puts the records a point cites beside it, and marks a point
+  that says something other than it did on the day it was decided. One
+  card beside the title counts what the record leans on, what cites it,
+  what was built on it, and what breaks it now: the catalog's failing
+  checks that name the record, and the open items a weighing put against
+  one of its lines. `?view=ties` opens each count: the citing part of
+  every record, each service that fails a check with its features, each
+  exception in force, and the work by domain and feature.
+- **Found by any word.** A search of a registry's records reads every part
+  of them, best match first, and quotes the passage with the part it is
+  in. The record then opens with the words marked, and J and K step
+  through what was found.
 - **Moves.** A record takes a new number, the next number in another
   category, or a number in another registry, and keeps its ULID. Its old
   citation stays an alias that resolves (`thing_aliases`): old links

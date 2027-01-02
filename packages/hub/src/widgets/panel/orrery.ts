@@ -55,13 +55,14 @@ export interface Reader {
   readonly page: (path: string) => string | undefined;
 }
 
-export async function readerFor(ctx: AppContext, p: Principal): Promise<Reader | undefined> {
+/** The catalog as this person reads it, each call waiting at most `waitMs`; none when the hub reads no catalog. */
+export async function readerFor(ctx: AppContext, p: Principal, waitMs: number = PANEL_WAIT_MS): Promise<Reader | undefined> {
   const setting = catalogAsk(ctx.config);
   if (!setting) return undefined;
   const as = `for=${encodeURIComponent(await personOf(ctx.db, p))}`;
   return {
     setting,
-    call: (method, path, body) => catalogCall(ctx, p.orgId, setting, method, `${path}${path.includes('?') ? '&' : '?'}${as}`, body, PANEL_WAIT_MS),
+    call: (method, path, body) => catalogCall(ctx, p.orgId, setting, method, `${path}${path.includes('?') ? '&' : '?'}${as}`, body, waitMs),
     page: (path) => (setting.web ? `${setting.web}${path}` : undefined),
   };
 }
