@@ -468,10 +468,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, workspaceId: s.workspaceId, owner: owner === undefined ? s.owner : owner }, input.delegate), onlyDelegates(input));
     events.push(...who.events);
     const oldParent = s.links.find((l) => l.rel === 'part-of')?.target;
-    if (parent !== undefined && parent !== oldParent) {
-      if (oldParent) events.push({ id: s.id, data: { type: 'unlinked', rel: 'part-of', target: oldParent } });
-      events.push({ id: s.id, data: { type: 'linked', rel: 'part-of', target: parent } });
-    }
+    if (parent !== undefined && parent !== oldParent) events.push(...(oldParent ? [{ id: s.id, data: { type: 'unlinked' as const, rel: 'part-of' as const, target: oldParent } }] : []), { id: s.id, data: { type: 'linked', rel: 'part-of', target: parent } });
     const after = mergeLabels(s.labels, set.labels ?? {});
     if (set.labels) {
       checkDates(def, after);

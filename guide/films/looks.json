@@ -477,7 +477,7 @@
     "height": 260
   },
   "pictures/desk-draft.webp": {
-    "look": "808181a4a1011180",
+    "look": "80a0a1a4a1011180",
     "width": 636,
     "height": 173
   },
@@ -1863,8 +1863,9 @@
     ]
   },
   "pictures/numbers-person.webp": {
-    "look": "",
-    "broke": "it stopped at step 1, press .dt-list a:text-is(\"Sam\"): Timeout 10000ms exceeded."
+    "look": "86be96be96949000",
+    "width": 976,
+    "height": 682
   },
   "pictures/numbers-searches.webp": {
     "look": "088c323939303100",
@@ -2753,7 +2754,7 @@
     "height": 739
   },
   "pictures/request-draft-waits.webp": {
-    "look": "0081e2a1a181a180",
+    "look": "0081c2a1a181a190",
     "width": 636,
     "height": 202
   },
