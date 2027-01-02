@@ -14089,19 +14089,24 @@ anyone for an estimate.
   as their bands (`small` is `S`, `medium` `M`, `large` `L`), in a write
   and in a query alike. Work people do by hand keeps the sizes its type
   names, set by its owner.
-- **Sizes against runs.** Each run record (`finish`) counts on the item.
-  `vantage_outline SW#sizes` reads, for each size of the type, how many
-  items finished in the last 90 days with a run record, how many took
-  more than one run and the median, the agent time they took (the
-  median and 85th percentile of each item's runs' `seconds` summed,
-  over items whose every record gave seconds), their clock time apart
-  (the time from a claim to its record, where a record gave none, waits
-  included), and the open items already past one. Where the estate runs a
-  meter, the hub fills `seconds` from it as the run finishes: the
-  minutes the run used tokens since its work on the item began (its
-  last finish, its start, or the `began` its claim gave, whichever is
-  latest), so a test suite or a person awaited is not counted. Work filed
-  after it was done counts from its `began` to its `ended`. Read it before you size new work.
+- **Sizes against runs.** `vantage_outline SW#sizes` reads, for each
+  size of the type, how many items runs finished in the last 90 days,
+  how many took more than one run and the median, the agent time they
+  took (the median and 85th percentile), their clock time apart (from a
+  claim to its run record, waits included, where nothing says the agent
+  time), and the open items already past one. Where the estate runs a
+  meter, the hub works out each item's agent time some minutes after it
+  is done, however it closed: by a `finish`, by a commit, or from a chat.
+  A run's commits and finishes mark what it worked on: the minutes it
+  used tokens up to a commit go to the items that commit names, in equal
+  parts when it names several, so name the item in each commit. A test
+  suite or a person awaited is not counted, and an item one of whose runs
+  the meter does not know has no agent time rather than a short one. Work
+  filed after it was done counts from its `began` to its `ended`. You
+  need not go and read it: a type's outline, its `#labels`, and the
+  answer to a write or a claim that sets a size say what that size
+  usually took here, and when that falls in another band, which one.
+  Size by those, never by a guess.
   That agent time is the estimate (VAN-3124): when you size work, or
   someone asks how long it will take, quote the measured time for its
   size, in agent clock time. With no measure for a size, say so and
@@ -14110,7 +14115,7 @@ anyone for an estimate.
   When you told a person an estimate, send its agent work, without
   the waits, with your claim, in minutes (`"claim": true, "estimate":
   45`). The hub keeps it on the claim and scores it against the
-  minutes the agent worked, or the clock where no record gave them: `#sizes` reads,
+  minutes the agent worked, or the clock where they are not known: `#sizes` reads,
   per size, how many items were scored and the median of estimate over
   real time, and the insight `estimate-high` flags a type whose
   estimates ran more than twice the real time over 5 items or more.

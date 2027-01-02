@@ -120,6 +120,8 @@ A size stands for how long an agent works on an item, without the waiting.
 
 Work that takes more than 6 hours has no size. [Split it](view:epics) first.
 
+After an item is done, Vantage measures how long agents worked on it. When you pick a size, it tells you what that size took before.
+
 Give every item a size. Without one, the forecast has to use the average of all work, and it is much less sure.
 
 ```quiz

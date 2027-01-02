@@ -8093,7 +8093,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or read computes it while one from this release is kept. Forecasts
   never write an item's dates. Agents read them at
   `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`, and what
-  each size took in run records at `<KIND>#sizes` (VAN-0007). A part of a
+  each size took at `<KIND>#sizes` (VAN-0007). A worker job, `work-times`,
+  asks the estate's meter how long agents worked on each finished item
+  (VAN-3124), splits a run's time by its commits and finishes
+  (`tracking/work-time.ts`), and keeps it in `item_times`, which may be
+  thrown away and is worked out again for the last 90 days; a hosted
+  conversation is timed by its own events. A part of a
   stamped plan forecasts first from its step's earlier runs: its line of
   same-kind `came-from` copies, three or more finished in the last 365
   days; `<key>#steps` and a starter's page show each step's runs; the
