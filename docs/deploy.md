@@ -1352,6 +1352,18 @@ catalog with `for` set to the reader, and keeps none of it. Without this
 setting, someone is free while they had the hub open in the last 15
 minutes. Set `DESK_PRESENCE` on the web pods.
 
+## The numbers of a desk
+
+A desk's numbers need no setting: they are worked out from its requests.
+With `DAY_CALLS` set they also count its phone queues' calls, and with
+`DESK_MAIL` set they show how much customer mail reaches the desk's own
+address. The page sets 30 days beside the 30 before them, draws the mail
+over 12 weeks, and lets a person look back five times 30 days more. A
+call or a mail the catalog no longer holds is not counted, so the
+catalog keeps them for 8 months to answer all of it. The worker sends
+the numbers to whoever asked for them at 8:00 on the first of each
+month, as any notice is sent.
+
 ## Behind a front door
 
 With `AUTH_MODE=proxy` every page and the browser API take the person from

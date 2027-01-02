@@ -45,8 +45,11 @@ import { gatewayOrgs } from '../money/gateway-spend.ts';
 import { moveOrgs } from '../toolshed/moves.ts';
 import { uncountedOrgs } from '../sprout/own-words.ts';
 import { orgsToLook } from '../graph/again.ts';
+import { monthlyOrgs } from '../service-desk/numbers/monthly.ts';
 import { HOMES, noProving, provingHomes } from '../proving/org.ts';
 
+/** When the numbers of a service desk go out: on the first of each month, as the day begins. */
+const MONTHLY_CRON = parseCron('0 8 1 * *');
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
 /** When the load census counts what the hub holds (VAN-3107): once a day, at a quiet hour. */
@@ -122,6 +125,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
       await enqueue(ctx.db, { orgId: o.id, kind: 'own-words', payload: {}, scheduleKey: `own-words:${o.id}:${day}` });
     }
   }
+  // The numbers of a service desk, for who asked for them each month (VAN-5108).
+  if (cronMatches(MONTHLY_CRON, at)) for (const orgId of await monthlyOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'desk-monthly', payload: { day: dayOf(at) }, scheduleKey: `desk-monthly:${orgId}:${dayOf(at)}` });
   // The net under the broker's outbox (VAN-6002): a delivery for any organization whose events wait, should its queued one be gone.
   if (ctx.config.BROKER && cronMatches(NET_CRON, at)) for (const orgId of await waitingOutboxes(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'broker', payload: {}, dedupeKey: `broker:${orgId}` });
   // The net under the catalog's event (VAN-5013): what waits on each kept person, read again where no event or act read it lately.

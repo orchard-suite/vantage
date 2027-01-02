@@ -369,7 +369,7 @@ function More({ me, on, away, hub, creates, onPanel, onCreate }: { readonly me: 
 export function TabBar({ me, on, shell, sprout, hub, creates, onPanel, onCreate }: { readonly me: string; readonly on: RailPlace | undefined; readonly shell: FrameModel['shell']; readonly sprout: ReactNode; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const badges = shell.badges;
   // The bar holds Orchestrate where the rail would show it; its own page keeps it where it was, so the bar does not jump.
-  const away = shell.facts.desk === true || !showsPlace(shell, 'orchestrate', undefined);
+  const away = shell.facts.desk !== undefined || !showsPlace(shell, 'orchestrate', undefined);
   const tab = (place: RailPlace, icon: IconName, label: string, badge = 0) => (
     <a key={place} href={RAIL[place]} {...(on === place ? { 'aria-current': 'page' as const } : {})}>
       <Icon name={icon} size={20} />

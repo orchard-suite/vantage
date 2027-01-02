@@ -12,6 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { handsOf, otherDesks } from '../service-desk/hand.ts';
 import { ticketsOf } from '../service-desk/queue.ts';
+import { keepRead } from '../service-desk/reads.ts';
 import { desksOf, works } from '../service-desk/roster.ts';
 import { timeAhead, type DeskRow } from '../service-desk/rows.ts';
 import { isHigh, spanOf, type DeskRules } from '../service-desk/rules.ts';
@@ -167,6 +168,7 @@ function highOf(def: KindDef, t: Ticket): TicketPage['high'] {
 /** An open ticket of a desk the reader works, as its page; none for anything else, which the item's own page shows. */
 export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pick<WorkspaceRow, 'id' | 'slug'>): Promise<TicketPage | undefined> {
   const { item } = f;
+  if (isRequest(f.kind.definition) && item.class === 'done') await keepRead(ctx, p, item);
   if (!isRequest(f.kind.definition) || item.class === 'done' || item.class === 'parked' || f.locked || f.managed || f.bundled) return undefined;
   const mine = (await desksOf(ctx.dbRead, p)).filter(works);
   if (!mine.some((d) => d.id === ws.id)) return undefined;
