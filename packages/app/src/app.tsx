@@ -61,6 +61,7 @@ import { LIST_KEY } from './chat/list/use-list.ts';
 import type { ConversationList } from './chat/state/api.ts';
 import { spaceOfChat, useNewChat } from './chat/start/use-new-chat.ts';
 import { hearPerson } from './lib/person-stream.ts';
+import { useAtDesk } from './lib/on-page.ts';
 import { useScroll } from './lib/use-scroll.ts';
 import { SeenContext, useShown } from './lib/seen.ts';
 
@@ -350,6 +351,7 @@ export function App() {
     setBeneath((b) => (b?.href === href && b.label === shownLast.label ? b : { label: shownLast.label, href }));
   }, [model, loading, drawn, href, shownLast]);
   const shown = wide && !reads ? panelOpen : panelOver;
+  useAtDesk(frame.shell.facts.desk === true);
   const recent = useRecent(frame.shell.recent, model?.recent);
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (

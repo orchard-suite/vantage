@@ -160,7 +160,7 @@ export async function mailRows(ctx: AppContext, p: Principal, desks: readonly My
         says: `It came to ${mine ? 'your own mailbox' : m.to.length ? 'their own mailbox' : "the desk's address, and no ticket took it"}.`,
         ...(desks.length > 1 ? { desk: m.desk.name } : {}),
         ...(mine ? { mine: true as const } : {}),
-        ...(m.to.length ? { owner: labels.get(`user:${mine ? p.userId : m.to[0]!}`) ?? 'someone' } : {}),
+        ...(m.to.length ? { of: mine ? p.userId : m.to[0]!, owner: labels.get(`user:${mine ? p.userId : m.to[0]!}`) ?? 'someone' } : {}),
         ...(due !== undefined ? { owed: { what: 'answer' as const, at: new Date(due).toISOString(), ...(late >= 0 ? { late } : {}) } } : {}),
       };
     })

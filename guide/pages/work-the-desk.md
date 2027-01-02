@@ -61,6 +61,10 @@ Do you want all of it on the desk? Under the list, beside **Customer mail in you
 
 You see this when your hub reads customer mail. The first time, Vantage may ask you to sign in for your mail.
 
+### Work for someone who is away {#for-someone}
+
+Does a row say **For Sam** in place of **You**? Sam is off, and you cover. Answer it like your own. It is Sam's again when Sam is back. [Cover for someone who is away](view:lead-a-desk#cover) says how this is set.
+
 ### See what changed {#what-changed}
 
 Does a line under the list say **How we work changed**? Your manager changed something in the [Playbook](view:playbook#what-is-new). Press **Read it**, then **Got it**.
@@ -399,6 +403,7 @@ Sorting requests like this is called **triage**. Ask yourself:
 | You want to know | Where to look |
 |---|---|
 | What is late, or nearly late | **Desk**, then **Everyone** |
+| Who is there, and what each person has | **Desk**, then [Team](view:lead-a-desk) |
 | What most people want | **Work**, with the column **Asked by**. Sort by **Most asked for** |
 | How often you keep your promises | Ask Sprout for the **targets** of your request list |
 | How many people say it is solved | Ask Sprout how many requests were **solved**. Count them beside how many people were asked |

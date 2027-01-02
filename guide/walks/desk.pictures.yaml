@@ -40,6 +40,11 @@ pictures:
     size: {width: 1100, height: 2400}
     of: 'css #sp-desk'
     pad: 8
+  # Who works the desk now, as its manager sees it
+  - {name: team-page, at: /desk/team, size: {width: 1300, height: 1100}, crop: {height: 560}, steps: [{see: 'css .dt-bars', within: 20}], marks: [{after: 'css .dt-is >> nth=1'}, {before: 'css th.n >> nth=0'}, {after: 'css th.n >> nth=4'}, {after: 'css #team-nobody small'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
+  - {name: team-give, at: /desk/team, size: {width: 1300, height: 1300}, of: 'css .dt-open .dt-panel', pad: 14, steps: [{see: 'css .dt-bars', within: 20}, {press: 'css #team-nobody button'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
+  - {name: team-cover, at: /desk/team, size: {width: 1300, height: 1300}, of: 'css .dt-open .dt-panel', pad: 14, steps: [{see: 'css .dt-bars', within: 20}, {press: 'css tr:has-text("Nobody covers") button'}, {pick: Gus, from: 'css select[name=cover]'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
+  - {name: team-calls, at: /desk/team, size: {width: 1300, height: 1300}, of: 'css .dt-card:has(.dt-bars)', pad: 14, steps: [{see: 'css .dt-bars', within: 20}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
   # The Playbook, as the desk reads it and as its manager decides it
   - {name: playbook-team, at: /playbook/shop-support, size: {width: 1300, height: 1300}, crop: {height: 900}, headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}}
   - {name: playbook-news, at: /desk, size: {width: 1300, height: 1100}, of: 'css .qd-new', pad: 14, marks: [{before: 'css .qd-new a'}, {after: 'css .qd-new button'}], headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}}

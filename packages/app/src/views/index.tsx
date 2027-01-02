@@ -99,6 +99,7 @@ import { SproutConsoleView } from './sprout-console/page.tsx';
 import { FilesView } from './files.tsx';
 import { FileView } from './file.tsx';
 import { GoView } from './go.tsx';
+import { DeskTeamView } from './desk-team.tsx';
 import { YourRequestsView } from './your-requests.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
@@ -126,6 +127,7 @@ const VIEWS: Views = {
   asked: AskedView,
   stakeholder: StakeholderView,
   'service-desk': ServiceDeskView,
+  'desk-team': DeskTeamView,
   ticket: TicketView,
   playbook: PlaybookView,
   'your-requests': YourRequestsView,

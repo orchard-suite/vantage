@@ -48,6 +48,8 @@ export interface DeskRules {
   readonly asks: 'solved' | 'rating' | 'nothing';
   /** How many days pass before the same person is asked that again; 0 asks each time. */
   readonly askEvery: number;
+  /** Where the tickets of someone who is away go: the manager gives them out, or they go back to the desk. */
+  readonly cover: 'manager' | 'desk';
   /** The people a stuck ticket goes to first, by id. */
   readonly help: readonly string[];
 }
@@ -83,6 +85,7 @@ export function rulesFrom(answers: Answers, dayHours: number): DeskRules {
     tells: of('late').pick[0] as DeskRules['tells'],
     asks: asked.pick[0] as DeskRules['asks'],
     askEvery: ASK_EVERY[asked.with['often'] ?? 'each'] ?? 0,
+    cover: of('cover').pick[0] as DeskRules['cover'],
     help: daysOf(of('help').with['people']),
   };
 }

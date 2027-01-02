@@ -7,6 +7,9 @@ import { bringMail, noAnswer, ownDesk, setOwnDesk } from '../service-desk/mail-b
 import { mailRows } from '../service-desk/mail.ts';
 import { worked } from '../service-desk/queue.ts';
 import { handOn } from '../service-desk/hand.ts';
+import { setAway } from '../service-desk/away.ts';
+import { giveOut } from '../service-desk/give.ts';
+import { onThePhones, teamLive } from '../service-desk/team-calls.ts';
 import { calledInVain } from '../service-desk/called.ts';
 import { checkedAnswer, decide, mayDecide, placeOf } from '../service-desk/playbook/decide.ts';
 import { gotIt } from '../service-desk/playbook/news.ts';
@@ -18,7 +21,7 @@ import { askDraft, draftOn } from '../service-desk/draft.ts';
 import { press } from '../service-desk/steps.ts';
 import { takeNext } from '../service-desk/take.ts';
 import type { HubEnv } from '../web/env.ts';
-import { badRequest, forbidden } from '../http.ts';
+import { badRequest, forbidden, notFound } from '../http.ts';
 import { body, principal, who } from './common.ts';
 import { idempotencyKey } from './items.ts';
 import type { OpenApiRegistry } from './openapi.ts';
@@ -33,6 +36,10 @@ const MailBody = z.object({ mail: z.string().min(1).max(300), desk: z.string().m
 const DoneBody = MailBody.omit({ desk: true });
 const OwnBody = z.object({ desk: z.string().min(1).max(200).nullable() }).strict();
 
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a day is YYYY-MM-DD');
+const AwayBody = z.object({ desk: z.string().min(1).max(200), who: z.string().min(1).max(200).optional(), back: Day.nullable(), starts: Day.optional(), cover: z.string().min(1).max(200).nullable().optional() }).strict();
+const GiveBody = z.object({ desk: z.string().min(1).max(200), give: z.array(z.object({ id: z.string().min(1).max(300), to: z.string().min(1).max(200).nullable() }).strict()).min(1).max(100) }).strict();
+
 const CalledBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
 
 const TELL_WORDS = { new: `what is new, in one line of at most ${NEWS_MAX.line} characters, which each person on the desk reads until they press Got it; needed when the change is real and somebody else works the desk`, why: 'why, as it finishes "they changed it because" (optional)' };
@@ -43,10 +50,12 @@ const DraftBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
 export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/service-desk/calls', summary: "The missed calls the caller's desks owe (VAN-3224), the one that runs out first at the top: each came to a phone queue a desk names, or to one the caller answers or runs, and nobody has reached its caller yet. Read from the estate's catalog as the caller, and kept nowhere", tag: 'service desk', auth: 'user', responses: { '200': '{ calls: [{ id, title, number, since, says, desk, owed: { what, at, late } }] }' } });
+  reg.add({ method: 'get', path: '/service-desk/calls', summary: "The missed calls the caller's desks owe (VAN-3224), the one that runs out first at the top: each came to a phone queue a desk names, or to one the caller answers or runs, and nobody has reached its caller yet. Read from the estate's catalog as the caller, and kept nowhere", tag: 'service desk', auth: 'user', responses: { '200': '{ calls: [{ id, title, number, since, says, desk, owner, mine, owed: { what, at, late } }], phones }, where phones names who answers the phones of these desks and is there now, when a desk names a phone queue' } });
   app.get('/service-desk/calls', async (c) => {
     const p = principal(c);
-    return c.json({ calls: await callsOwed(ctx, p, await worked(ctx, p)) });
+    const desks = await worked(ctx, p);
+    const [calls, phones] = await Promise.all([callsOwed(ctx, p, desks), onThePhones(ctx, p, desks)]);
+    return c.json({ calls, ...(phones ? { phones } : {}) });
   });
 
   reg.add({ method: 'get', path: '/service-desk/phones', summary: 'The phone queues the catalog shows the caller, by name: what a desk may name as its own', tag: 'service desk', auth: 'user', responses: { '200': '{ phones: [{ id, name }] }' } });
@@ -81,6 +90,28 @@ export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'post', path: '/service-desk/hand', summary: 'Hand a ticket of a desk the caller works on, with a line of why: to someone else who works that desk, who then has it and reads why in a note for the team, or to another desk, whose ticket it becomes and whose followers read why', tag: 'service desk', body: { ticket: "the ticket's key", to: "the email of a person on the ticket's desk, or the slug of another desk's space", why: 'why, in a line' }, auth: 'user', responses: { '200': '{ key, line }', '404': 'no such person on the desk, and no such desk' } });
   app.post('/service-desk/hand', async (c) => c.json(await handOn(ctx, principal(c), await body(c, HandBody), idempotencyKey(c))));
+
+  reg.add({ method: 'post', path: '/service-desk/give', summary: "Give out what a desk owes (VAN-5108): each ticket or missed call goes to someone who works the desk, or with null back to the desk, where anyone may take it. Only whoever runs the desk; anyone on it hands one ticket on with a line of why instead", tag: 'service desk', body: { desk: "the slug of the desk's space", give: '[{ id: a row of the queue, to: an email or null }]' }, auth: 'user', responses: { '200': '{ given }, how many changed hands', '403': 'not whoever runs the desk' } });
+  app.post('/service-desk/give', async (c) => {
+    const p = principal(c);
+    const { desk, give } = await body(c, GiveBody);
+    return c.json(await giveOut(ctx, p, who(p), desk, give));
+  });
+
+  reg.add({ method: 'put', path: '/service-desk/away', summary: "Say that someone who works a desk is away, and until when, or with back: null that they are here again (VAN-3223). Their tickets stay theirs. Whoever covers has them among their own until then, and with nobody covering they go where the desk's Playbook says. It holds on every desk of theirs the caller may say it for. Anyone for themselves, and for others whoever runs the desk", tag: 'service desk', body: { desk: "the slug of a desk's space", who: 'their email; the caller when left out', back: 'the first day they work again, or null', starts: 'the first day they are away (optional; today)', cover: 'the email of whoever covers (optional)' }, auth: 'user', responses: { '204': 'kept' } });
+  app.put('/service-desk/away', async (c) => {
+    const p = principal(c);
+    await setAway(ctx, p, who(p), await body(c, AwayBody));
+    return c.body(null, 204);
+  });
+
+  reg.add({ method: 'get', path: '/service-desk/team/:space', summary: "What the estate's catalog says of a desk's team now (VAN-5108): the missed calls and the customer mail it owes, each person's calls today and the one they are on, whether they are free, and the calls of its latest working days by hour. Someone who runs the desk also reads what of it needs them. Read as the caller, and kept nowhere. Only people who work the desk", tag: 'service desk', auth: 'user', responses: { '200': '{ rows, people: { <id>: { calls, call, is, since, back } }, calls: { hours, days, lead, rest }, needs }' } });
+  app.get('/service-desk/team/:space', async (c) => {
+    const p = principal(c);
+    const desk = (await worked(ctx, p)).find((d) => d.slug === c.req.param('space'));
+    if (!desk) throw notFound('desk');
+    return c.json(await teamLive(ctx, p, desk));
+  });
 
   reg.add({ method: 'post', path: '/service-desk/called', summary: 'Say that the caller phoned whoever asked and nobody answered, on a ticket whose desk calls before it closes (VAN-3223). The team reads it, the ticket waits once more, and closes by itself when nobody answers', tag: 'service desk', body: { ticket: "the ticket's key" }, auth: 'user', responses: { '200': '{ key, line, until }', '400': 'the ticket does not wait for a call' } });
   app.post('/service-desk/called', async (c) => c.json(await calledInVain(ctx, principal(c), (await body(c, CalledBody)).ticket, idempotencyKey(c))));
