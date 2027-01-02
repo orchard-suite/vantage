@@ -8,6 +8,7 @@ import { fits, freeOn, nextNode, type Size } from '../../sprout/room/fit.ts';
 import { GB, takes } from '../../sprout/room/keep.ts';
 import type { BoxOwner, ShapeKinds } from '../../sprout/room/who.ts';
 import type { BoxFill, Brick, Gauge, Rack, Stretch } from './blocks-room.ts';
+import { ordinal } from '../../text/ordinal.ts';
 import { cores, gb, many, one, pct, ran, share, sum } from './room-words.ts';
 
 /** What each kind is called. */
@@ -153,7 +154,6 @@ export function rack(f: Facts, n: RoomNode): Rack {
   };
 }
 
-const NTH = ['', 'next', '2nd', '3rd'];
 /** The node that is on its way, or the one the next starts would bring; nothing where the cluster adds none, or may add no more. */
 export function ghost(f: Facts, now: number): Rack | undefined {
   const { room } = f;
@@ -178,7 +178,7 @@ export function ghost(f: Facts, now: number): Rack | undefined {
   const [b, c] = [f.builder && nextNode(room, f.builder, AHEAD), f.chat && nextNode(room, f.chat, AHEAD)];
   const [next, noun] = b ? [b, 'builder'] : [c, 'chat'];
   if (!next) return { ...off, ghost: { lead: 'Nothing near starts it.' }, says: `The nodes that run have room for the next ${AHEAD} starts.` };
-  const lead = `The ${NTH[next.nth] ?? `${next.nth}th`} ${next.nth > 1 ? 'new ' : ''}${noun} starts it.`;
+  const lead = `The ${next.nth > 1 ? ordinal(next.nth) : 'next'} ${next.nth > 1 ? 'new ' : ''}${noun} starts it.`;
   const says =
     next.nth > 1
       ? `The nodes that run take ${many(next.nth - 1, `more ${noun}`)} first. Then a box has no room, so this node starts.`
