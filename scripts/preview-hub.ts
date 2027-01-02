@@ -570,6 +570,8 @@ if (stands) {
   await workTime(t.ctx);
   await settle(t.ctx, createWorker(t.ctx));
   await standAt(t.ctx.db, JSON.parse(stands) as Omit<Clock, 'from'>);
+  // In one order from the first page on: who reads before the builders are in reads the order they leave.
+  await level(t.ctx);
 }
 Bun.serve({
   port,
