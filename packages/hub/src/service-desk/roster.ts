@@ -37,7 +37,7 @@ export interface MyDesk {
   readonly name: string;
   readonly standing: Standing;
   /** Somebody put the reader on it, or a team of theirs; an admin who is there through their role alone was not named. */
-  readonly named: boolean;
+  readonly named?: true;
 }
 
 /** A standing as an access review names it. */
@@ -75,7 +75,7 @@ export async function desksOf(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 't
     if (r.kind === 'user' ? r.id !== p.userId : !p.teamIds.includes(r.id)) continue;
     const had = mine.get(r.workspace_id);
     const standing = had && RANK[had.standing] >= RANK[r.standing] ? had.standing : r.standing;
-    mine.set(r.workspace_id, { id: r.workspace_id, slug: r.slug, name: r.name, standing, named: had?.named || r.origin === 'hand' });
+    mine.set(r.workspace_id, { id: r.workspace_id, slug: r.slug, name: r.name, standing, ...(had?.named || r.origin === 'hand' ? { named: true as const } : {}) });
   }
   return [...mine.values()];
 }
