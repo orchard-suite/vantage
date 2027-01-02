@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.196.0](https://github.com/orchard-suite/vantage/compare/v11.195.0...v11.196.0) (2027-01-02)
+
+### Features
+
+* **vantage:** give every ticket a next step ([795a0a0](https://github.com/orchard-suite/vantage/commit/795a0a03f026536c3ce720707267c982c8ae9502))
+
+### Bug Fixes
+
+* **vantage:** say what the desk's badges cover ([8982499](https://github.com/orchard-suite/vantage/commit/8982499d6e789d49c16595054202345ea8000e48))
+* **vantage:** show a ticket's words the shared way ([e31c352](https://github.com/orchard-suite/vantage/commit/e31c352a84ffb15aeb361c9a40819bf1c656f236))
+
 ## [11.195.0](https://github.com/orchard-suite/vantage/compare/v11.194.5...v11.195.0) (2027-01-02)
 
 ### Features
