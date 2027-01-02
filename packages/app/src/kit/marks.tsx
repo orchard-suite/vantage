@@ -291,7 +291,7 @@ export function MarkTile({ tile: t }: { readonly tile: Tile }) {
   }
 }
 
-/** A page's title alone, for a page with a head of its own: one about a person, whose title stands beside their face and their badges (VAN-5102), and a work item's, whose title stands under its type and key (VAN-5084). Every other page's is in its PageHeader. */
+/** A page's title alone, for a page with a head of its own: one about a person, whose title stands beside their face and their badges (VAN-5102), a work item's, whose title stands under its type and key (VAN-5084), and a decision record's and its list's, which are set as an official paper is (VAN-5107). Every other page's is in its PageHeader. */
 export function PageTitle({ children }: { readonly children: ReactNode }) {
   return <h1>{children}</h1>;
 }

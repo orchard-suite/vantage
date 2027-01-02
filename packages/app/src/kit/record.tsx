@@ -1,24 +1,25 @@
 /**
  * What every page that shows decision records shares: the one act of
  * VAN-3069 (Accept, and Decline with a note that opens only when asked
- * for), the binding word as a chip, and who signed a record into being.
+ * for), a revision's diff, and the binding word as a chip.
  */
 import { KeptNote, WriteError } from './controls.tsx';
 import { useState, type FormEvent } from 'react';
-import type { Approver } from '../../../hub/src/web/records-page.ts';
 import type { DiffLine } from '../../../hub/src/web/record-view.ts';
 import type { RulingSuggestion } from '../../../hub/src/decisions/types.ts';
 import { useDraft } from '../lib/draft.ts';
 import { useWrite } from '../lib/write.ts';
 import { Icon } from './icon.tsx';
-import { PersonFace } from './marks.tsx';
 
 const ruleUrl = (ref: string): string => `/api/v1/decisions/${encodeURIComponent(ref)}/rule`;
+
+/** An empty line around a change says nothing at the edge of the box. */
+const says = (l: DiffLine): boolean => !('same' in l) || !!l.same.trim();
 
 /** A revision's diff, line by line: what it adds, what it takes away, and the lines around them. */
 export const Diff = ({ lines, label = 'What the revision changes' }: { readonly lines: readonly DiffLine[]; readonly label?: string }) => (
   <pre className="rec-rev" aria-label={label}>
-    {lines.map((l, i) =>
+    {lines.slice(Math.max(0, lines.findIndex(says)), lines.findLastIndex(says) + 1).map((l, i) =>
       'add' in l ? (
         <span key={i} className="add">
           {l.add}
@@ -82,13 +83,3 @@ export function Binding({ word }: { readonly word: string }) {
   const w = word.toLowerCase();
   return <span className={`bind ${w === 'must' || w === 'should' ? w : 'may'}`}>{w.toUpperCase()}</span>;
 }
-
-/** Who signed a record into being: up to three faces and the first names. */
-export const ApproverMark = ({ a }: { readonly a: Approver }) => (
-  <span className="rc-who" title={a.title}>
-    {a.faces.map((f) => (
-      <PersonFace key={typeof f === 'string' ? f : f.name} who={f} size="sm" />
-    ))}
-    <span>{a.text}</span>
-  </span>
-);

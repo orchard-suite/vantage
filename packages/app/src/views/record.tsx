@@ -1,142 +1,45 @@
 /**
- * One record's page (VAN-5017, VAN-5044, VAN-5067). When it waits on a
- * person, the top of the page is what it asks them (VAN-0024): the one
- * question card, its choices with what each costs, and the writer's pick,
- * answered in one press by the person it waits on and read by everyone
- * else. A record with no ask puts Accept and Decline there instead. Then
- * what it decides, in full, the rule it adds, and the work it owes. Then
- * the text, with how it connects and who rules it beside it. J opens the
- * next record in its list and K the one before, never while the reader
- * types.
+ * One record's page (VAN-5017, VAN-5044, VAN-5067), read as an official
+ * paper is. Its key and title, where it stands, and a card that counts
+ * what it connects to come first, then the decision point by point, each
+ * number in the margin and each record it cites beside it. While it waits
+ * on a person, what it asks them stands over the decision (VAN-0024): the
+ * one question card, or Accept and Decline when it asks none. Who signed
+ * it stands under it, then every other part in one order, and the contents
+ * beside the text say where the reader is. J opens the next record in its
+ * list and K the one before, never while the reader types.
  */
-import { createPortal } from 'react-dom';
-import { useBar, usePhone } from '../frame/page-bar.ts';
-import { Alert } from '../kit/alert.tsx';
-import { Fragment, useEffect } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { PropValue, RailList, RailRow } from '../../../hub/src/web/record-view.ts';
-import { Icon } from '../kit/icon.tsx';
-import { KeyChip, PageHeader, PersonLine, PersonName, Ring, Seal } from '../kit/marks.tsx';
+import type { DecisionPart, DiffLine, MarginNote, RailList, RailRow } from '../../../hub/src/web/record-view.ts';
+import type { HistoryLine } from '../../../hub/src/web/record-page.ts';
+import { Alert } from '../kit/alert.tsx';
 import { CopyButton } from '../kit/controls.tsx';
-import { RestsOn } from '../kit/rests-on.tsx';
+import { useFound } from '../kit/found.ts';
+import { Icon } from '../kit/icon.tsx';
+import { PageTitle, PersonName } from '../kit/marks.tsx';
 import { Notes, sceneOf, useSince, type SceneAround } from '../kit/notes.tsx';
-import { NamedIn } from '../kit/named-in.tsx';
-import { Time } from '../kit/time.tsx';
 import { Diff, Ruling } from '../kit/record.tsx';
+import { RestsOn } from '../kit/rests-on.tsx';
+import { Time } from '../kit/time.tsx';
 import { lit } from '../frame/comments/lit.ts';
-import { bare } from '../frame/comments/model.ts';
 import { goneHere } from '../frame/comments/shared-marks.tsx';
 import { useRecordSprout, useSayNotes } from '../frame/comments/shared.ts';
-import { here, navigate } from '../lib/router.ts';
+import { get } from '../lib/api.ts';
 import { typing } from '../lib/keys.ts';
+import { navigate } from '../lib/router.ts';
 import { ProseBlock } from './desk-marks.tsx';
-import { RecordMap } from './record-map.tsx';
 import { ItemQuestion } from './item-question.tsx';
-import { toWho } from '../../../hub/src/auth/address.ts';
+import { Contents, ContentsMenu, Few, Standing, type Entry } from './record-frame.tsx';
+import { Ties } from './record-ties.tsx';
 
 type Rec = ViewOf<'record'>;
 
-/** How many rows a rail list shows before the rest fold. */
-const RAIL_SHOWN = 5;
-
-function Mark({ r }: { readonly r: RailRow }) {
-  if ('seal' in r.mark) return <Seal status={r.mark.seal} />;
-  if ('ring' in r.mark) return <Ring cls={r.mark.ring} />;
-  return (
-    <span className="rl-ico">
-      <Icon name={r.mark.icon} size={14} />
-    </span>
-  );
-}
-
-const Rel = ({ r }: { readonly r: RailRow }) => (
-  <div className="cs-rel">
-    <Mark r={r} />
-    {r.key.includes(' ') ? <span className="key">{r.key}</span> : <KeyChip k={r.key} href={r.href} card={{ title: r.title }} />}
-    <span className="cs-relt">
-      <a href={r.href}>{r.title}</a>
-      {r.note ? <span>{r.note}</span> : null}
-    </span>
-  </div>
-);
-
-function Rail({ l, bare = false }: { readonly l: RailList; readonly bare?: boolean }) {
-  if (bare)
-    return l.rows.length || l.extra ? (
-      <div className="rc-cited">
-        {l.rows.map((r) => (
-          <Rel key={r.href + r.key} r={r} />
-        ))}
-        {l.extra ? <p className="rl-hidden">{l.extra}</p> : null}
-      </div>
-    ) : (
-      <p className="rl-none">{l.none ?? 'Nothing cites it yet.'}</p>
-    );
-  if (!l.rows.length && !l.extra)
-    return l.none ? (
-      <section className="cs-card">
-        <h2>{l.title}</h2>
-        <p className="rl-none">{l.none}</p>
-      </section>
-    ) : null;
-  return (
-    <section className="cs-card" aria-labelledby={l.id}>
-      <h2 id={l.id}>
-        {l.title}
-        <span>{l.rows.length || ''}</span>
-      </h2>
-      {l.rows.slice(0, RAIL_SHOWN).map((r) => (
-        <Rel key={r.href + r.key} r={r} />
-      ))}
-      {l.rows.length > RAIL_SHOWN ? (
-        <details className="rl-more">
-          <summary>Show {l.rows.length - RAIL_SHOWN} more</summary>
-          {l.rows.slice(RAIL_SHOWN).map((r) => (
-            <Rel key={r.href + r.key} r={r} />
-          ))}
-        </details>
-      ) : null}
-      {l.extra ? <p className="rl-hidden">{l.extra}</p> : null}
-    </section>
-  );
-}
-
-function Prop({ v }: { readonly v: PropValue }) {
-  if ('people' in v)
-    return (
-      <>
-        {v.people.map((p, i) => (
-          <PersonLine key={i} who={p} />
-        ))}
-      </>
-    );
-  if ('at' in v) return <Time at={v.at}>{v.day}</Time>;
-  if ('none' in v) return <span className="none">{v.none}</span>;
-  if ('accepted' in v)
-    return (
-      <>
-        <span title={v.accepted.title}>{v.accepted.by ? <PersonLine who={v.accepted.by} /> : <span className="none">A person no longer here</span>}</span>
-        {v.accepted.via ? <span className="since">through {v.accepted.via}</span> : null}
-      </>
-    );
-  if ('id' in v)
-    return (
-      <>
-        <CopyButton text={v.id.ref} label={`Copy ${v.id.ref}`} className="cite">
-          <span title={v.id.machine}>{v.id.ref}</span>
-          <Icon name="copy" size={13} />
-        </CopyButton>
-        {v.id.was ? <span className="rl-was">{v.id.was}</span> : null}
-      </>
-    );
-  return (
-    <>
-      {v.seal ? <Seal status={v.seal} /> : null}
-      {v.text}
-    </>
-  );
-}
+/** How many rows a list shows before the rest fold: margin notes at one point, sub-headings in the contents, revisions. */
+const NOTES = 4;
+const SUBS = 4;
+const REVISIONS = 5;
 
 /** What the record asks, as a reader who does not rule it sees it: the question, each choice with what it costs, and the pick. */
 function AskRead({ card }: { readonly card: AskCard }) {
@@ -165,7 +68,7 @@ function AskRead({ card }: { readonly card: AskCard }) {
   );
 }
 
-/** The top of a record that waits: its question for the person it waits on, read only for anyone else, or Accept and Decline when it asks none. */
+/** Over the decision of a record that waits: its question for the person it waits on, read only for anyone else, or Accept and Decline when it asks none. */
 function Decide({ m }: { readonly m: Rec }) {
   if (m.ask)
     return m.ask.answers ? (
@@ -195,90 +98,240 @@ function Decide({ m }: { readonly m: Rec }) {
   );
 }
 
-function Banner({ m }: { readonly m: Rec }) {
-  const b = m.banner;
-  if (!b) return null;
-  if ('superseded' in b)
+/** What a reader must know before they read: that it is no longer in force, that it waits, or that a thing it stands on moved. */
+function Warnings({ m }: { readonly m: Rec }) {
+  const [first, ...more] = m.rests?.claim.stale ?? [];
+  return (
+    <>
+      {m.ended ? (
+        <div className="rd-dead" role="status">
+          <b>No longer in force.</b>
+          <span>
+            {m.ended.next ? (
+              <>
+                Follow{' '}
+                <a href={m.ended.next.href}>
+                  {m.ended.next.ref} ({m.ended.next.title})
+                </a>{' '}
+                instead.{' '}
+              </>
+            ) : null}
+            {m.ended.next ? <span className="rd-room">{m.ended.says}</span> : m.ended.says}
+          </span>
+        </div>
+      ) : null}
+      {m.stale.length ? (
+        <p className="rd-flag" role="status">
+          {`This decision still holds. ${m.stale.length === 1 ? 'A record it cites does not' : `${m.stale.length} records it cites do not`}: `}
+          {m.stale.map((s, i) => (
+            <Fragment key={s.ref}>
+              {i ? ', ' : null}
+              <a href={s.href}>
+                {s.ref} ({s.title})
+              </a>
+            </Fragment>
+          ))}
+          .
+        </p>
+      ) : null}
+      {m.banner ? (
+        <Alert closable={false} {...(m.banner.diff ? { more: <Diff lines={m.banner.diff} /> } : {})}>
+          {m.banner.text}
+        </Alert>
+      ) : null}
+      {first ? (
+        <Alert tone="warn" closable={false} act={<a href="#rc-rests">What it rests on</a>}>
+          {`${more.length ? `${more.length + 1} of its reasons are` : 'A reason for this decision is'} out of date: ${first}.`}
+        </Alert>
+      ) : null}
+    </>
+  );
+}
+
+const Note = ({ x }: { readonly x: MarginNote }) => (
+  <span className={x.gone ? 'rd-note old' : 'rd-note'}>
+    <a href={x.href}>
+      <span className="rd-key">{x.ref}</span>
+      {x.title}
+    </a>
+    {x.gone ? (
+      <em>
+        {x.gone}
+        {x.see ? (
+          <>
+            , see <a href={x.see.href}>{x.see.ref}</a>
+          </>
+        ) : null}
+      </em>
+    ) : null}
+  </span>
+);
+
+/** One block of the decision: its number in the margin, its words, and beside them the records it cites. */
+function Block({ b, id }: { readonly b: DecisionPart; readonly id: string }) {
+  if (b.kind === 'heading')
     return (
-      <Alert tone="warn" closable={false} act={<a href={b.superseded.href}>{b.superseded.ref}</a>}>
-        {`Superseded by ${b.superseded.ref}, ${b.superseded.title}. This record keeps the reasons it had.`}
-      </Alert>
+      <h3 id={id} className={b.small ? 'rd-sub small' : 'rd-sub'}>
+        {b.text}
+      </h3>
     );
   return (
-    <Alert closable={false} {...(b.diff ? { more: <Diff lines={b.diff} /> } : {})}>
-      {b.text}
-    </Alert>
+    <div className={`rd-row ${b.kind}`}>
+      {b.n !== undefined ? <span className="rd-n">{b.n}</span> : null}
+      <ProseBlock p={b} className="rd-prose" />
+      {b.notes.length || b.changed ? (
+        <aside>
+          <Few of={b.notes} first={NOTES} more={(n) => `${n} more`}>
+            {(x) => <Note key={x.ref} x={x} />}
+          </Few>
+          {b.changed ? <span className="rd-chg">{b.changed}</span> : null}
+        </aside>
+      ) : null}
+    </div>
   );
 }
 
-/** The reason that no longer holds, when one moved; a decision whose reasons hold says nothing here. */
-function Moved({ m }: { readonly m: Rec }) {
-  const [first, ...more] = m.rests?.claim.stale ?? [];
-  if (!first) return null;
+function Work({ l, id }: { readonly l: RailList; readonly id?: string }) {
   return (
-    <Alert tone="warn" closable={false} act={<a href="#rc-rests">What it rests on</a>}>
-      {`${more.length ? `${more.length + 1} of its reasons are` : 'A reason for this decision is'} out of date: ${first}.`}
-    </Alert>
+    <div className="rd-work" {...(id ? { id } : {})}>
+      <h3>{l.title}</h3>
+      {l.rows.length ? (
+        <ol>
+          {l.rows.map((r: RailRow) => (
+            <li key={r.key}>
+              <a href={r.href}>
+                <span className="rd-key">{r.key}</span>
+                <span className="t">{r.title}</span>
+                {r.note ? <small>{r.note}</small> : null}
+              </a>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {l.extra ? <p>{l.extra}</p> : null}
+    </div>
   );
 }
 
-/** What it decides: the sentence, the rule it adds to the standard, the work it owes with each item's state, and the work accepting it moves. */
-function Says({ m }: { readonly m: Rec }) {
-  const c = m.changes;
-  const shaken = m.rails.find((l) => l.id === 'rl-shake');
+/** Who put their name to it, and how to cite it. */
+const Signed = ({ m }: { readonly m: Rec }) => (
+  <div className="rd-sign" id="rc-signed">
+    {m.signed.map((s) => (
+      <div key={s.label}>
+        <small>{s.label}</small>
+        {s.people.map((p, i) => (
+          <b key={i}>
+            <PersonName who={p} />
+          </b>
+        ))}
+        {s.lines.map((l) => (
+          <small key={l}>{l}</small>
+        ))}
+      </div>
+    ))}
+    <div>
+      <small>Cite it as</small>
+      <CopyButton text={m.cite.ref} label={`Copy ${m.cite.ref}`} className="rd-cite">
+        <span title={m.cite.machine}>{m.cite.ref}</span>
+        <Icon name="copy" size={13} />
+      </CopyButton>
+      {m.cite.was ? <small>{m.cite.was}</small> : null}
+    </div>
+  </div>
+);
+
+const asDiff = (lines: readonly string[]): DiffLine[] => lines.map((l) => (l.startsWith('+ ') ? { add: l } : l.startsWith('- ') ? { del: l } : { same: l }));
+
+/** One revision: its day and what it said, and on a press who made it and the lines it changed. */
+function Revision({ h, of }: { readonly h: HistoryLine; readonly of: string }) {
+  const [open, setOpen] = useState(false);
+  const [diff, setDiff] = useState<readonly DiffLine[] | 'failed'>();
+  useEffect(() => {
+    if (!open || diff) return;
+    let on = true;
+    get<{ readonly lines: readonly string[] }>(`/api/v1/decisions/${encodeURIComponent(of)}/history/${encodeURIComponent(h.id)}`).then(
+      (r) => on && setDiff(asDiff(r.lines)),
+      () => on && setDiff('failed'),
+    );
+    return () => {
+      on = false;
+    };
+  }, [open, diff, of, h.id]);
   return (
-    <div className="rc-says">
-      <span className="caps">What it decides</span>
-      <ProseBlock p={m.lead} className="rc-lead cs-lead" />
-      {c?.line ? (
-        <div className={`rc-rule${c.line.add ? ' add' : ''}`}>
-          <span className="caps">
-            {c.said && c.standard ? (
-              <>
-                {c.said} <a href={c.standard}>the standard</a>
-              </>
-            ) : (
-              (c.said ?? 'Its rule')
-            )}
-          </span>
-          <p>{c.line.text}</p>
-          <small>
-            {c.line.binds}
-            {c.line.reach ? ` ${c.line.reach}` : ''}
-          </small>
+    <div className="r">
+      <small>
+        <Time at={h.at} title={h.when}>
+          {h.day}
+        </Time>
+      </small>
+      <span>{h.what}</span>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        What changed
+      </button>
+      {open ? (
+        <div className="d">
+          <PersonName who={h.who} />, {h.when}, {h.surface}
+          {diff === 'failed' ? <Alert tone="bad" closable={false} live>The hub did not answer. Close this and press What changed again.</Alert> : diff?.length ? <Diff lines={diff} label="What this revision changed" /> : diff ? <p>No words changed.</p> : null}
         </div>
       ) : null}
-      {c?.work.length ? (
-        <div className="rc-owes">
-          <span className="caps">{m.status === 'proposed' ? 'The work it would owe' : 'The work it owes'}</span>
-          <ol>
-            {c.work.map((r) => (
-              <li key={r.href}>
-                <a href={r.href}>
-                  <Mark r={r} />
-                  <span className="key">{r.key}</span>
-                  <span className="rc-wt">{r.title}</span>
-                  {r.note ? <span className="rc-st">{r.note}</span> : null}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </div>
+    </div>
+  );
+}
+
+/** A part of the record under its heading, and a line that says what the part is. */
+function Part({ id, title, says, children }: { readonly id: string; readonly title: string; readonly says?: string; readonly children: React.ReactNode }) {
+  return (
+    <section className="rd-part" id={id}>
+      <h2>{title}</h2>
+      {says ? <p className="rd-mute">{says}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+/** What the page holds, for the contents. */
+function entriesOf(m: Rec): Entry[] {
+  const points = m.decision.filter((b) => b.kind === 'point').length;
+  const subs = m.decision.flatMap((b, i) => (b.kind === 'heading' ? [{ id: `rc-h${i}`, label: b.text, sub: true }] : [])).slice(0, SUBS);
+  return [
+    { id: 'rc-decision', label: 'Decision', ...(points ? { count: `${points} point${points === 1 ? '' : 's'}` } : {}) },
+    ...subs,
+    ...(m.said ? [{ id: 'rc-said', label: 'What they said' }] : []),
+    ...(m.rests ? [{ id: 'rc-rests', label: 'What it rests on' }] : []),
+    ...(m.challenges ? [{ id: 'rc-challenges', label: 'Challenges', count: m.challenges.length }] : []),
+    { id: 'rc-context', label: 'Context' },
+    { id: 'rc-consequences', label: 'Consequences' },
+    ...(m.alternatives.length ? [{ id: 'rc-alternatives', label: 'Alternatives', count: m.alternatives.length }] : []),
+    ...(m.design ? [{ id: 'rc-design', label: 'Design' }] : []),
+    { href: m.ties.href, label: 'How it connects' },
+    ...(m.history.length ? [{ id: 'rc-history', label: 'History', count: m.history.length }] : []),
+    { id: 'notes', label: 'Notes' },
+  ];
+}
+
+/** Where it sits in its list, or in what a search found, and the way back to that. */
+function Place({ s }: { readonly s: NonNullable<Rec['steps']> }) {
+  return (
+    <div className="rd-step">
+      <span>{`${s.at} of ${s.total}${s.from?.q ? ` for “${s.from.q}”` : ''}`}</span>
+      {s.total > 1 ? (
+        <span>
+          <kbd>J</kbd> <kbd>K</kbd>
+        </span>
       ) : null}
-      {shaken ? <Rail l={shaken} /> : null}
+      {s.from ? <a href={s.from.href}>Back to the results</a> : null}
     </div>
   );
 }
 
 export function RecordView({ view: m }: { readonly view: Rec }) {
   const steps = m.steps;
+  const paper = useRef<HTMLElement>(null);
   const seen = useSince(m.notes.api, m.notes.since);
-  const page = bare(here());
-  const around: SceneAround = { part: (r) => ({ gone: goneHere(r, undefined), show: () => lit.set({ key: r.id, page }) }) };
-  useSayNotes(m.notes.rows, sceneOf(m.notes, around), page);
+  const around: SceneAround = { part: (r) => ({ gone: goneHere(r, undefined), show: () => lit.set({ key: r.id, page: m.href }) }) };
+  useSayNotes(m.notes.rows, sceneOf(m.notes, around), m.href);
   useRecordSprout(m.notes.rows, m.notes.api);
-  const phone = usePhone();
-  const tail = useBar('tail');
+  useFound(paper, steps?.from?.marks ?? [], m);
   useEffect(() => {
     if (!steps) return;
     const press = (e: KeyboardEvent): void => {
@@ -291,157 +344,184 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
   }, [steps]);
-  const cited = m.rails.find((l) => l.id === 'rl-by');
+  const entries = entriesOf(m);
+  const flat = !m.decision.some((b) => b.kind === 'point');
+  const words = m.said?.words.length ? m.said.words : (m.said?.exact ?? []);
   return (
-    <>
-      {steps && phone ? (
-        tail ? createPortal(<span className="tally">{`${steps.at} of ${steps.total}`}</span>, tail) : null
-      ) : steps ? (
-        <p className="rc-steps">
-          {steps.at} of {steps.total} in this list
-          <span className="rc-keys">
-            <kbd>J</kbd> <kbd>K</kbd> next and previous
-          </span>
-        </p>
-      ) : null}
-      <div className="case rec-case">
-        <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} {...(m.waits ? { waits: m.waits } : {})} sub={[phone ? null : <KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
-        <Banner m={m} />
-        <Moved m={m} />
-        <Decide m={m} />
-        <Says m={m} />
-        <div className="rc-body">
-          <article className="dec-body rec-body rc-text" data-comment-body="">
-            <section id="rc-context">
-              <h2>Context</h2>
-              <ProseBlock p={m.context} className="cs-prose" />
-            </section>
-            {m.decision || m.said ? (
-              <section id="rc-decision">
-                <h2>
-                  Decision <span>only this part must be followed</span>
-                </h2>
-                {m.decision ? <ProseBlock p={m.decision} className="cs-prose" /> : null}
-                {m.said ? (
-                  <div className="dec-alt">
-                    <span className="caps">What they said</span>
-                    {(m.said.words.length ? m.said.words : (m.said.exact ?? [])).map((s, i) => (
+    <div className="rd">
+      <div className="rd-page">
+        <Contents of={entries} foot={steps ? <Place s={steps} /> : null} />
+        <article className={`rd-paper${flat ? ' flat' : ''}${m.ended ? ' dead' : ''}`} ref={paper} data-comment-body="">
+          <div className="rd-top">
+            <header className="rd-head">
+              <div className="rd-id">
+                <span className="rd-key">{m.ref}</span>
+                <span className="rd-cat">{m.category}</span>
+              </div>
+              <PageTitle>{m.title}</PageTitle>
+              <div className="rd-facts">
+                <Standing status={m.status} label={m.statusLabel} />
+                {m.ties.breaks.count ? (
+                  <a className="rd-low bad" href={`${m.ties.href}#rt-breaks`}>
+                    {m.ties.breaks.count.toLocaleString('en-US')} break{m.ties.breaks.count === 1 ? 's' : ''} it
+                  </a>
+                ) : null}
+                {m.waitsOn?.length ? (
+                  <span>
+                    Waits on{' '}
+                    {m.waitsOn.map((w, i) => (
+                      <Fragment key={i}>
+                        {i ? ', ' : null}
+                        <b>
+                          <PersonName who={w} />
+                        </b>
+                      </Fragment>
+                    ))}
+                  </span>
+                ) : null}
+                {m.decided ? (
+                  <span>
+                    Decided{' '}
+                    <b>
+                      <Time at={m.decided.at}>{m.decided.day}</Time>
+                    </b>
+                  </span>
+                ) : null}
+                {m.changed ? (
+                  <span className="rd-wide">
+                    Changed{' '}
+                    <b>
+                      <Time at={m.changed.at}>{m.changed.day}</Time>
+                    </b>
+                  </span>
+                ) : null}
+                {m.waits ? <span className="rd-mute rd-wide">{m.waits}</span> : null}
+              </div>
+            </header>
+            <Ties t={m.ties} />
+          </div>
+          <ContentsMenu of={entries} back={steps?.from ? { href: steps.from.href, label: 'Back to the results' } : undefined} place={[m.category, ...(steps ? [`${steps.at} of ${steps.total}`] : [])].join(' · ')} />
+          <Warnings m={m} />
+          <Decide m={m} />
+          <section className="rd-sec" id="rc-decision">
+            <h2>Decision</h2>
+            {m.decision.map((b, i) => (
+              <Block key={i} b={b} id={`rc-h${i}`} />
+            ))}
+          </section>
+          {m.rule ? (
+            <div className="rd-rule" id="rc-rule">
+              <small>
+                {m.rule.says}
+                {m.rule.standard ? (
+                  <>
+                    {' '}
+                    <a href={m.rule.standard}>the standard</a>
+                  </>
+                ) : null}
+              </small>
+              <p>{m.rule.text}</p>
+              <small>{m.rule.binds}</small>
+            </div>
+          ) : null}
+          {m.work ? <Work l={m.work} id="rc-owes" /> : null}
+          {m.moves.map((l) => (
+            <Work key={l.title} l={l} />
+          ))}
+          <Signed m={m} />
+          <div className="rd-low">
+            <Ties t={m.ties} />
+          </div>
+          {m.said ? (
+            <Part id="rc-said" title="What they said">
+              <div className="rd-in rd-prose">
+                {words.map((s, i) => (
+                  <p key={i}>{s}</p>
+                ))}
+                {m.said.exact && m.said.words.length ? (
+                  <details className="rd-exact">
+                    <summary>Exact words</summary>
+                    {m.said.exact.map((s, i) => (
                       <p key={i}>{s}</p>
                     ))}
-                    {m.said.exact && m.said.words.length ? (
-                      <details className="dec-exact">
-                        <summary>Exact words</summary>
-                        {m.said.exact.map((s, i) => (
-                          <p key={i}>{s}</p>
-                        ))}
-                      </details>
-                    ) : null}
-                  </div>
+                  </details>
                 ) : null}
-              </section>
-            ) : null}
-            {m.rests ? (
-              <section id="rc-rests">
-                <h2>What it rests on</h2>
+              </div>
+            </Part>
+          ) : null}
+          {m.rests ? (
+            <Part id="rc-rests" title="What it rests on">
+              <div className="rd-in">
                 <RestsOn claim={m.rests.claim} href={m.rests.href} />
-              </section>
-            ) : null}
-            {m.challenges ? (
-              <section id="rc-challenges">
-                <h2>
-                  Challenges <span>{m.challenges.length === 1 ? 'a better way an agent found' : `${m.challenges.length} better ways agents found`}; its rulers decide</span>
-                </h2>
+              </div>
+            </Part>
+          ) : null}
+          {m.challenges ? (
+            <Part id="rc-challenges" title="Challenges" says={`${m.challenges.length === 1 ? 'A better way an agent found.' : `${m.challenges.length} better ways agents found.`} The record stands until its deciders rule.`}>
+              <div className="rd-in">
                 {m.challenges.map((c) => (
-                  <div key={c.href} className="dec-alt">
+                  <div key={c.href} className="rd-dare">
                     <h3>
                       <a href={c.href}>{c.name}</a>
                     </h3>
-                    <span className="caps">It says</span>
+                    <small>It says</small>
                     <p>{c.passage}</p>
-                    <span className="caps">The better way</span>
+                    <small>The better way</small>
                     <p>{c.better}</p>
                     <p>{c.reason}</p>
-                    <p className="rl-none">{c.note}</p>
+                    <small>{c.note}</small>
                   </div>
                 ))}
-              </section>
-            ) : null}
-            {m.design ? (
-              <section id="rc-design">
-                <h2>
-                  Design <span>what the writing agent worked out; advice, never a rule</span>
-                </h2>
-                {m.design.unproven ? <p className="rl-none">{m.design.unproven}</p> : null}
-                <ProseBlock p={m.design.body} className="cs-prose" />
-              </section>
-            ) : null}
-            <section id="rc-consequences">
-              <h2>Consequences</h2>
-              <ProseBlock p={m.consequences} className="cs-prose" />
-            </section>
-            {m.alternatives.length ? (
-              <section id="rc-alternatives">
-                <h2>
-                  Alternatives <span>{m.alternatives.length} rejected</span>
-                </h2>
-                {m.alternatives.map((a, i) => (
-                  <div key={i} className="dec-alt">
-                    <h3>{a.option}</h3>
-                    <ProseBlock p={a.body} className="cs-prose" />
-                  </div>
-                ))}
-              </section>
-            ) : null}
-            <section id="rc-cited">
-              <h2>Cited by</h2>
-              {cited ? <Rail l={cited} bare /> : <p className="rl-none">Nothing cites it yet.</p>}
-            </section>
-            {m.named ? (
-              <section id="rc-named">
-                <h2>Named in</h2>
-                <NamedIn list={m.named} />
-              </section>
-            ) : null}
-            <section id="rc-history" className="rec-around">
-              <h2>History</h2>
-              {m.history.length ? (
-                <details className="dec-history" open={m.history.length <= 5} data-sprout-panel="History">
-                  <summary>
-                    {m.history.length} revision{m.history.length === 1 ? '' : 's'}
-                  </summary>
-                  <ul className="dec-links">
-                    {m.history.map((h, i) => (
-                      <li key={i}>
-                        <Time at={h.at}>{h.when}</Time> <PersonName who={h.who} />: {h.what} <span className="caps">{h.surface}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : (
-                <p className="none">No revisions kept.</p>
-              )}
-            </section>
-            <section className="rec-around" id="notes" data-comment-talk="">
-              <h2 id="comments">Notes</h2>
-              <Notes m={m.notes} since={seen} start scene={around} />
-            </section>
-          </article>
-          <aside className="rc-side" aria-label="How it connects">
-            <span className="caps">How it connects</span>
-            <RecordMap me={m.ref} leans={m.connects.leans} used={m.connects.used} />
-            <dl className="rec-props" aria-label="Who approves">
-              {m.props.map(([label, v]) => (
-                <Fragment key={label}>
-                  <dt>{label}</dt>
-                  <dd>
-                    <Prop v={v} />
-                  </dd>
-                </Fragment>
+              </div>
+            </Part>
+          ) : null}
+          <Part id="rc-context" title="Context">
+            <ProseBlock p={m.context} className="rd-in rd-prose" />
+          </Part>
+          <Part id="rc-consequences" title="Consequences">
+            <div className={m.consequences.length > 1 ? 'rd-two' : 'rd-in'}>
+              {m.consequences.map((c, i) => (
+                <div key={i}>
+                  {c.title ? <h3>{c.title}</h3> : null}
+                  <ProseBlock p={c.body} className="rd-prose" />
+                </div>
               ))}
-            </dl>
-          </aside>
-        </div>
+            </div>
+          </Part>
+          {m.alternatives.length ? (
+            <Part id="rc-alternatives" title="Alternatives" says={`${m.alternatives.length} turned down, and why.`}>
+              <div className="rd-alts">
+                {m.alternatives.map((a, i) => (
+                  <div key={i}>
+                    <ProseBlock p={a.option} className="rd-prose" />
+                    <ProseBlock p={a.body} className="rd-prose" />
+                  </div>
+                ))}
+              </div>
+            </Part>
+          ) : null}
+          {m.design ? (
+            <Part id="rc-design" title="Design" says={`How the writer would build it. Advice, never a rule.${m.design.unproven ? ` ${m.design.unproven}` : ''}`}>
+              <ProseBlock p={m.design.body} className="rd-in rd-prose" />
+            </Part>
+          ) : null}
+          {m.history.length ? (
+            <Part id="rc-history" title="History">
+              <div className="rd-hist" data-sprout-panel="History">
+                <Few of={m.history} first={REVISIONS} more={(n) => `Show ${n} more`}>
+                  {(h) => <Revision key={h.id} h={h} of={m.ref} />}
+                </Few>
+              </div>
+            </Part>
+          ) : null}
+          <section className="rd-part" id="notes" data-comment-talk="" data-plain="">
+            <h2 id="comments">Notes</h2>
+            <div className="rd-in">
+              <Notes m={m.notes} since={seen} start scene={around} />
+            </div>
+          </section>
+        </article>
       </div>
-    </>
+    </div>
   );
 }

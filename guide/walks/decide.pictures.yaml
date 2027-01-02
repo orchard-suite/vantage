@@ -6,27 +6,30 @@ pictures:
   # Decision records
   - {name: records-open, at: /w/beacon, of: css .spaces, crop: {y: 640, height: 260}, box: ["css nav a:has-text('Records')"]}
   - {name: records-list, at: /w/beacon/records, crop: {x: 12, y: 12, height: 700}}
-  - {name: record-top, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 54, width: 760, height: 330}, marks: [{after: css .psub}, {after: 'css .rc-says > .caps'}, {after: css .rc-rule .caps}]}
-  - {name: record-body, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 404, width: 572, height: 440}}
-  - {name: record-costs, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 824, width: 572, height: 480}}
-  - {name: record-side, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2200}, of: css aside.rc-side, pad: 14}
-  - {name: record-owes, at: /w/beacon/decisions/BEA-3015, size: {width: 1300, height: 2200}, of: css .rc-owes, pad: 14, crop: {width: 640}}
+  - {name: record-top, at: /w/beacon/decisions/BEA-2002, size: {width: 1600, height: 2400}, of: css .rd-top, pad: 14, marks: [{after: css .rd-cat}, {after: css .rd-head h1}, {after: css .rd-facts}, {corner: css .rd-card}]}
+  - {name: record-decision, at: /w/beacon/decisions/BEA-2002, size: {width: 1300, height: 2400}, of: css section#rc-decision, pad: 14, marks: [{after: 'css #rc-decision .rd-chg >> nth=0'}, {after: 'css #rc-decision .rd-note > a'}]}
+  - {name: record-signed, at: /w/beacon/decisions/BEA-2002, size: {width: 1300, height: 2400}, of: ['css #rc-rule', 'css #rc-signed'], pad: 14}
+  - {name: record-costs, at: /w/beacon/decisions/BEA-3001, size: {width: 1300, height: 2400}, of: ['css #rc-consequences', 'css #rc-alternatives'], pad: 14}
+  - {name: record-ties-card, at: /w/beacon/decisions/BEA-2002, size: {width: 1600, height: 2400}, of: css .rd-card, pad: 14}
+  - {name: record-ties, at: '/w/beacon/decisions/BEA-2002?view=ties', size: {width: 1300, height: 2400}, of: css section#rt-records, pad: 14}
+  - {name: record-breaks, at: '/w/beacon/decisions/BEA-2002?view=ties', size: {width: 1300, height: 2400}, of: ['css #rt-breaks', 'css #rt-built'], pad: 14}
+  - {name: record-owes, at: /w/beacon/decisions/BEA-3015, size: {width: 1300, height: 2200}, of: css .rd-work#rc-owes, pad: 14}
   - {name: record-new, at: /w/beacon/records, of: 'css dialog#create form', pad: 14, steps: [{press: 'button "New record"'}]}
-  - {name: record-challenges, at: /w/beacon/decisions/BEA-3014, size: {width: 1300, height: 2200}, of: 'css section:has(> h2:has-text("Challenges"))', pad: 14}
-  - {name: records-filter, at: /w/beacon/records, crop: {x: 12, y: 12, height: 460}, box: ['css .rc-bar .seg'], steps: [{press: css .rc-bar .select button}]}
+  - {name: record-challenges, at: /w/beacon/decisions/BEA-3014, size: {width: 1300, height: 2200}, of: css section#rc-challenges, pad: 14}
+  - {name: records-search, at: '/w/beacon/records?q=held%20payments', crop: {x: 12, y: 12, height: 620}, marks: [{after: 'css .rc-list .rf-e h3 a >> nth=0'}, {after: 'css .rc-list .rf-p >> nth=0'}]}
   # Ruling
   - {name: rule-list, at: '/inbox?tab=approve', of: css .ib-list, crop: {height: 560}}
-  - {name: rule-record, at: /w/beacon/decisions/BEA-3002, crop: {x: 12, y: 54, width: 950, height: 390}, marks: [{after: css .psub}, {before: 'css .rc-ask button:has-text("Yes, show it")'}, {after: 'css .rc-ask :text("Two budgets ran over") >> nth=0'}, {corner: css .rc-ask textarea}]}
-  - {name: rule-row, at: /w/beacon/records, size: {width: 1300, height: 1200}, of: "css section:has(> h2:has-text('Needs your approval')), .rc-wait", pad: 12, crop: {width: 760}}
+  - {name: rule-record, at: /w/beacon/decisions/BEA-3002, crop: {x: 12, y: 12, width: 950, height: 540}, marks: [{after: css .rd-facts}, {before: 'css .rc-ask button:has-text("Yes, show it")'}, {after: 'css .rc-ask :text("Two budgets ran over") >> nth=0'}, {corner: css .rc-ask textarea}]}
+  - {name: rule-row, at: /w/beacon/records, size: {width: 1300, height: 1200}, of: css .rf-waits, pad: 12, crop: {width: 940}}
   - {name: rule-revision, at: /w/beacon/decisions/BEA-3015, size: {width: 1300, height: 2200}, of: css .rc-ask, pad: 14, box: ['css .rc-ask button:has-text("Accept")']}
-  - {name: rule-effect, at: /w/beacon/decisions/BEA-3015, size: {width: 1300, height: 2200}, of: css .rc-says section.cs-card, pad: 14, crop: {width: 700}}
+  - {name: rule-effect, at: /w/beacon/decisions/BEA-3015, size: {width: 1300, height: 2200}, of: 'css .rd-work:has-text("What Accept does to open work")', pad: 14}
   - {name: rule-better, at: /conflicts/6, size: {width: 1100, height: 1300}, of: css .cf-page, pad: 12, crop: {height: 440}}
   - {name: rule-better-acts, at: /conflicts/6, size: {width: 1100, height: 1300}, of: css .cf-dock, pad: 12}
   - {name: rule-policy, at: /admin/governance, size: {width: 1100, height: 1200}, crop: {height: 640}}
   - {name: rule-work, at: /admin/governance, size: {width: 1100, height: 1400}, of: 'css .gov-tree li:first-child form.pol-form', pad: 14, steps: [{press: 'css .gov-tree li:first-child summary'}], box: ['css .gov-tree li:first-child label:has(select[name=work])']}
   # Claims
   - {name: claims-record, at: /w/canteen/decisions/CAN-0002, size: {width: 1300, height: 2200}, of: css section#rc-rests, pad: 14}
-  - {name: claims-stale, at: /w/canteen/decisions/CAN-0001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 54, width: 950, height: 300}, marks: [{corner: 'css .alert.warn'}, {before: 'css .alert-act a'}]}
+  - {name: claims-stale, at: /w/canteen/decisions/CAN-0001, size: {width: 1300, height: 2200}, crop: {x: 12, y: 12, width: 1000, height: 430}, marks: [{corner: 'css .alert.warn'}, {before: 'css .alert-act a'}]}
   - {name: claims-breaks, at: '/why?of=canteen/salt-in-the-canteen', size: {width: 1300, height: 1800}, of: css section#breaks, pad: 14}
   # Standards
   - {name: standard-open, at: /w/platform, of: css .spaces, crop: {y: 620, height: 260}, box: ["css nav a:has-text('Standard')"]}

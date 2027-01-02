@@ -8,11 +8,11 @@
  * as the person who reads it. A hub that reads no catalog, or a catalog
  * that does not answer, shows the keys alone.
  */
-import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { entityPage, readerFor, type Reader } from '../widgets/panel/orrery.ts';
 import { catalogCall } from './ask.ts';
+import { among, reaches, reachesOne, rowsOf } from './rows.ts';
 import { catalogAsk } from './setting.ts';
 
 /** The catalog's kinds for a domain and a feature, as Muster offers them. */
@@ -53,12 +53,9 @@ export interface Facts {
 
 export const NO_FACTS: Facts = { features: new Map(), domains: new Map() };
 
-/** The most a read asks for: more than one program declares. */
-const MOST = 2000;
 /** The feature label's keys: a list joined by commas. */
 export const keysOf = (v: unknown): string[] => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
 
-const Rows = z.object({ rows: z.array(z.object({ key: z.string(), values: z.array(z.unknown()) }).loose()) }).loose();
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : Array.isArray(v) && typeof v[0] === 'string' && v[0] ? v[0] : undefined);
 const STATUSES = new Set<string>(Object.keys(FEATURE_STATUS_WORDS));
 
@@ -86,11 +83,6 @@ function featureOf(r: Reader, values: readonly unknown[]): FeatureFact {
   };
 }
 
-async function ask(r: Reader, kind: string, filter: unknown, columns: readonly string[]): Promise<readonly (readonly unknown[])[]> {
-  const got = Rows.parse(await r.call('POST', `/v1/query?limit=${MOST}`, { sources: [{ blueprint: kind, filter }], columns }));
-  return got.rows.map((x) => x.values);
-}
-
 /** Reads the facts of the features and domains named, as the person may see them; none when the hub reads no catalog or it does not answer. */
 export async function factsOf(ctx: AppContext, p: Principal, features: readonly string[], domains: readonly string[] = []): Promise<Facts> {
   const fk = [...new Set(features)];
@@ -100,8 +92,8 @@ export async function factsOf(ctx: AppContext, p: Principal, features: readonly 
   if (!r) return NO_FACTS;
   try {
     const [fs, ds] = await Promise.all([
-      fk.length ? ask(r, FEATURE_KIND, { field: '$key', op: 'in', value: fk }, FEATURE_COLUMNS) : [],
-      dk.length ? ask(r, DOMAIN_KIND, { field: '$key', op: 'in', value: dk }, DOMAIN_COLUMNS) : [],
+      fk.length ? rowsOf(r.call, FEATURE_KIND, [among('$key', fk)], FEATURE_COLUMNS) : [],
+      dk.length ? rowsOf(r.call, DOMAIN_KIND, [among('$key', dk)], DOMAIN_COLUMNS) : [],
     ]);
     const feats = fs.map((v) => featureOf(r, v));
     const doms = new Map(feats.flatMap((f) => (f.domain ? [[f.domain.key, f.domain] as const] : [])));
@@ -123,7 +115,7 @@ export async function programFeatures(ctx: AppContext, p: Principal, program: st
   const r = await readerFor(ctx, p);
   if (!r) return undefined;
   try {
-    const [ds, fs] = await Promise.all([ask(r, DOMAIN_KIND, { relation: 'program', target: program }, DOMAIN_COLUMNS), ask(r, FEATURE_KIND, { relation: 'domain', where: { relation: 'program', target: program } }, FEATURE_COLUMNS)]);
+    const [ds, fs] = await Promise.all([rowsOf(r.call, DOMAIN_KIND, [reaches('program', program)], DOMAIN_COLUMNS), rowsOf(r.call, FEATURE_KIND, [reachesOne('domain', [reaches('program', program)])], FEATURE_COLUMNS)]);
     const domains = ds.map((v): DomainFact => {
       const key = String(v[0]);
       const href = entityPage(r, DOMAIN_KIND, key);
@@ -143,8 +135,8 @@ export async function programFeatures(ctx: AppContext, p: Principal, program: st
 export async function featureKeysOf(ctx: AppContext, orgId: string, program: string): Promise<string[]> {
   const setting = catalogAsk(ctx.config);
   if (!setting) return [];
-  const got = Rows.parse(await catalogCall(ctx, orgId, setting, 'POST', `/v1/query?limit=${MOST}`, { sources: [{ blueprint: FEATURE_KIND, filter: { relation: 'domain', where: { relation: 'program', target: program } } }], columns: ['$key'] }));
-  return got.rows.map((x) => x.key);
+  const rows = await rowsOf((method, path, body) => catalogCall(ctx, orgId, setting, method, path, body), FEATURE_KIND, [reachesOne('domain', [reaches('program', program)])], ['$key']);
+  return rows.map((v) => String(v[0]));
 }
 
 /** Every feature and domain key the catalog holds, read as the hub itself. */
@@ -165,7 +157,7 @@ export async function allPlaces(ctx: AppContext, orgId: string): Promise<Places 
   places.set(ctx.config, held);
   const was = held.get(orgId);
   if (was && Date.now() - was.at < PLACES_MS) return was.keys;
-  const read = async (kind: string): Promise<string[]> => Rows.parse(await catalogCall(ctx, orgId, setting, 'POST', `/v1/query?limit=${MOST}`, { sources: [{ blueprint: kind }], columns: ['$key'] })).rows.map((x) => x.key);
+  const read = async (kind: string): Promise<string[]> => (await rowsOf((method, path, body) => catalogCall(ctx, orgId, setting, method, path, body), kind, [], ['$key'])).map((v) => String(v[0]));
   try {
     const [features, domains] = await Promise.all([read(FEATURE_KIND), read(DOMAIN_KIND)]);
     held.set(orgId, { at: Date.now(), keys: { features, domains } });

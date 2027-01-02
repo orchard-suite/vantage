@@ -336,11 +336,15 @@ describe("Sprout's routes", () => {
   test("a person's list initiative says when one of theirs starts", async () => {
     const h = await hub();
     const res = await h.app.request('/api/sprout/events', { headers: ADA });
+    // The stream answers before it listens, so a chat opens now and then until one is heard.
+    let heard = false;
     const made = (async () => {
-      await Bun.sleep(100);
-      await h.open(ADA);
+      while (!heard) {
+        await Bun.sleep(100);
+        await h.open(ADA);
+      }
     })();
-    const got = await readStream(res, (_, raw) => raw.includes('event: conversations'));
+    const got = await readStream(res, (_, raw) => raw.includes('event: conversations'), 30_000).finally(() => (heard = true));
     await made;
     expect(got.raw).toContain('event: conversations');
   });

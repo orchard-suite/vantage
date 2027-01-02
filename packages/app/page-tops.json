@@ -697,11 +697,11 @@
       "at": ".cg-list, .adm.cg ol, .adm.cg table, .adm.cg ul",
       "wide": {
         "above": 3,
-        "starts": "sam sample reacted on"
+        "starts": "ada example granted"
       },
       "phone": {
         "above": 3,
-        "starts": "sam sample reacted on"
+        "starts": "ada example granted"
       }
     },
     {
@@ -1145,11 +1145,11 @@
       "at": ".st-tbl",
       "wide": {
         "above": 1,
-        "starts": "ss sam sample"
+        "starts": "ae ada example"
       },
       "phone": {
         "above": 0,
-        "starts": "ss sam sample"
+        "starts": "ae ada example"
       }
     },
     {
@@ -1386,7 +1386,7 @@
         "starts": "needs your approval"
       },
       "phone": {
-        "above": 2,
+        "above": 3,
         "starts": "needs your approval"
       }
     },
@@ -1470,8 +1470,22 @@
         "starts": "run spends money"
       },
       "phone": {
-        "above": 2,
+        "above": 3,
         "starts": "run spends money"
+      }
+    },
+    {
+      "path": "/w/beacon/decisions/BEA-2002?view=ties",
+      "view": "record-ties",
+      "for": "what the record is tied to",
+      "at": "#rt-records",
+      "wide": {
+        "above": 3,
+        "starts": "records what this"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "records what this"
       }
     },
     {

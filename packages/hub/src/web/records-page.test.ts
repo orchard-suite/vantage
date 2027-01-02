@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { approver, recordOrder, recordSteps, ruledByText } from './records-page.ts';
+import { filterOf, listed, NO_RECORD_FACTS, recordOrder, recordSteps, recordsView, ruledByText, signedBy } from './records-page.ts';
 import { withNames } from './people.ts';
 import { compareEditions } from './standard-data.ts';
 import type { Decision } from '../decisions/types.ts';
@@ -23,17 +23,38 @@ describe('stepping through records (J and K)', () => {
   });
 });
 
-describe('the person on a record row', () => {
-  const names = new Map([['avery@example.com', 'Avery Writer'], ['blake@example.com', 'Blake Owner']]);
-  const row = (d: Partial<Decision>) => withNames(names, () => approver({ deciders: ['avery@example.com'], authors: ['avery@example.com'], owner: 'blake@example.com', accepted: null, waitsOn: null, ...d } as unknown as Decision));
+describe('finding a record', () => {
+  const written = (ref: string, over: Partial<Decision> = {}): Decision =>
+    ({ id: ref, ref, workspace: 'shop', category: 1, status: 'accepted', title: ref, decision: 'A store keeps its stock count.', context: '', consequences: '', design: '', alternatives: [], aliases: [], words: [], authors: [], deciders: [], updatedOn: '2026-12-01', decidedOn: '2026-12-01', owner: null, accepted: null, waitsOn: null, position: null, supersededBy: null, ...over }) as unknown as Decision;
+  const all = [
+    written('SHOP-1001', { title: 'Backups are snapshots' }),
+    written('SHOP-1002', { decision: '1. Stock is counted at close.\n2. Keep a snapshot of each count.' }),
+    written('SHOP-1003', { design: 'The nightly job takes the snapshot.' }),
+    written('SHOP-1004', { alternatives: [{ option: 'A weekly snapshot', rejected: 'Too old by Friday.' }], status: 'deprecated' }),
+    written('SHOP-1005'),
+  ];
+  const find = (q: Record<string, string>) => listed({ all, ruleable: new Set(), facts: NO_RECORD_FACTS, filter: filterOf(q) }, [{ digit: 1 }]);
 
-  test('an accepted record shows who approved it, never who wrote or decided it', () => {
-    expect(row({ status: 'accepted', accepted: { by: 'Blake Owner', userId: 'u-blake', via: null, at: '2026-12-01T00:00:00Z' } })).toEqual({ title: 'Approved by Blake Owner', faces: [{ id: 'u-blake', name: 'Blake Owner' }], text: 'Blake' });
+  test('a word in any part of a record finds it, the title first, and says the part', () => {
+    expect(find({ q: 'snapshots' }).map((h) => [h.record.ref, h.passages[0]?.where])).toEqual([['SHOP-1001', undefined], ['SHOP-1002', 'Decision, point 2'], ['SHOP-1003', 'Design'], ['SHOP-1004', 'Alternatives']]);
   });
 
-  test('one the hub never saw accepted shows its owner, and a proposed one who it waits on', () => {
-    expect(row({ status: 'accepted' })?.title).toBe('Owned by Blake Owner');
-    expect(row({ status: 'proposed', waitsOn: { rulers: ['blake@example.com'] } as unknown as Decision['waitsOn'] })?.title).toBe('Waits on Blake Owner');
+  test('the page draws every record the search found, and its counts are of what each choice leaves', () => {
+    const view = recordsView({ ws: { slug: 'shop' } as never, registries: [], current: { prefix: 'SHOP', name: 'Shop decisions', categories: [{ digit: 1, name: 'Stock' }] } as never, all, ruleable: new Set(), clashes: new Map(), facts: NO_RECORD_FACTS, filter: filterOf({ q: 'snapshot' }) });
+    expect(view.list!.groups.flatMap((g) => g.rows.map((r) => r.ref))).toHaveLength(4);
+    const status = view.list!.facets.find((f) => f.label === 'Status')!.links;
+    expect(status.map((l) => [l.label, l.count])).toEqual([['All', 4], ['Accepted', 3], ['Deprecated', 1]]);
+  });
+});
+
+describe('who signed a record', () => {
+  const names = new Map([['avery@example.com', 'Avery Writer'], ['blake@example.com', 'Blake Owner']]);
+  const row = (d: Partial<Decision>) => withNames(names, () => signedBy({ deciders: ['avery@example.com'], authors: ['avery@example.com'], owner: 'blake@example.com', accepted: null, waitsOn: null, ...d } as unknown as Decision));
+
+  test('says who approved it, owns it, or has it waiting, never who wrote it', () => {
+    expect(row({ status: 'accepted', accepted: { by: 'Blake Owner', userId: 'u-blake', via: null, at: '2026-12-01T00:00:00Z' } })).toBe('Approved by Blake Owner');
+    expect(row({ status: 'accepted' })).toBe('Owned by Blake Owner');
+    expect(row({ status: 'proposed', waitsOn: { rulers: ['blake@example.com'] } as unknown as Decision['waitsOn'] })).toBe('Waits on Blake Owner');
     expect(row({ status: 'proposed', owner: null })).toBeUndefined();
   });
 });
