@@ -274,6 +274,7 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .ic-fact .role{display:inline-flex;align-items:center;height:20px;padding:0 7px;border:1px solid var(--line2);border-radius:var(--r-pill);font-size:var(--fs-s);color:var(--ink2)}
 .ic-fact .since{color:var(--muted)}
 .ic-fact code{font:var(--fs-s) var(--mono);overflow-wrap:anywhere}
+.ic-fact>dd>a:not([class]){margin-block:-2px;padding-block:2px}
 .ic-fact a{color:inherit;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
 .oi-basis{flex-basis:100%;color:var(--muted);font-size:12.5px;line-height:1.5}
 .oi-side>.fo{margin-top:6px}
