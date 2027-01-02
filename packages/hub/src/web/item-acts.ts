@@ -21,7 +21,7 @@
 import { startingWords } from '@vantage/layout';
 import { runHref, waitWords } from '../floor/words.ts';
 import { sentenceOf, titleOf } from '../tracking/card-box.ts';
-import type { AskCard, QuestionCard } from '../tracking/questions.ts';
+import type { AskCard } from '../tracking/questions.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
 import { agentSays, agentShort } from '../auth/agent-shown.ts';
@@ -33,7 +33,7 @@ import type { ItemModel, MoveModel } from './item-model.ts';
 import type { StepDot } from './item-start.ts';
 import { blockedBtns, inLineLine, knowLines, LANDED, readyLine, startingLine, waitsLine, type CardLine } from './item-card-line.ts';
 import { waitOnIt } from './go-words.ts'; import { backCard, stoppedCard, wakingCard } from './item-back.ts';
-import { ended, num, nth, on, plural, shapes, since, WORDS } from './item-card-words.ts';
+import { asksOf, ended, num, nth, on, plural, shapes, since, WORDS } from './item-card-words.ts';
 import { goesOn, splitSays, type SplitLast } from './item-epic.ts';
 import { todoOf } from './item-todo.ts'; import { askedCard, deskCard, deskFirst } from './item-desk.ts';
 
@@ -227,13 +227,6 @@ const heldWords = (n: number): string => `Started work is held up: ${waitOnIt(n)
 
 /** Everything in its way is work, which a start carries: no answer, approval, or day. */
 const onlyWork = (m: ItemFacts): boolean => (m.blockers?.steps ?? []).every((x) => x.id.startsWith('w:') && !x.card);
-
-/** What several open asks come to: the answers they need, and the steps. */
-function asksOf(cards: readonly QuestionCard[]): string {
-  const steps = cards.reduce((n, q) => n + (q.step ? (q.steps?.length ?? 1) : 0), 0);
-  const answers = cards.filter((q) => !q.step).length;
-  return [...(answers ? [answers === 1 ? 'an answer' : `${num(answers).toLowerCase()} answers`] : []), ...(steps ? [steps === 1 ? 'a step' : `${num(steps).toLowerCase()} steps`] : [])].join(' and ');
-}
 
 /** The one answer: the card the page draws. */
 export function oneCard(m: ItemFacts): OneCard {
