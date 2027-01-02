@@ -59,6 +59,7 @@ export async function replaceable(ctx: AppContext, tx: Db, p: Principal, f: Foun
   await requireChange(ctx, tx, p, f, n, 'replace');
   if (n.retracted) throw new HttpError(409, `note ${id} on ${s.key} was taken back; write a new note instead`);
   if (n.data.type !== 'noted') throw badRequest(`note ${id} on ${s.key} came with a move or a measure and stays with it; answer it with replyTo, or write a new note`);
+  if (n.data.sent) throw new HttpError(409, `note ${newest} on ${s.key} went out by mail, so nothing takes its place; answer it with what changed, and send that`);
   return newest;
 }
 

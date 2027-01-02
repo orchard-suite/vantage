@@ -906,7 +906,7 @@ features:
     - GET /api/v1/requests/:space
     - POST /api/v1/requests/:space/answers
     pages: [/request, /request/:at, "/catalog/:kind/:key{.+}"]
-    jobs: [job-intake, target-notice]
+    jobs: [job-intake, note-mail, target-notice]
 - id: insights
   title: Insights
   domain: programs
