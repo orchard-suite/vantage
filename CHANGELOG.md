@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.211.0](https://github.com/orchard-suite/vantage/compare/v11.210.0...v11.211.0) (2027-01-02)
+
+### Features
+
+* **vantage:** draft a follow-up when an asker goes quiet ([64a199d](https://github.com/orchard-suite/vantage/commit/64a199d80d2d88736e080c56c396f0cc9138d012))
+
 ## [11.210.0](https://github.com/orchard-suite/vantage/compare/v11.209.0...v11.210.0) (2027-01-02)
 
 ### Features
