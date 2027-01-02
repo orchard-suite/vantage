@@ -104,7 +104,7 @@ function FirstVisit() {
 }
 
 function Home({ m }: { readonly m: FilesHome }) {
-  if (m.hidden) return <p className="none-here">Only the person themselves sees their files.</p>;
+  if (m.hidden) return <p className="none-here">Their files do not show here.</p>;
   const { gap, signIn } = m.list;
   const all = gap === 'no-feed' || gap === 'off' || gap === 'sign-in' ? false : m.all.files.length > 0;
   const none = !m.changed.length && !m.named.length && !m.opened.length && !all;

@@ -44,7 +44,7 @@ This has two effects you will notice:
 
 ## Who can see what you write
 
-You have a space of your own. Everything else is in a space that belongs to a team or a program, and only the people who can open that space can read it. [Who can open a space](view:who-can-open) explains how to check, and how to let someone in.
+You have a space of your own. Everything else is in a space that belongs to a team or a program, and the people who can open that space can read it. [Who can open a space](view:who-can-open) explains how to check, and how to let someone in.
 
 ## What Vantage does not do
 

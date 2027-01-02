@@ -128,7 +128,7 @@ From there it is like any request you send. You get an email at each step, and i
 
 They get an email that says so, and then one at each step. They can stop the emails at any time. On a private request, only the person who asked first can add people.
 
-People outside the team see how many asked. They do not see who.
+The page shows people outside the team how many asked.
 
 ## Follow your request
 
@@ -192,7 +192,7 @@ You can also ask Sprout, or your own agent, "How are my requests going?" It read
 ### Keep a draft and send it later {#drafts}
 
 1. On the request form, write a title. The rest can wait.
-2. Press **Keep as a draft**. Only you can read it.
+2. Press **Keep as a draft**. It is not sent yet.
 3. When you are ready, find it under **Drafts** in **Your requests**, and press **Send**.
 
 Press **Edit** to write more first, or **Remove** to throw it away. If something is still missing, the row says what, and your draft stays.
@@ -257,11 +257,11 @@ Do people report to you? You can send one of them a request. It goes to their ow
 
 The person says yes and names the work, says no with a reason, or tells you it is done already. You get an email at each step, as with any [request](#follow-your-request).
 
-You see your request, what they write back to you, and how far the work is. You see nothing else they keep there, except their [goals](view:goals).
+You see your request, what they write back to you, and how far the work is. You can also read their [goals](view:goals).
 
 ![A request as the manager who sent it sees it](pictures/request-person-asked.webp)
 
-Only a person's direct manager and the admins can ask this way. The request is always private: nobody else can read it or join it.
+Only a person's direct manager and the admins can ask this way. The request is always private: it is shared with you and the person you ask.
 
 Is it work for the whole team? Then ask the team's space, not one person in it.
 
@@ -277,7 +277,7 @@ A request from your manager comes to your [Inbox](view:inbox). Open it, then cho
 
 ![A request from a manager, as the person who answers it sees it](pictures/request-person-answer.webp)
 
-Your manager reads the reason you give. They do not see notes you keep for yourself.
+Your manager reads the reason you give, and each note marked **The asker reads this**.
 
 ## When someone else has to say yes first {#needs-a-yes}
 

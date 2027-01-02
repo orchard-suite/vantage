@@ -65,7 +65,7 @@ function ReaderChoice({ value, onChange, held }: { readonly value: Reader; reado
           role="radio"
           aria-checked={value === r}
           disabled={held && r === 'everyone'}
-          title={held && r === 'everyone' ? 'A comment with a picture goes to Sprout' : r === 'sprout' ? 'Only you see it until you send your comments to Sprout' : 'Everyone who can read this page sees it at once'}
+          title={held && r === 'everyone' ? 'A comment with a picture goes to Sprout' : r === 'sprout' ? 'It waits here until you send your comments to Sprout' : 'Everyone who can read this page sees it at once'}
           className={cn('h-6 flex-1 cursor-pointer rounded-s border-0 font-sans text-s disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:h-9', value === r ? 'bg-raise font-medium text-ink shadow-1' : 'bg-transparent text-muted')}
           onClick={() => onChange(r)}
         >

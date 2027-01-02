@@ -165,8 +165,8 @@ export function ChooseBadges({ badges, hide, done }: { readonly badges: Badges; 
         </label>
         {all ? null : (
           <>
-            <p>Or press the ones only you should see.</p>
-            <Wall arts={[...badges.badges, ...badges.firsts]} label="Badges only you see" at={(id) => (kept.has(id) ? 'Yours' : undefined)} press={keep} />
+            <p>Or press the ones to keep to yourself.</p>
+            <Wall arts={[...badges.badges, ...badges.firsts]} label="Badges to keep to yourself" at={(id) => (kept.has(id) ? 'Yours' : undefined)} press={keep} />
           </>
         )}
       </details>
@@ -197,11 +197,11 @@ export function OwnPartView({ own }: { readonly own: NonNullable<PersonPage['own
     ['Guide pages read', y.read, `of ${y.readOf}`],
   ];
   return (
-    <section className="pf-own" aria-label="Only you see this part">
+    <section className="pf-own" aria-label="Your own part">
       <p className="pf-only">
         <span>
-          <Icon name="eyeoff" size={14} />
-          Only you see this part
+          <Icon name="user" size={14} />
+          Your own part
         </span>
         <a href="?as=others">See it as others do</a>
       </p>

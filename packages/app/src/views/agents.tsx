@@ -325,7 +325,7 @@ export function AgentsView({ view: m }: { readonly view: ViewOf<'agents'> }) {
         Sprout, the builder, and the jobs you have on. Turn a job on or off in <a href="/settings/jobs">Your jobs</a>.
       </Helpers>
       <Helpers id="al-space-helpers" title="Space helpers" rows={m.spaceHelpers}>
-        These work for a space, not for you. They run on keys you made as an admin, so only you see them here.
+        These work for a space, not for you. They run on keys you made as an admin.
       </Helpers>
       {m.others.length ? (
         <section className="al-group" aria-labelledby="al-others">

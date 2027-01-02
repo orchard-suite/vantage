@@ -76,8 +76,8 @@ export async function personThing(ctx: AppContext, p: Principal, who?: string): 
     ...(f.badges?.firsts.length ? ['', '## Firsts', '', f.badges.firsts.map((b) => b.name).join(', ')] : []),
     ...(all && own
       ? [
-          ...list('Closest, which only they see', own.closest.map((c) => `${c.art.name}: ${c.next.count} of ${c.next.need} ${c.next.to}. ${c.does}`)),
-          ...list('To try next, which only they see', all.tryNext.map((t) => `${t.art.name}: ${t.does}`)),
+          ...list('Closest', own.closest.map((c) => `${c.art.name}: ${c.next.count} of ${c.next.need} ${c.next.to}. ${c.does}`)),
+          ...list('To try next', all.tryNext.map((t) => `${t.art.name}: ${t.does}`)),
         ]
       : []),
     '',

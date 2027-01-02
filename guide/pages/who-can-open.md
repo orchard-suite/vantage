@@ -93,7 +93,7 @@ A space can hold an area that is shared with some of its members and not all, su
 1. The owner asks Sprout or another agent: "Add a Legal area to this space, and let these two people in."
 2. To put a page or an item in it, ask: "Move this into Legal."
 
-A person who is not let in sees no sign that the thing exists. Being an editor of the space does not open it. Each area has one person who can take things out again.
+The area shows to the people who are let in. Being an editor of the space does not open it. Each area has one person who can take things out again.
 
 Use an area only for what must be hidden, such as a contract or a security problem. Most work is easier to do when the team can see it.
 

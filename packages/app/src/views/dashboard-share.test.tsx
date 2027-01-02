@@ -39,7 +39,7 @@ describe("sharing a space's dashboard", () => {
     menu.open = true;
     fireEvent(menu, new Event('toggle'));
     await settle();
-    expect(v.getByText('Only members of Ledger see it now.')).toBeTruthy();
+    expect(v.getByText('Shared with the members of Ledger.')).toBeTruthy();
     fireEvent.change(v.getByPlaceholderText('An email, team:slug, or org'), { target: { value: 'pat@example.com, team:leads' } });
     fireEvent.submit(v.getByPlaceholderText('An email, team:slug, or org').closest('form')!);
     await settle();

@@ -78,7 +78,7 @@ Your organization has agents and tools of its own, and its own way to work. You 
 
 ![The part of the guide with an organization's own pages](pictures/org-guide.webp)
 
-Each person sees only what is theirs. A page about an agent shows only to the people who have the agent. Other people do not see its name, not even in a search.
+Each person gets the pages about what they have. A page about an agent shows to the people who have the agent.
 
 1. Ask Sprout: "Start a guide for our organization, with a page for each agent and tool that people have." It writes the pages in a space.
 2. Read them, and change what you want.

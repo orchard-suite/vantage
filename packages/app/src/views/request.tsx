@@ -151,7 +151,7 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
     if (!at?.querySelector<HTMLInputElement>('#rq-title')?.reportValidity() || at.querySelector<HTMLSelectElement>('#rq-where')?.reportValidity() === false) return;
     if (!to) return w.fail('The hub is still reading what that space asks. Try again.');
     void w.run('PUT', draftApi(draft), written(at, to.asks.address), () => {
-      say('Kept as a draft. Only you can read it.');
+      say('Kept as a draft. It is not sent yet.');
       navigate(list);
     });
   };
@@ -220,11 +220,11 @@ export function RequestView({ view: m }: { readonly view: ViewOf<'request'> }) {
               <button type="button" className="switch" role="switch" aria-checked={alone} aria-label="Keep it private" onClick={() => setAlone(!alone)} />
               <span>
                 <b>Keep it private</b>
-                <span>{alone ? 'Only you and the people who work on it can read it.' : 'Everyone who may file here can read what you ask and the replies.'}</span>
+                <span>{alone ? 'Shared with you and the people who work on it.' : 'Everyone who may file here can read what you ask and the replies.'}</span>
               </span>
             </div>
           ) : (
-            <span className="f-hint">Only you and the people who work on it can read it.</span>
+            <span className="f-hint">Shared with you and the people who work on it.</span>
           )
         ) : null}
         <div className="rq-acts">
