@@ -282,7 +282,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const f = await findReadable(ctx, p, c.req.param('key'));
     const ws = await workspaceById(ctx.db, f.item.workspaceId);
     // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
-    if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(itemUrl(ws.slug, f.item.key));
+    if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(`${itemUrl(ws.slug, f.item.key)}${new URL(c.req.url).search}`);
     // Who reads an item in public alone reads its public view (VAN-3155), a page of its own that asks nothing else of the item. A stakeholder's crumbs lead back to the space's queue.
     if (f.publicly) {
       const ask = await publicItem(ctx, p, f);
@@ -484,7 +484,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const f = await findItem(ctx, p, c.req.param('key'));
     const ws = await workspaceById(ctx.db, f.item.workspaceId);
-    if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(`${itemUrl(ws.slug, f.item.key)}/parts`);
+    if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(`${itemUrl(ws.slug, f.item.key)}/parts${new URL(c.req.url).search}`);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
     if (!workspace) throw new HttpError(404, `no item ${f.item.key} that you may see`);
     const related = await relatedOf(ctx, p, f, 0);

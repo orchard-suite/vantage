@@ -89,7 +89,7 @@ describe('discarding a record', () => {
     expect(await refused('SHOP-2003')).toEqual(['record SHOP-2004: supersedes it']);
   });
 
-  test('an item that links it, an old citation, and a revision by another writer refuse', async () => {
+  test('an item that links it, an old citation, and a revision by another writer refuse, and an old link keeps the view it asked for', async () => {
     const { t, me, ws, create, refused } = await discarding();
     await create();
     await create({ title: 'Linked from an item' });
@@ -101,6 +101,8 @@ describe('discarding a record', () => {
 
     expect((await t.json('/api/v1/decisions/SHOP-2001/move', { method: 'POST', headers: me.headers, body: JSON.stringify({ number: 2005 }) })).status).toBe(200);
     expect(await refused('SHOP-2005')).toEqual(['alias SHOP-2001: an old citation']);
+    const old = await t.app.request(`/w/${ws.slug}/decisions/SHOP-2001?view=ties`, { headers: me.headers });
+    expect(old.headers.get('location')).toBe(`/w/${ws.slug}/decisions/SHOP-2005?view=ties`);
 
     await create({ title: 'Revised by another' });
     const other = await t.bearer('other-writer');
