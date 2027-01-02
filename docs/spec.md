@@ -5635,6 +5635,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   request that cannot be resolved leaves the job as it was. The act asks
   the powers the switch and the install ask anyway, and no agent is
   offered it.
+- **What a desk does with a request.** A request's card leads with what
+  its desk does: reply or ask, and take it (`web/item-desk.ts`). Every
+  start is in the card's menu, for whoever may start one, and never on
+  its bar. From the note box a person on the team asks its asker a
+  question in plain words alone (`POST /items/:key/move` with `ask`),
+  with none of the shape an agent's question needs (`isPlain` in
+  `tracking/still-asked.ts`). It is the question every item uses
+  (VAN-3137): a fact, never a state, public with its answer, mailed to
+  the asker, and answered by mail or on the page. To the team such a
+  question is a wait and never theirs to answer; whoever asked it may
+  take it back. A request offers no question that blocks it.
+- **A list that is finished.** A kind with `closed: true` takes no new
+  item and is offered nowhere one is filed, accepting a request among
+  them; its items keep their states and their history, and one moved or
+  copied in with its history still lands. A kind built on it is open
+  unless it says so itself.
 - **Targets.** A lane may name a first answer and a resolve, in working
   hours (`targets: {answer, resolve}`, VAN-3155 point 16). Working time
   is the day `time` names (`workday`), on each weekday that expects
@@ -5644,7 +5660,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a person on the team, or the first move its asker is told of, answers
   it; the hub's own answer does only when the asker confirms it; closing
   it resolves it; and the clock stands still while a question waits on
-  the asker. A change has no resolve target, and shows the forecast of
+  the asker, whoever asked it. A change has no resolve target, and shows the forecast of
   the work it became. Each open request with a target has one delayed
   job (`target-notice`), which works the target out again when it fires,
   tells whoever works the request, else its owner, else the space's

@@ -3,6 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
+import type { DeskFacts } from './item-desk.ts';
 import type { Starting } from '@vantage/layout';
 import type { FootingChanges } from '../tracking/footing-changes.ts';
 import type { ItemFile } from '../tracking/item-pages.ts';
@@ -168,6 +169,8 @@ export interface ItemPageModel {
   readonly task?: true | undefined;
   /** The shipped kind its kind is built on. */
   readonly root?: string | undefined;
+  /** An open request as its desk meets it: who to answer, and what waits on them. */
+  readonly desk?: DeskFacts | undefined;
   /** For a started item whose move is its person's: each item it waits on that the reader moves next (go-stands.ts). */
   /** The reader's own comment it was filed for (VAN-5068). */
   readonly from?: CommentShown | undefined;

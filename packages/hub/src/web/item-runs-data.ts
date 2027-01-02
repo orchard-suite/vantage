@@ -17,6 +17,8 @@ import { roundsOf, type Round } from '../tracking/item-runs.ts';
 import type { AskCard, QuestionCard } from '../tracking/questions.ts';
 import { approvalCards } from '../desk/approval-card.ts';
 import { questionsOf } from '../desk/stage.ts';
+import { isRequest } from '../tracking/risk.ts';
+import { waitsOnAsker } from './item-desk.ts';
 import { ACT_WORDS, POLICY_ACTS, covering } from '../tracking/standing.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { agentSays } from '../auth/agent-shown.ts';
@@ -76,7 +78,10 @@ async function delegationOf(ctx: AppContext, f: Found): Promise<DelegationBox | 
 
 /** Everything the item page shows of its agents, read for the reader. */
 export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author: boolean): Promise<ItemAgents> {
-  const [question, ...more] = f.item.questions.length ? await questionsOf(ctx, p, f) : [];
+  // What a request asks its asker is theirs to answer: the desk's card says that it waits (item-desk.ts).
+  const theirs = isRequest(f.kind.definition) ? waitsOnAsker(f.item, p) : [];
+  const questions = f.item.questions.filter((q) => !theirs.includes(q));
+  const [question, ...more] = questions.length ? await questionsOf(ctx, p, { ...f, item: { ...f.item, questions } }) : [];
   const approvals = await approvalCards(ctx, p, f);
   const [rounds, floor, delegation, stretches] = await Promise.all([
     wholeHistory(ctx, f).then((history) => roundsOf(ctx, f, history ? { history } : {})),

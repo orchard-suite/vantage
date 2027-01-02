@@ -46,7 +46,8 @@ pictures:
   - {name: request-person-answer, at: '/w/cy/work/CY-5', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 840}, headers: {x-forwarded-user: cy, x-forwarded-email: cy@example.com, cookie: vt_pass=1}}
   - {name: request-join, at: '/w/stores/work/STO-6', size: {width: 1300, height: 1200}, of: css .item-case, pad: 14, crop: {height: 560}, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
   - {name: request-approve, at: '/w/stores/work/STO-3', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 840}, headers: {x-forwarded-user: cy, x-forwarded-email: cy@example.com, cookie: vt_pass=1}}
-  - {name: request-note, at: '/w/stores/work/STO-1#notes', size: {width: 1300, height: 2200}, of: 'css #notes', pad: 14, crop: {height: 900}}
+  - {name: request-note, at: '/w/stores/work/STO-1#notes', size: {width: 1300, height: 2200}, of: 'css #notes', pad: 14, crop: {height: 900}, steps: [{type: 'Which stores still have an old printer?', into: 'css #notes textarea >> nth=0'}]}
+  - {name: request-waits, at: '/w/stores/work/STO-14', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 560}, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: request-action, at: '/w/it-desk/flow/it-desk-kind', size: {width: 1300, height: 2400}, of: 'css #fl-types', pad: 14}
   - {name: request-run, at: '/w/it-desk/work/DESK-1', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 760}}
   - {name: request-set, at: /inbox, size: {width: 1300, height: 1200}, of: 'css #desk-stage', pad: 14, steps: [{press: 'css .dq-row:has-text("order is packed")'}]}
@@ -72,5 +73,5 @@ pictures:
   - {name: desk-kinds, at: /settings/spaces/it-desk, size: {width: 1100, height: 2400}, of: 'css #sp-kinds', pad: 14, box: ['css #sp-kinds a:has-text("Open the flow editor") >> nth=0']}
   - {name: desk-job, at: /w/stores/jobs, size: {width: 1300, height: 1900}, crop: {height: 760}, steps: [{press: 'css summary:has-text("How it acts")'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   # The steps of saying who takes it, and of asking again
-  - {name: desk-take, at: /w/stores/work/STO-6, of: css .item-case, pad: 14, crop: {height: 400}, box: ['css .it-assign button:text-is("Me")'], steps: [{press: 'css button[aria-label="Change the owner"]'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: desk-take, at: /w/stores/work/STO-6, of: css .item-case, pad: 14, crop: {height: 400}, box: ['css .it-assign button:text-is("Make owner")'], steps: [{press: 'css button[aria-label="Change the owner"]'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: desk-back, at: /w/stores/work/STO-13, of: css .item-case, pad: 14, crop: {height: 350}, steps: [{press: 'css .item-case button:has-text("nswer back") >> nth=0'}], headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}

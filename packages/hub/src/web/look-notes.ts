@@ -21,7 +21,7 @@ export const NOTES_CSS = `
 .nt-field .field,.nt-settle .field{display:block;width:100%;max-width:none;box-sizing:border-box;height:auto;max-height:40vh;resize:none;field-sizing:content;padding:9px 12px;font-size:14px;line-height:20px}
 .nt-say{margin:0 0 18px}
 .nt-say .field{min-height:40px}
-.nt-foot{display:none;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:13px;color:var(--muted)}
+.nt-foot{display:none;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:13px;color:var(--muted)}
 .nt-foot>.btn{flex:none}
 .nt-foot>.btn.ghost:first-of-type{margin-left:-12px}
 .nt-say:is(.on,:focus-within) .nt-foot{display:flex}
@@ -137,7 +137,6 @@ button.nt-on:hover{color:var(--ink)}
 .nt-say .field,.nt-settle .field{min-height:44px}
 .nt .oi-link{min-height:44px;min-width:44px}
 .nt-acts{margin-top:0}
-.nt-foot{flex-wrap:wrap}
 .nt .btn.sm{min-height:44px;padding-inline:20px;border-radius:var(--r-m)}
 .nt-foot>.btn.ghost:first-of-type{padding-inline:12px}
 .nt .menu [role^=menuitem],.nt-names li{min-height:44px;box-sizing:border-box}

@@ -61,7 +61,7 @@ import { kindSaid, sideOf, workerSays } from './item-side.ts'; import { typeOf, 
 import { agentShort, type AgentShown } from '../auth/agent-shown.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
 import type { ItemLock } from './item-lock.ts';
-import { oneCard, type OneCard } from './item-acts.ts';
+import { oneCard, type OneCard } from './item-acts.ts'; import type { DeskFacts } from './item-desk.ts';
 import type { Sited } from '../catalog/features.ts';
 import type { CommentShown } from '../page-comments/contract.ts';
 
@@ -173,6 +173,7 @@ export interface ItemModel {
   readonly weighs?: true;
   /** It is a request from someone who does not write its space, in its work type's inbox: the one place the card asks whether to do it (VAN-3214). */
   readonly incoming?: true;
+  /** An open request as its desk meets it (item-desk.ts). */ readonly desk?: DeskFacts;
   /** Whose yes a request still waits for, in whole sentences. */
   readonly approval?: string;
   /** The person who moves it next, when that is not the reader, and whether their move is a check of the work. */
@@ -481,8 +482,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     since: dayText(c.since),
     ...(came && came.by === 'person' ? { sinceBy: came.who } : {}),
     ...(c.resume ? { resume: agentShort(c.resume.shown) } : {}), ...(c.waking && !m.incoming && !shaped.shape ? { waking: c.waking } : {}), ...(c.back && !m.incoming && !shaped.shape ? { back: c.back } : {}),
-    ...(m.incoming ? { incoming: true as const } : {}), ...(m.approval ? { approval: m.approval } : {}),
-    ...(m.weighs ? { weighs: true as const } : {}),
+    ...(m.incoming ? { incoming: true as const } : {}), ...(m.approval ? { approval: m.approval } : {}), ...(m.desk ? { desk: m.desk } : {}), ...(m.weighs ? { weighs: true as const } : {}),
     ...(c.lane ? { lane: c.lane } : {}),
     ...(m.mover ? { mover: m.mover } : {}),
     ...(shaped.shape ? { shape: shaped.shape } : {}),
