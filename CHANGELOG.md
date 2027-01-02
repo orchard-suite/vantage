@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.213.4](https://github.com/orchard-suite/vantage/compare/v11.213.3...v11.213.4) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** show desk mail from unnamed customers ([e985d20](https://github.com/orchard-suite/vantage/commit/e985d20b98588b0192b62a593e3001777fb0c5ab))
+
 ## [11.213.3](https://github.com/orchard-suite/vantage/compare/v11.213.2...v11.213.3) (2027-01-02)
 
 ### Bug Fixes
