@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.194.5](https://github.com/orchard-suite/vantage/compare/v11.194.4...v11.194.5) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** fail an eval run that never loaded ([6cc8e1e](https://github.com/orchard-suite/vantage/commit/6cc8e1e192d025c261de3219b52450d36c0e41eb))
+
 ## [11.194.4](https://github.com/orchard-suite/vantage/compare/v11.194.3...v11.194.4) (2027-01-02)
 
 ### Bug Fixes
