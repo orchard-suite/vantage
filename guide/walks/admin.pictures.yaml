@@ -6,7 +6,7 @@ pictures:
   # People
   - {name: one-who, at: /hub, size: {width: 1700, height: 1100}, of: 'css .gridbox', pad: 10}
   - {name: one-person, at: /hub, size: {width: 1500, height: 1500}, of: 'css .op', pad: 14, crop: {height: 1060}, steps: [{type: Bob, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {see: 'button "Change role"'}, {see: 'text "Technology"'}]}
-  - {name: person-tools, at: /hub, size: {width: 1500, height: 1500}, of: 'css .op .st1', pad: 12, steps: [{type: Cy, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'css .st1 .seg a:has-text("Tools")'}, {see: 'text "Browser"'}]}
+  - {name: person-tools, at: /hub, size: {width: 1700, height: 1500}, of: 'css .op .st1', pad: 12, steps: [{type: Web reader 4, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'css .st1 .seg a:has-text("Tools")'}, {see: 'text "Browser"'}]}
   - {name: person-words, at: /hub, size: {width: 1500, height: 1500}, of: 'css .op .st1', pad: 12, steps: [{type: Sam, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {see: 'text "Read them"'}]}
   - {name: one-tool, at: '/hub?sheet=tool%3Atickets', size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 760}, steps: [{see: 'button "Give it to a team or person"'}]}
   - {name: tracker-names, at: '/hub?sheet=names', size: {width: 1400, height: 1000}, of: 'css .osheet', crop: {height: 560}, steps: [{see: 'css .osheet h3:has-text("Looks like somebody here")'}]}
