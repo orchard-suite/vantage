@@ -5,6 +5,7 @@ import type { HttpError } from '../http.ts';
 import { connectorIn } from '../sources/repo.ts';
 import { ingestBatch } from '../sources/ingest.ts';
 import { findItem } from '../tracking/access.ts';
+import { rekind } from '../tracking/rekind.ts';
 import { link, put } from '../tracking/write.ts';
 import { jobsWorld } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
@@ -105,5 +106,13 @@ describe('answers from the hub that builds', () => {
     const two = (await findItem(s.t.ctx, s.p, 'REQ-2')).item;
     expect(two.state).toBe('new');
     expect(two.links.filter((l) => l.rel === 'proof')).toEqual([]);
+    // A request that came here from another space is found by the key it had there.
+    for (const [path, body] of [['', { name: 'Front desk' }], ['/front-desk/documents', { yaml: REQUESTS.replaceAll('Shop', 'Front').replace('REQ', 'FRQ') }]] as const) expect((await s.t.json(`/api/v1/workspaces${path}`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify(body) })).status).toBe(201);
+    await put(s.t.ctx, s.p, { kind: 'FRQ', title: 'Round each price' }, 'q3');
+    const f = await findItem(s.t.ctx, s.p, 'FRQ-1');
+    await rekind(s.t.ctx, s.p, f, (await findItem(s.t.ctx, s.p, 'REQ-1')).kind, undefined);
+    await s.read(undefined, [answer('SW-7', 'in-progress', ['FRQ-1'])], open);
+    const three = (await findItem(s.t.ctx, s.p, 'FRQ-1')).item;
+    expect([three.workspaceId === one.workspaceId, three.state, three.links.filter((l) => l.rel === 'proof').length]).toEqual([true, 'accepted', 1]);
   });
 });
