@@ -20,6 +20,7 @@ import { toWho } from '../../../hub/src/auth/address.ts';
 import { nameOf } from '../lib/people.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
+import { ProseBlock } from './desk-marks.tsx';
 import { Due, useMinute } from './service-desk.tsx';
 
 type Ticket = ViewOf<'ticket'>;
@@ -47,7 +48,7 @@ function Said({ s, who, now }: { readonly s: TicketSaid; /** Whoever asked, by f
         <b>{nameOf(w.name)}</b>
         <span>{to ? `${to}, ${at}` : capital(at)}</span>
       </div>
-      <div className="tk-w" dangerouslySetInnerHTML={{ __html: s.html }} />
+      <ProseBlock p={s} className="tk-w" />
       {s.files.length ? (
         <p className="tk-files">
           {s.files.map((f) =>
