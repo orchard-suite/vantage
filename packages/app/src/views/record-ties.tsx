@@ -8,6 +8,7 @@
 import { Fragment } from 'react';
 import type { Place, TieRow, TiedItem, TiesCard } from '../../../hub/src/web/record-ties.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { validHref } from '../kit/link-marks.ts';
 import { PageTitle } from '../kit/marks.tsx';
 import { NamedIn } from '../kit/named-in.tsx';
 import { Contents, Few, Standing, type Entry } from './record-frame.tsx';
@@ -86,7 +87,7 @@ function Side({ title, rows, to, none, hidden }: { readonly title: string; reado
         {rows.length ? (
           <Few of={rows} first={SIDE} more={(x) => `Show ${n(x)} more`}>
             {(r) => (
-              <a key={r.ref} className="rd-box" href={r.href}>
+              <a key={r.ref} className="rd-box" href={validHref(r.href)}>
                 <i aria-hidden="true" />
                 <span className="rd-key">
                   {r.ref}
@@ -188,7 +189,7 @@ export function RecordTiesView({ view: m }: { readonly view: ViewOf<'record-ties
                   </>
                 );
                 return x.href ? (
-                  <a key={x.name} className="rd-r" href={x.href}>
+                  <a key={x.name} className="rd-r" href={validHref(x.href)}>
                     {rows}
                   </a>
                 ) : (
@@ -218,7 +219,7 @@ export function RecordTiesView({ view: m }: { readonly view: ViewOf<'record-ties
               </p>
               <Few of={m.excused} first={ROWS} more={(x) => `Show ${n(x)} more`}>
                 {(x, i) => (
-                  <a key={i} className="rd-r" href={x.href}>
+                  <a key={i} className="rd-r" href={validHref(x.href)}>
                     <b>{x.name}</b>
                     <small>{x.ends}</small>
                     {x.reason ? <p>{x.reason}</p> : null}
@@ -255,7 +256,7 @@ export function RecordTiesView({ view: m }: { readonly view: ViewOf<'record-ties
                 </h3>
                 <Few of={m.documents} first={ROWS} more={(x) => `Show ${n(x)} more`}>
                   {(d) => (
-                    <a key={d.href} className="rd-r" href={d.href}>
+                    <a key={d.href} className="rd-r" href={validHref(d.href)}>
                       <b>{d.title}</b>
                       <small>{d.note}</small>
                     </a>

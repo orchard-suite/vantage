@@ -1,6 +1,6 @@
 import { withDom } from '../testing/dom.ts';
 import { expect, test } from 'bun:test';
-import { cutWords, keepLinksMarked } from './link-marks.ts';
+import { cutWords, keepLinksMarked, validHref } from './link-marks.ts';
 
 withDom();
 
@@ -24,4 +24,9 @@ test('a link to this hub opens in place by its path, and one that leaves says so
 
 test('words cut for their marks come back whole', () => {
   for (const text of ['One', 'Two words', ' spaced  out ', `https://oats.example/${'a'.repeat(60)}`, '\u{1F331}'.repeat(30), `${'a'.repeat(30)} end`]) expect(cutWords(text).join('')).toBe(text);
+});
+
+test('a script kept as an address becomes a link a person can press', () => {
+  for (const href of ['/w/shop/decisions/BCN-2001', '#rt-breaks', '?view=ties', 'https://catalog.example/service/till']) expect(validHref(href)).toBe(href);
+  for (const href of ['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x']) expect(validHref(href)).toBeUndefined();
 });
