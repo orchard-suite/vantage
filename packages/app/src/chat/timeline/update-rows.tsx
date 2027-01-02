@@ -75,11 +75,31 @@ export function UpdateRow({ row, name, onToggle }: { readonly row: TimelineRowOf
     <button type="button" aria-expanded={row.expanded === true} data-scroll-anchor-ignore onClick={() => onToggle(opens)} className={cn(LINE, 'cursor-pointer')}>
       {line}
     </button>
+  ) : row.page ? (
+    <PageLine page={row.page}>{line}</PageLine>
   ) : (
     <div className={LINE}>{line}</div>
   );
   if (row.href) return <ChatLine href={row.href} title={row.title}>{drawn}</ChatLine>;
   return row.snoozed ? <SnoozedLine item={row.snoozed}>{drawn}</SnoozedLine> : drawn;
+}
+
+/** A line that opens the page of what it names. */
+function PageLine({ page, children }: { readonly page: string; readonly children: ReactNode }) {
+  const open = use(OpenThingCtx);
+  return (
+    <a
+      href={page}
+      className={cn(LINE, 'no-underline!')}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        open(page);
+      }}
+    >
+      {children}
+    </a>
+  );
 }
 
 /** A line about a message to another chat, with the way to that chat beside it. */

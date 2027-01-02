@@ -28,6 +28,20 @@ export interface AskedQuestion {
   readonly mine?: true;
 }
 
+/** An item the chat says shipped, as it stands now (shipped.ts). */
+export interface ShippedFacts {
+  /** Its page. */
+  readonly url: string;
+  /** Whether its change is live, in a few words; none for one no commit is known of. */
+  readonly live?: string;
+}
+
+/** What a chat reads of the things its lines name (chat-reads.ts). */
+export interface AskedAnswer {
+  readonly questions: readonly AskedQuestion[];
+  readonly shipped: Readonly<Record<string, ShippedFacts>>;
+}
+
 /** Whether it is a move of the person's with no question on it. */
 export const isMove = (q: Pick<AskedQuestion, 'id'>): boolean => q.id.startsWith('move:');
 

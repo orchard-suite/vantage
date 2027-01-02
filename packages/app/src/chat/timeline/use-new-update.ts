@@ -21,7 +21,7 @@ const NAMED_MS = 6_000;
 export function useNewUpdate({ conversationId, conversation, loading, rows }: { readonly conversationId: string | null; readonly conversation: Conversation | undefined; readonly loading: boolean; readonly rows: readonly TimelineRow[] }): { readonly fresh: NewUpdate | null; readonly seen: () => void } {
   const [fresh, setFresh] = useState<(NewUpdate & { readonly in: string | null }) | null>(null);
   const known = useRef<{ readonly in: string | null; readonly since: number; readonly wake?: string }>(undefined);
-  const newest = conversation?.entries.findLast((e) => e.kind === 'message' && e.news !== undefined && !isChatNews(e.news));
+  const newest = conversation?.entries.findLast((e) => (e.kind === 'message' || e.kind === 'news') && e.news !== undefined && !isChatNews(e.news));
   const wake = newest?.id;
   const at = newest?.at;
   useEffect(() => {

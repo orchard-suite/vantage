@@ -82,6 +82,7 @@ When work ships, stops, or gets an answer, your chief of staff keeps it out of y
 
 - **Press the line** to see each update. Press it again to close it.
 - **Press an update** to read what your chief of staff wrote about it.
+- **Shipped** means the work is done. The line under it says **Not live yet** until people can use the change, then the version it is live in. Press the line to open the work.
 - Work that stopped is counted first, in red.
 
 When something new happens, the line names it for a few seconds. If you are reading higher up, a small pill names it at the bottom. Press the pill to go there.

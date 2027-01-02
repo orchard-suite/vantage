@@ -23,14 +23,17 @@ const root = join(import.meta.dir, '..');
 const AHEAD = 2_000;
 /** A picture can show the hub's own address, so the hub has the same one each time, unless another run holds it. */
 const PORT = 4390;
-const free = ((): ReturnType<typeof Bun.serve> => {
-  const fetch = (): Response => new Response();
+/** Held for the whole run by the one that took PORT: the hub listens on it only once it is seeded, a minute after it was found free. */
+const CLAIM = 4389;
+const held = (port: number): ReturnType<typeof Bun.serve> | undefined => {
   try {
-    return Bun.serve({ port: PORT, fetch });
+    return Bun.serve({ port, fetch: () => new Response() });
   } catch {
-    return Bun.serve({ port: 0, fetch });
+    return undefined;
   }
-})();
+};
+const claim = held(CLAIM);
+const free = (claim && held(PORT)) ?? held(0)!;
 const port = free.port!;
 await free.stop(true);
 // The slides are drawn here, on the true clock: a browser on a moved one stops.
