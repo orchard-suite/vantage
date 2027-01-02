@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.196.3](https://github.com/orchard-suite/vantage/compare/v11.196.2...v11.196.3) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** say 31st, never 31th ([62a1ef0](https://github.com/orchard-suite/vantage/commit/62a1ef046d41e5816acd5805e535faf70a24d229))
+* **vantage:** call a parent by its own type ([cca942b](https://github.com/orchard-suite/vantage/commit/cca942b62f72dd2ac5dc5bfc615a3d7426d3af2a))
+
 ## [11.196.2](https://github.com/orchard-suite/vantage/compare/v11.196.1...v11.196.2) (2027-01-02)
 
 ### Bug Fixes
