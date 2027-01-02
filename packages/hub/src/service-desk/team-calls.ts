@@ -7,10 +7,9 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { normalAddress } from '../auth/address.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { dayCalls } from '../day/calls/setting.ts';
-import { every, refsAt, some, textAt, thingsOf, type Ref, type Thing } from '../day/calls/catalog.ts';
+import { every, refsAt, some, textAt, thingsOf, type Thing } from '../day/calls/catalog.ts';
 import { customerOf } from '../day/sources/calls.ts';
 import { asThey, entityPage, readerFor, type Reader } from '../widgets/panel/orrery.ts';
 import { workspaceById } from '../workspace-by-id.ts';
@@ -19,6 +18,7 @@ import { CALL_FIELDS, callRow, phonesOf, withGiven } from './calls.ts';
 import { callsGiven } from './give.ts';
 import { mailRows } from './mail.ts';
 import { wayOf, waysOf } from './playbook/answers.ts';
+import { whoIs } from './numbers/catalog.ts';
 import { deskPresence } from './presence-setting.ts';
 import { staffOf, type MyDesk, type Staff } from './roster.ts';
 import { byOwed, whenSaid, type DeskRow } from './rows.ts';
@@ -85,12 +85,6 @@ export function callHours(calls: readonly Thing[], calendar: Worked, now: number
   if (!worst || all < ENOUGH || worst.n * 2 < all) return { ...base, lead: `${capital(countWord(all))} of ${countWord(during.length)} calls ${all === 1 ? 'was' : 'were'} missed.`, rest: also };
   const on = new Set(during.filter((t) => !unanswered(t) && hourAt(began(t)) >= worst.from && hourAt(began(t)) < worst.from + 2).flatMap((t) => refsAt(t, 'agents').map((a) => a.key))).size;
   return { ...base, lead: `${worst.n === all ? `All ${countWord(all)}` : `${capital(countWord(worst.n))} of the ${countWord(all)}`} ${missed(all)} came from ${hourText(worst.from)} to ${hourText(worst.from + 2)},`, rest: ` when ${on ? `${countWord(on)} ${on === 1 ? 'person' : 'people'}` : 'nobody'} took calls.${also}` };
-}
-
-/** Which of the desk's people each of the catalog's is, by address. */
-function whoIs(staff: readonly Staff[]): (r: Ref | string | undefined) => string | undefined {
-  const by = new Map(staff.flatMap((s) => s.addresses.map((a) => [normalAddress(a) ?? a, s.id] as const)));
-  return (r) => by.get(normalAddress(typeof r === 'string' ? r : r?.key) ?? '');
 }
 
 /** What the catalog says of each of these people's status; nothing where it keeps none. */

@@ -40,6 +40,8 @@ export type Entry =
   | (Placed & { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[]; readonly undone?: true })
   /** What an admin had Sprout tell its person, on no turn of its own (VAN-5021 point 19). */
   | (Placed & { readonly kind: 'note'; readonly text: string; readonly link?: { readonly label: string; readonly href: string } })
+  /** What the hub shows with no turn of its own: what shipped (VAN-5041 point 15). */
+  | (Placed & { readonly kind: 'news'; readonly news: readonly NewsLine[] })
   /** `quiet`: the hub compacted it while it was quiet, before its cache ran out (VAN-5042 point 8). */
   | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number; readonly quiet?: true })
   /** The card the conversation was opened from, with what it showed (VAN-5039). */
@@ -75,7 +77,7 @@ export interface Turn {
   /** The level its person had picked when its message went; none is the model's own. */
   readonly level?: Effort;
   readonly startedAt: string;
-  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true; readonly point?: string };
+  readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true; readonly point?: string; readonly upkeep?: true };
   /** What the turn rested on and named, once the hub kept it (turn.things). */
   readonly things?: TurnThings;
   /** The person's thumb under its answer. */
@@ -293,6 +295,8 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'form' && x.id === e.form, (x) => ({ ...(x as EntryOf<'form'>), stand: e.stand })) };
     case 'note':
       return { ...c, ...at, entries: [...c.entries, { kind: 'note', id: `note:${e.id}`, seq: e.seq, at: e.at, text: e.text, ...(e.link ? { link: e.link } : {}) }] };
+    case 'news':
+      return { ...c, ...at, entries: [...c.entries, { kind: 'news', id: e.id, seq: e.seq, at: e.at, news: e.news }] };
     case 'tuned':
       return { ...c, ...at, entries: [...c.entries, { kind: 'tuned', id: `tuned:${e.version}`, seq: e.seq, at: e.at, turn: e.turn, card: e.card, title: e.title, version: e.version, added: e.added, removed: e.removed }] };
     case 'tuned.undone':
@@ -315,7 +319,7 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
     case 'turn.moved':
       return { ...c, ...at, entries: [...c.entries, { kind: 'moved', id: `moved:${e.seq}`, seq: e.seq, at: e.at, turn: e.turn, why: e.why }] };
     case 'turn.ended':
-      return { ...c, ...at, session: e.point ? { point: e.point } : null, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}), ...(e.limit ? { limit: e.limit } : {}), ...(e.resumable ? { resumable: true } : {}), ...(e.point ? { point: e.point } : {}) } })) };
+      return { ...c, ...at, session: e.point ? { point: e.point } : null, turns: swapLast(c.turns, (t) => t.id === e.turn, (t) => ({ ...t, ended: { at: e.at, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ms: e.ms, ...(e.error ? { error: e.error } : {}), ...(e.limit ? { limit: e.limit } : {}), ...(e.resumable ? { resumable: true } : {}), ...(e.point ? { point: e.point } : {}), ...(e.upkeep ? { upkeep: true } : {}) } })) };
     case 'rewound':
       return { ...rewound(c, e.message, e.point), ...at };
     case 'forked':
@@ -408,7 +412,8 @@ export function openAsk(c: Conversation | undefined): EntryOf<'ask'> | undefined
 /** Why the last turn failed, in the hub's words, while nothing came after it. */
 export function lastFailure(c: Conversation, agent: string = SPROUT_NAME): string | undefined {
   const last = c.turns[c.turns.length - 1];
-  return last?.ended?.outcome === 'failed' ? (last.ended.error === undefined ? `${agent} could not finish its answer.` : readableError(last.ended.error)) : undefined;
+  // The hub's own work on a quiet conversation is nothing its person asked for.
+  return last?.ended?.outcome === 'failed' && !last.ended.upkeep ? (last.ended.error === undefined ? `${agent} could not finish its answer.` : readableError(last.ended.error)) : undefined;
 }
 
 /** A model's error, as T3's error banner reads it: the message inside a JSON error body, else the words as they came. */

@@ -119,6 +119,36 @@
       }
     },
     {
+      "path": "/desk/numbers/shop-support",
+      "on": "hal",
+      "view": "desk-numbers",
+      "for": "how the desk is doing",
+      "at": ".dn-tiles, .dn-tile",
+      "wide": {
+        "above": 2,
+        "starts": "first replies on"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "first replies on"
+      }
+    },
+    {
+      "path": "/desk/team/shop-support/{teammate}",
+      "on": "hal",
+      "view": "desk-person",
+      "for": "how one person works the queue",
+      "at": ".dn-person",
+      "wide": {
+        "above": 1,
+        "starts": "how sam works"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "took the next"
+      }
+    },
+    {
       "path": "/playbook/shop-support",
       "on": "hal",
       "view": "playbook",

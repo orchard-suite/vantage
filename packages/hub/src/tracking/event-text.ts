@@ -133,7 +133,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'unwatched':
       return 'stopped watching it';
     case 'noted':
-      return `${d.re !== undefined ? `answered note ${d.re}` : d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note'}${d.replaces !== undefined ? ` in place of note ${d.replaces}` : ''}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}${d.sent ? ` (by email to ${d.sent.map((x) => x.to).join(', ')})` : ''}${d.outside ? ` (by email from ${d.outside})` : ''}`;
+      return `${d.re !== undefined ? `answered note ${d.re}` : d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : d.draft ? 'wrote a draft reply' : 'added a note'}${d.replaces !== undefined ? ` in place of note ${d.replaces}` : ''}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}${d.sent ? ` (by email to ${d.sent.map((x) => x.to).join(', ')})` : ''}${d.outside ? ` (by email from ${d.outside})` : ''}`;
     case 'note-edited':
       return `edited note ${d.note}: ${line(d.text)}${d.was ? ` (it said: ${line(d.was)})` : ''}`;
     case 'note-settled':
@@ -143,7 +143,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'note-reopened':
       return `opened note ${d.note} again`;
     case 'note-audience':
-      return d.audience === 'public' ? `made note ${d.note} public` : `kept note ${d.note} for the team`;
+      return d.sent ? `sent draft ${d.note} to whoever asked${d.sent === 'changed' ? ', with its words changed' : ', as it was written'}` : d.audience === 'public' ? `made note ${d.note} public` : `kept note ${d.note} for the team`;
     case 'next':
       return nextText(d.step);
     case 'play':

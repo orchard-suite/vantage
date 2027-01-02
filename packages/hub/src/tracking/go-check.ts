@@ -25,8 +25,10 @@
  *
  * The hub starts the next item itself, on the host it belongs to, so no
  * conversation has to stay open to open a worker (ORC-0077 point 14).
- * Each pass that finds news wakes the conversation that gave the go
- * (go-wake.ts). A session that works the item itself is never woken.
+ * A pass that finds a stop, a question, or the work done wakes the
+ * conversation that gave the go (go-wake.ts). One that finds only an item
+ * that shipped shows it there and starts no turn: the agent is told with
+ * its next one. A session that works the item itself is never woken.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -49,7 +51,7 @@ import { put } from './write.ts';
 import { GO_OPEN, groupOf, MACHINE, NUDGE_MINUTES, seatOf, TRIES, type Go, type GoMove, type GoNews } from './go.ts';
 import { brokeId, failedLine, workOut, type PassEvent } from './go-work.ts';
 import { couldNotStart, type NewsLine } from './wake-words.ts';
-import { aheadLines, wakeHub, wakeSession, type Starter } from './go-wake.ts';
+import { aheadLines, showHub, wakeHub, wakeSession, type Starter } from './go-wake.ts';
 import { mendMovers } from './mover-mend.ts';
 import { fusesFor } from './fuse.ts';
 import { failedStarts, whyOf } from './starting.ts';
@@ -151,6 +153,21 @@ async function saidOf(db: Db, orgId: string, by: string, grp: string, plan: stri
   return new Set([...(row?.waits ?? []), ...(row?.ids ?? [])]);
 }
 
+/** What shipped since the conversation that started the work was last woken, which the passes between only showed. */
+async function shippedSince(db: Db, orgId: string, by: string, grp: string, plan: string | undefined): Promise<string[]> {
+  const rows = await db.query<{ shipped: string[] }>(
+    `with told as (
+       select e.position, e.data from item_events e
+        where e.type = 'told' and e.data ? 'parts' and ${TOLD_TO}
+          and (e.item_id = $4 or e.item_id in (select g.id from items g where g.org_id = $1 and g.go is not null and ${groupOf('g')} = $3)))
+     select t.data -> 'parts' -> 'shipped' as shipped from told t
+      where t.data ? 'quiet' and t.position > coalesce((select max(w.position) from told w where not (w.data ? 'quiet')), 0)
+      order by t.position`,
+    [orgId, by, grp, plan ?? null],
+  );
+  return rows.flatMap((r) => r.shipped ?? []);
+}
+
 interface Member {
   readonly id: string;
   readonly key: string;
@@ -210,6 +227,8 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     }
   }
   const speaks = c.speaks || failed.length > 0;
+  // News with nothing to do or to answer is shown, and starts no turn.
+  const shows = !speaks && c.lines.length > 0;
   const begun = [...c.start, ...c.restart].filter((g) => !broke[g.id]);
   const told = failed.length ? { ...c.parts, waits: [...c.parts.waits, ...failed] } : c.parts;
   // Work that closes says what its program holds next, so the turn it wakes answers from the hub, never from its own items.
@@ -238,9 +257,10 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     }
     const parts: GoNews = { ...said, lines: lines.map((l) => (l.what === 'stopped' && asked.has(l.key) ? { ...l, question: asked.get(l.key)! } : l)), ids: [...waiting, ...asked.values()] };
     // A pass logs what it did: a line for each act, and none when it only found the work as it was. The first pass on work logs where it stands.
-    acted ||= speaks || mine.length + c.nudge.length > 0;
+    acted ||= speaks || shows || mine.length + c.nudge.length > 0;
     acted ||= !(await maybe(tx, `select 1 as one from item_events e where e.item_id = any($1::text[]) and e.type = 'told' and e.data ? 'parts' and ${TOLD_TO} limit 1`, [[...ids, ...(plan ? [plan.id] : [])], go.by]));
     const says = log.length > 0 && acted;
+    const missed = says && speaks ? await shippedSince(tx, orgId, go.by, grp, plan?.id) : [];
     // Each start, and each start that failed, is marked on its own item, where the next pass reads it. The item that carries the pass's own line has its mark on that line, so its history says a start once.
     const markOf = (g: Goal): Partial<Extract<EventData, { type: 'told' }>> => ({ ...(mine.includes(g) ? { started: [g.id] } : {}), ...(broke[g.id] ? { failed: { [g.id]: broke[g.id]! } } : {}) });
     for (const g of goals) {
@@ -250,7 +270,7 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     }
     const carries = goals.find((g) => g.id === carrier.id);
     if (says) await tell(tx, orgId, carrier.id, { type: 'told', news: log.join(' '), parts, ...(carries ? markOf(carries) : {}), ...(plan ? { by: go.by } : {}), ...(speaks ? {} : { quiet: true as const }) });
-    if (log.length && speaks) await wakeSession(ctx, tx, starter, parts);
+    if (log.length && speaks) await wakeSession(ctx, tx, starter, { ...parts, shipped: [...missed, ...parts.shipped] });
     for (const n of c.nudge) await nudge(tx, orgId, n.goal, n.position);
     for (const l of c.look) await enqueue(tx, { orgId, kind: 'go-pass', payload: { look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `go-look:${l.goal.id}:${l.position}` });
     return log.length ? parts : undefined;
@@ -259,7 +279,8 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   // A running plan that stopped moving gets a look from its space's planner (VAN-3211), once for this standstill; work someone else started in it may still move.
   if (plan && running && c.stalled && !(await movesIn(ctx.db, plan.id, grp))) await queuePlanLook(ctx.db, orgId, { plan: plan.id, look: 'stalled', shape: standstill(c.stalled) });
   if (news && speaks) await wakeHub(ctx, starter, news);
-  ctx.log.info('go.carried', { group: grp, failed: failed.length, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
+  else if (news && shows) await showHub(ctx, starter, news);
+  ctx.log.info('go.carried', { group: grp, failed: failed.length, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, shows, done: c.done });
 }
 
 /** The items another pass marked started since this one read them, each read under its row's lock. */

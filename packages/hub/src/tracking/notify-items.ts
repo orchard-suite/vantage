@@ -38,6 +38,7 @@ import { noteAnchor } from './note-events.ts';
 import { inThread, mentionedIn } from './note-names.ts';
 import { shippedNotices, type FollowedRequest } from './request-steps.ts';
 import { waitsOnWork } from './request-work.ts';
+import { outsideAsks } from './reply-hold.ts';
 import { answersItself, asksSolved, plainSolved, solvedWith } from './solved.ts';
 import { solvedLinks } from './solved-link.ts';
 import { unfollowLink } from './unfollow.ts';
@@ -120,7 +121,7 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
     for (const a of appended) {
       // Whether a request is solved is asked in the notice that says it is resolved or answered, and a no is told by the move it makes.
       if (plainSolved(a.before, a.data) || (asksSolved(a) && (a.after.class === 'done' || (a.data.type === 'asked' && a.data.helped)))) continue;
-      const by = answersItself(a) ? HUB : (a.actor ?? actor);
+      const by = a.data.type === 'noted' && answersItself(a) ? HUB : (a.actor ?? actor);
       const named = names.get(by) ?? names.set(by, await actorNamed(ctx.db, a.after.orgId, by)).get(by)!;
       const kind = await kindById(ctx.db, a.after.kindId);
       if (!kind) continue;
@@ -138,7 +139,7 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const selfOff = (await selfApprovalOffIn(ctx.db, [a.after.workspaceId])).has(a.after.workspaceId);
       const jobs = await jobActsFor(ctx.db, def, a.after.workspaceId);
       const steps = await stepsOf(ctx.db, a.after);
-      const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
+      const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId && !(await outsideAsks(ctx.db, a.after)) ? await citedOn(ctx.db, a.after.id) : undefined;
       const decider = a.data.type === 'moved' && (a.before?.class === 'parked' || a.before?.class === 'done') && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
       const shipped = a.data.type === 'moved' && by.kind === 'system' && a.after.class === 'done' && a.before?.class !== 'done' && rootOf(def) === 'request' ? await shippedFor(ctx.db, a.after) : [];
       const solves = solvedWith(appended, a);
@@ -237,9 +238,11 @@ export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' 
 }
 
 /** The work a request became that is done, by title, as its public view names it: what whoever follows it is told shipped (VAN-3155). */
-async function shippedFor(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<string[]> {
+async function shippedFor(db: Db, item: Pick<ItemState, 'id' | 'links' | 'askerId' | 'askers'>): Promise<string[]> {
   const proof = await readProof(db, item, true);
   const done = proof.items.filter((i) => i.class === 'done');
+  // A title is its team's words, and nobody outside reads those before a person sends them (VAN-3163).
+  if (done.length && (await outsideAsks(db, item))) return ['work the team did for it'];
   const rows = new Map((await db.query<{ key: string; title: string; workspace_id: string }>('select key, title, workspace_id from items where key = any($1::text[])', [done.filter((i) => !i.ticket).map((i) => i.key)])).map((r) => [r.key, r]));
   const quiet = await quietSpaces(db, [...rows.values()].map((r) => r.workspace_id));
   const named = done.flatMap((i) => (i.ticket ? [i.key] : rows.has(i.key) && !quiet.has(rows.get(i.key)!.workspace_id) ? [clip(rows.get(i.key)!.title, 80)] : []));
@@ -248,8 +251,8 @@ async function shippedFor(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promis
 
 /** The requests an item is the work of, that are told of it apart: not one set aside, and not one its proof resolved, whose resolve says what shipped (VAN-3155). */
 async function askedFor(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<FollowedRequest[]> {
-  const rows = await db.query<{ id: string; key: string; title: string; kind_id: string; workspace_id: string; watchers: string[]; state: string }>(
-    `select r.id, r.key, r.title, r.kind_id, r.workspace_id, r.watchers, r.state
+  const rows = await db.query<{ id: string; key: string; title: string; kind_id: string; workspace_id: string; asker_id: string | null; askers: string[]; watchers: string[]; state: string }>(
+    `select r.id, r.key, r.title, r.asker_id, r.askers, r.kind_id, r.workspace_id, r.watchers, r.state
        from items r join item_kinds k on k.id = r.kind_id
       where k.root = 'request' and r.class <> 'parked' and (r.id = any($2::text[]) or r.id in (select l.item_id from item_links l where l.rel = 'proof' and l.target = $1))
         and not (r.class = 'done' and coalesce((select e.actor_kind from item_events e where e.item_id = r.id and e.type = 'moved' order by e.position desc limit 1), '') = 'system')
@@ -259,7 +262,7 @@ async function askedFor(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<
   const out: FollowedRequest[] = [];
   for (const r of rows) {
     const def = (await kindById(db, r.kind_id))?.definition;
-    if (def) out.push({ id: r.id, key: r.key, workspaceId: r.workspace_id, title: r.title, watchers: r.watchers, waits: waitsOnWork(def, r.state) });
+    if (def) out.push({ id: r.id, key: r.key, workspaceId: r.workspace_id, title: r.title, watchers: r.watchers, waits: waitsOnWork(def, r.state), ...((await outsideAsks(db, { askerId: r.asker_id, askers: r.askers })) ? { quiet: true as const } : {}) });
   }
   return out;
 }

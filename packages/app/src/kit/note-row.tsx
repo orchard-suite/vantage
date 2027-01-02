@@ -18,6 +18,7 @@ import { MenuButton, WriteError, type MenuItem } from './controls.tsx';
 import { Icon } from './icon.tsx';
 import { AgentMark, PersonFace, PersonName } from './marks.tsx';
 import { MailBox } from './note-mail.tsx';
+import { DraftActs } from './draft-reply.tsx';
 import { EditBox, LineBox, ReplyBox, type NotePlace } from './note-box.tsx';
 import { Time } from './time.tsx';
 
@@ -82,7 +83,8 @@ function By({ s, first }: { readonly s: NoteSaid; readonly first: boolean }) {
       {s.did ? <span>{s.did}</span> : null}
       {first ? null : <At at={s.at} />}
       {s.outside ? <span>by email</span> : null}
-      {s.mailed ? s.mailed.map((m) => <span key={m}>{m}</span>) : s.audience && !first && !s.outside ? <span>{s.asker ? 'From the asker' : READS[s.audience]}</span> : null}
+      {s.draft ? <span>A draft reply</span> : s.sentBy ? <span>{`Sent by ${s.sentBy}`}</span> : null}
+      {s.draft ? null : s.mailed ? s.mailed.map((m) => <span key={m}>{m}</span>) : s.audience && !first && !s.outside ? <span>{s.asker ? 'From the asker' : READS[s.audience]}</span> : null}
     </p>
   );
 }
@@ -186,7 +188,7 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
   const more: MenuItem[] = [
     ...(root.edit && !root.mailed ? [{ label: 'Edit', value: 'edit' }] : []),
     ...(reply && !reply.mailed ? [{ label: `Edit ${whose} reply`, value: 'edit-reply' }] : []),
-    ...(root.edit && root.audience && !root.mailed && !root.outside ? [{ label: root.audience === 'public' ? 'Keep it for the team' : 'Let the asker read it', value: 'audience' }] : []),
+    ...(root.edit && root.audience && !root.mailed && !root.outside && !root.draft ? [{ label: root.audience === 'public' ? 'Keep it for the team' : 'Let the asker read it', value: 'audience' }] : []),
     // A note the team wrote goes out as it stands; one that came back, or has files, does not.
     ...(scene.mails && root.edit && root.audience === 'team' && !root.mailed && !root.outside && !root.files?.length && !r.mailTo ? [{ label: 'Send by email', value: 'mail' }] : []),
     ...(root.drop ? [{ label: 'Take it back', value: 'drop' }] : []),
@@ -217,6 +219,7 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
         <div key={s.id} className="nt-one">
           <By s={s} first={i === 0} />
           {doing?.act === 'edit' && doing.said.id === s.id ? <EditBox at={scene} call={['PATCH', at(s.id)]} id={s.id} text={s.edit!.text} names={s.edit!.names} onClose={done} /> : s.html ? <div className="nt-w" dangerouslySetInnerHTML={{ __html: s.html }} /> : null}
+          {s.draft ? <DraftActs at={scene} id={s.id} d={s.draft} /> : null}
           {s.proposes ? <Proposed e={s.proposes} may={!!scene.canEdit && r.group === 'open'} busy={w.busy} rule={(accept) => void w.run('POST', `${at(s.id)}/edit`, { accept }, scene.after)} /> : null}
           {s.first ? (
             <FirstSaid text={s.first} />
@@ -254,7 +257,7 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
               Reply by email
             </button>
           ) : null}
-          {!scene.may || r.ask ? null : r.group === 'settled' ? (
+          {!scene.may || r.ask || r.said.some((s) => s.draft) ? null : r.group === 'settled' ? (
             <button type="button" className="oi-link" disabled={w.busy} onClick={reopen}>
               Open again
             </button>

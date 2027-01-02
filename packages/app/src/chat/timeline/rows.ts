@@ -25,7 +25,7 @@ import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
 import { madeRowsOf, madeThingsOf, readRowOf, type AsksRow, type MadeRow, type MadeThingsRow, type ReadRow } from './made.ts';
 import { foldUpdates, type UpdatesRow } from './update-fold.ts';
 import { turnCites, withNumbers, type TurnCites } from './sources.ts';
-import { newsRows, standingOf, type Asked, type MarkedRow, type NewsRow, type Standing } from './news-rows.ts';
+import { newsRows, standingOf, type Asked, type HubMark, type MarkedRow, type NewsRow, type Standing } from './news-rows.ts';
 import { linkPlaces } from '../../../../hub/src/web/places.ts';
 import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
 import { isCardCall, type CardEntry } from './tool-card.ts';
@@ -208,7 +208,10 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
   const rows: MarkedRow[] = [];
   if (conversation) {
     // A subagent's steps are its own: its card opens them.
-    const entries = cardsUnder(conversation, conversation.entries.some(isSubagentStep) ? conversation.entries.filter((entry) => !isSubagentStep(entry)) : conversation.entries);
+    const entries = cardsUnder(conversation, conversation.entries.some((entry) => entry.kind === 'news' || isSubagentStep(entry)) ? conversation.entries.filter((entry) => entry.kind !== 'news' && !isSubagentStep(entry)) : conversation.entries);
+    // What shipped while an answer ran stands after the whole of it, so it never parts the answer's words.
+    const shipped = conversation.entries.filter((entry) => entry.kind === 'news');
+    const shippedBefore = (seq: number): HubMark[] => shipped.splice(0, shipped.findLastIndex((entry) => entry.seq < seq) + 1).map((entry) => ({ kind: 'hub-mark', id: entry.id, at: entry.at, news: entry.news, aside: true }));
     const groups = groupEntriesByTurn(entries);
     const answersOnly = view.tools === 'zen';
     const quiet = (entry: Entry): boolean => stepHidden(entry, view.tools);
@@ -270,6 +273,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           return { kind: 'tuned', id: entry.id, entry };
         case 'note':
           return { kind: 'note', id: entry.id, entry };
+        case 'news':
+          return null;
         case 'compacted':
           // What the hub did while nobody was there is in the details panel (details-usage.tsx).
           if (entry.quiet) return null;
@@ -304,6 +309,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     for (let index = 0; index < entries.length; index += 1) {
       const entry = entries[index] as Entry;
       if (entry.kind === 'message') {
+        rows.push(...shippedBefore(entry.seq));
         // The person sees what a wake is about, never its words; the hub's own /compact says what it did in the line under it.
         if (entry.hub) rows.push({ kind: 'hub-mark', id: entry.id, at: entry.at, ...(entry.news ? { news: entry.news } : {}) });
       }
@@ -383,6 +389,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
 
     const failure = lastFailure(conversation, agent);
     if (failure !== undefined) rows.push({ kind: 'failure', id: `failure:${conversation.turns[conversation.turns.length - 1]?.id ?? ''}`, text: failure });
+    rows.push(...shippedBefore(Infinity));
   }
   for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files, send.points));
 

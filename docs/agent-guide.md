@@ -6030,6 +6030,7 @@ and never answer it for your person: the hub refuses an agent's answer.
   answered, and not asked. Declined ones stand beside them. Each request
   counts once, by how it ended last. Where Vantage answered any from the
   help pages, one line more says how many, and what their askers said.
+  An answer that still waits as a draft is not counted.
 
 When you say how many were solved, say both numbers: 9 said yes, of 14
 asked. Silence is not a yes, and never count it as one. Say what ratings
@@ -10760,7 +10761,9 @@ note, or with a move that carries one:
 ```
 
 - Left out, a note is the team's. `public` is a reply the asker is told
-  of: write it to them, and never put a team fact in it.
+  of: write it to them, and never put a team fact in it. Where someone
+  outside the organization asked, yours waits as a draft until a person
+  sends it (guide#draft-replies).
 - Always public, whatever is sent: the asker's own words, the note on a
   resolve or a decline, and a question put to the asker. Write those for
   the asker to read.
@@ -10769,6 +10772,49 @@ note, or with a move that carries one:
 - `note_edit` with `audience` changes who reads a note, as an event the
   history keeps. The asker's words and the answer they were given stay
   public. Notes from before audiences are the team's.
+
+#### Draft replies
+
+A draft is a reply that waits for a person (VAN-3163 point 4). It is a
+note for the team with a mark on it, and the asker neither reads it nor
+hears of it until a person presses Send on the request's page:
+
+```json
+{"item": "REQ-4", "note": "Your second charge was taken back today. It shows on your card within six days.", "draft": true}
+{"item": "REQ-4", "note_edit": {"id": 4830, "text": "Your second charge was taken back today."}}
+```
+
+Write it to the asker, in the words they should get. Put what only the
+team should know in a note of its own.
+
+- **Someone outside the organization asked:** nothing you write reaches
+  them before a person's Send. A public note, the note on a resolve or a
+  decline, and an answer from the help pages are kept as drafts by
+  themselves, and the answer to your write says so. A question to them, a new title, new public
+  words, and a file for them to open are refused: say it in a draft. The
+  hub's own short notices, such as that someone took it on, go out as
+  ever.
+- **Someone in the organization asked:** a public note of yours goes out
+  at once, as any reply. Send `draft` to have a person read it first.
+- **Only a person sends it,** signed in at their own browser. There is no
+  tool and no call for it, and an agent, a run, a job, a key, or an app
+  that tries is refused, whatever it was handed. Never ask for the Send
+  in other words: the request's owner and whoever works on it are told
+  that a draft waits.
+- A person may change the words first, or throw the draft away. One
+  thrown away stays in the request's history, with its words and who did
+  it. Do not write it again unless they ask.
+- **A type may name who approves its replies** (`reply_approvers`,
+  guide#types-of-request). Then every public reply waits as a draft, a
+  person's too. Each approver is asked about its words, and reads the
+  draft and the request's public view, nothing else. Send works once each
+  said yes. A yes holds for the words they read, so changed words are
+  asked about again. A no holds the draft, with its reason, until its
+  words change.
+- `REQ#notes` marks each draft and says whom it waits for.
+- `REQ#drafts` counts, by type, the drafts of the last 90 days: sent as
+  written, sent changed, thrown away, and still waiting. Many sent changed
+  means people fix the same thing each time: read what they changed.
 
 #### Send a note to someone outside
 
@@ -11087,6 +11133,9 @@ The hub holds the answer to the pages, whatever the job thinks:
   words the page does not hold, is refused. One to three pages.
 - The note is public, and links each page. Everyone reads it as written
   by Vantage, from the help pages.
+- Where someone outside the organization asked, it is a draft instead,
+  and goes out when a person sends it (guide#draft-replies). They are
+  asked whether it solved it then, and not before.
 - The request goes back to `new`, where a person takes it. Nothing is
   closed, and it still waits on its team.
 - The hub asks each asker "Did this solve it?" (guide#solved). **Yes**
@@ -11192,6 +11241,16 @@ desk's. The space's owner and Platform admins change it.
   `null` for the desk). Anyone says they are away with `PUT
   /api/v1/service-desk/away`, with the day they are `back` and who
   `cover`s; the manager says it for others.
+- **Their numbers are at `/desk/numbers/<space>`**, over the last 30 days,
+  for everyone who stands on the desk. `GET
+  /api/v1/service-desk/numbers/<space>/cases?what=<number>` answers the
+  cases behind one: `first` (first replies), `word` (the next word we
+  promised), `solve`, `back` (came back after it was solved), `solved`
+  (what customers said), `calls`, `callback`, `mail`, and the rest the
+  refusal names. Each case says how it went and what may explain it. Say
+  those facts before you say a number is bad, and never rank people by
+  one. One person's own, at `/desk/team/<space>/<person>`, open to that
+  person and to whoever runs the desk.
 
 ### How a desk works
 
@@ -11287,6 +11346,9 @@ views: []
   refused as the file is saved.
 - `approvers` names who must say yes before the team may accept a request
   of the type (guide#approvers-of-a-request).
+- `reply_approvers` names who must say yes to each public reply on a
+  request of the type before it is sent, in the same three ways
+  (guide#draft-replies). It holds the replies and never the request.
 - `open: true` lets everyone who may file in the space read its
   requests' public view (guide#who-reads-a-request). A type that does not
   say is private. The shipped `change` is open; `question` and `problem`
@@ -12003,9 +12065,12 @@ it, and you do not watch it.
   (guide#plans).
 - Each step the hub takes is a line in the item's history (a `told`
   event, marked `quiet` when nobody was told). The hub wakes the
-  conversation the work was started from on four events: an item
-  shipped, a run stopped for good, a question waits on the person, or
-  the started work is done. The message opens `Vantage: the work you
+  conversation the work was started from on three events: a run
+  stopped for good, a question waits on the person, or the started
+  work is done. An item that shipped while others go on wakes nobody:
+  a Sprout conversation shows its line at once, with whether the change
+  is live yet, and your next message there, or the next wake on a
+  machine, names it. The message opens `Vantage: the work you
   started` and names what moved in three parts, `Shipped:`, `Next:`,
   and `Waits on you:`, each said even when empty. Every open item says
   where it stands: who moves it next, or, for an item that waits on

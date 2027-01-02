@@ -228,6 +228,8 @@ function eventNotices(input: NoticeInput): Notice[] {
   const mention = (note: string, at?: number, audience?: Audience): void => {
     if (input.mentioned?.length) out.push({ kind: 'mention', to: input.mentioned, title: `${by} mentioned you on ${k}: ${title}`, text: clip(note), ...(at === undefined ? {} : { note: at }), ...(audience ? { audience } : {}) });
   };
+  /** A reply that waits for a person's Send is its request's owner's to read, and whoever holds it. */
+  const draftWaits = (words: string, note: number): Notice => ({ kind: 'waiting', to: [...ownerPeople(after.owner, teams), ...after.holders], title: `${k} has a draft reply to send: ${title}`, text: clip(words), note, audience: 'team' });
   const waiting = (verb: string, note: string | undefined): Notice[] => {
     const groups = new Map<string, string[]>();
     for (const [u, labels] of waitingFor(input)) groups.set(labels.join(' or '), [...(groups.get(labels.join(' or ')) ?? []), u]);
@@ -264,6 +266,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       break;
     case 'noted': {
       const at = data.re ?? after.position;
+      if (data.draft) out.push(draftWaits(data.text, after.position));
       const audience = data.audience ?? 'team';
       mention(data.text, at, audience);
       // An answer tells the others in its thread; whoever it names is told that instead.
@@ -288,7 +291,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       // An answer tells whoever asked, the item's holders, and its watchers, so the work goes on.
       const q = before?.questions.find((x) => x.id === data.asked);
       const said = answerWords(before, data);
-      out.push({ kind: 'answered', to: [...(q?.by ? [q.by] : []), ...after.holders, ...(after.claim ? [after.claim.userId] : []), ...after.watchers], title: data.answer === STEP_FOUND ? `The hub found a step done on ${k}: ${title}` : `${by} answered on ${k}: ${title}`, text: clip(data.answer === STEP_FOUND ? (data.text ?? STEP_FOUND) : said || 'The question on it is answered.') });
+      out.push({ kind: 'answered', to: [...(q?.by ? [q.by] : []), ...after.holders, ...(after.claim ? [after.claim.userId] : []), ...after.watchers, ...(q?.approval?.draft !== undefined ? ownerPeople(after.owner, teams) : [])], title: data.answer === STEP_FOUND ? `The hub found a step done on ${k}: ${title}` : `${by} answered on ${k}: ${title}`, text: clip(data.answer === STEP_FOUND ? (data.text ?? STEP_FOUND) : said || 'The question on it is answered.') });
       if (data.text) mention(data.text);
       break;
     }
@@ -303,6 +306,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       break;
     }
     case 'moved': {
+      if (data.draft && data.note) out.push(draftWaits(data.note, after.position));
       if (actor.hub) {
         // Nobody made a move the proof made, so the people the item names hear it as news (VAN-3009), beside any move it now waits for.
         const into = stateOf(def, data.to)?.text ?? data.to;

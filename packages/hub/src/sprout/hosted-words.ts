@@ -6,7 +6,8 @@
  * it to a session new to the conversation, as does the work its last
  * session took with it (hosted-cut.ts); how each card it left ended
  * since (GRF-2014); how the work agents do for them stands (runs-
- * told.ts); in the daily chief's chat, their old open work on the same
+ * told.ts); what shipped since, which the chat only showed (shipped.ts);
+ * in the daily chief's chat, their old open work on the same
  * thing (old-items.ts); the person's words, with what they quoted bound
  * to its comment, each chat they linked as an address the agent can read,
  * and what a door handed in after them; then, for a
@@ -36,11 +37,12 @@ import { movedInto } from './hosted-where.ts';
 import { cannotAt } from './hosts.ts';
 import { pickModel } from './model-pick.ts';
 import { CUT_OPENING, cutWords } from './hosted-cut.ts';
-import type { Effort, PageRef, SproutAttachment } from './contract.ts';
+import { COMPACT, type Effort, type PageRef, type SproutAttachment } from './contract.ts';
 import { withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
 import { linkedChats } from './chat-text.ts';
 import { purseOf } from './purse.ts';
+import { shippedTold } from './shipped.ts';
 import { askOf } from './resume.ts';
 import { resumeText, turnSoFar } from './takeover.ts';
 
@@ -82,6 +84,8 @@ const zoneAt = async (ctx: AppContext, tx: Db, at: HandedIn, m: Handed): Promise
 
 /** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts), and `fresh` that its session is new. */
 export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string, fresh = false): Promise<string> {
+  // The agent's own command to sum the session up: it is one only with nothing beside it, and what the agent has yet to hear waits for the next message.
+  if (m.text === COMPACT) return COMPACT;
   const [about, space, told, offers, forms] = [await untoldAbout(tx, at.id), await untoldSpace(tx, at.id), await untoldActs(tx, at.id), await untoldOffers(tx, at.id), await untoldForms(tx, at.id)];
   const read = async (x: Pick<Handed, 'text' | 'points'>): Promise<string> => {
     const linked = await linkedChats(tx, at, x.text);
@@ -93,13 +97,14 @@ export async function wordsFor(ctx: AppContext, tx: Db, at: HandedIn, m: Handed,
   const said = from ? resumeText(await read(from.ask), await turnSoFar(tx, at.id, from.turns), own) : await read(m);
   // A run that builds an item has its own work to tell of, and a job has no person who asks.
   const runs = at.job_run === null && at.works !== 'start' ? await runsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
+  const shipped = at.job_run === null && at.works !== 'start' ? await shippedTold(tx, at, m.id) : undefined;
   // Old work of theirs on the same thing goes with a message to their daily chief alone.
   const old = at.job_run === null && at.works !== 'start' ? await oldItemsTold(ctx, tx, at, m.id, await zoneAt(ctx, tx, at, m)) : undefined;
   // Work its last session took with it is told first, once.
   const cut = m.text.startsWith(CUT_OPENING) ? undefined : await cutWords(tx, at.id);
   // A space its person moved it into brings its instructions with the word of the move. A session that opens now is opened with them, once the host reads its stack back, after these words are written. A machine of theirs hears them as its work goes there, under its own session.
   const layer = space?.space && shared && at.state !== 'opening' ? await movedInto(ctx, tx, at, space.space.slug) : undefined;
-  const text = [past ?? '', cut ?? '', about ? aboutText(about) : '', space ? spaceText(space.space) : '', layer ?? '', told ?? '', offers ?? '', forms ?? '', runs ?? '', old ?? '', said].filter((x) => x).join('\n\n');
+  const text = [past ?? '', cut ?? '', about ? aboutText(about) : '', space ? spaceText(space.space) : '', layer ?? '', told ?? '', offers ?? '', forms ?? '', runs ?? '', shipped ?? '', old ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');

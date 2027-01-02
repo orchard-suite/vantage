@@ -9,7 +9,8 @@
  * of what records' people said (decisions/said-words.ts), the judge of
  * friction points counted by judgment (friction/point-reads.ts), each person's
  * conversation list kept to what they use (tidy.ts), the turns a person
- * asked to have resumed once their allowance resets (resume.ts), what admins
+ * asked to have resumed once their allowance resets (resume.ts), the
+ * quiet conversations summed up while that is cheap (quiet.ts), what admins
  * see of how Sprout works (watch/), and, as hosts go
  * quiet, which conversations wait on one (hosted-away.ts). Each is safe
  * on every copy of the worker at once.
@@ -24,6 +25,7 @@ import { saidWords } from '../decisions/said-words.ts';
 import { tellAway } from './hosted-away.ts';
 import { tidyConversations } from './tidy.ts';
 import { resumeDue } from './resume.ts';
+import { compactQuiet } from './quiet.ts';
 import { advance } from './hosted.ts';
 import { forgetAttachments } from './attachments.ts';
 import { pointReads } from '../friction/point-reads.ts';
@@ -40,6 +42,8 @@ const TIDY_MS = 15_000;
 const WATCH_MS = 60_000;
 /** How often a copy looks for turns to resume now that their person's allowance reset. */
 const RESUME_MS = 60_000;
+/** How often a copy looks for conversations gone quiet: well inside the last twelfth of the shortest cache. */
+const QUIET_MS = 10_000;
 
 export interface SproutUpkeep {
   start(): Promise<void>;
@@ -71,6 +75,11 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     every(ctx, 'sprout away', AWAY_MS, async () => void (await tellAway(ctx))),
     every(ctx, 'sprout resume', RESUME_MS, async () => {
       for (const id of await resumeDue(ctx)) await advance(ctx, id);
+    }),
+    every(ctx, 'sprout quiet', QUIET_MS, async () => {
+      const ids = await compactQuiet(ctx.db);
+      for (const id of ids) await advance(ctx, id);
+      if (ids.length) ctx.log.info('sprout.quiet', { compacted: ids.length });
     }),
     every(ctx, 'sprout watch', WATCH_MS, async () => {
       await describeAllPast(ctx);

@@ -10,11 +10,13 @@ import type { AppContext } from '../context.ts';
 import { HttpError } from '../http.ts';
 import type { HubEnv } from '../web/env.ts';
 import { askedIn } from './asked.ts';
+import type { AskedAnswer } from './asked-shape.ts';
 import { buildersOf } from './builders.ts';
 import { chiefNews } from './chief-news.ts';
 import { SPROUT_API } from './contract.ts';
 import { formNow } from './form.ts';
 import { offerFacts } from './offer.ts';
+import { shippedIn } from './shipped.ts';
 import { ownConversation } from './store.ts';
 
 /** The caller as a person, whose conversations are their own. */
@@ -33,10 +35,11 @@ export function sproutReadRoutes(ctx: AppContext): Hono<HubEnv> {
     return { p, id: (await ownConversation(ctx.db, p, c.req.param('id') ?? '')).id };
   };
 
-  // Every question the conversation put before its person, as it stands now (VAN-3142 point 4): its card while it is open, and its answer after.
+  // Every question the conversation put before its person, as it stands now (VAN-3142 point 4): its card while it is open, and its answer after. Beside them, each item it says shipped, and whether that is live yet.
   app.get(`${SPROUT_API}/:id/questions`, async (c) => {
     const { p, id } = await own(c);
-    return c.json({ questions: await askedIn(ctx, p, id) });
+    const [questions, shipped] = await Promise.all([askedIn(ctx, p, id), shippedIn(ctx, p, id)]);
+    return c.json({ questions, shipped } satisfies AskedAnswer);
   });
 
   // What a card that offers work says beside it, read now: the limits a start would wait on move while the card is open.

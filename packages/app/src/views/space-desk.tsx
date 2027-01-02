@@ -6,6 +6,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { toWho } from '../../../hub/src/auth/address.ts';
+import { numbersHref } from '../../../hub/src/service-desk/numbers/shape.ts';
 import type { Standing } from '../../../hub/src/service-desk/roster.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton } from '../kit/controls.tsx';
@@ -99,6 +100,13 @@ export function DeskSec({ slug, d }: { readonly slug: string; readonly d: Desk }
         <Note>Nobody is on this desk yet.</Note>
       )}
       <Note>Someone who works or runs the desk can open and answer its requests, and nothing else in this space. Someone who reads its numbers cannot open a request.</Note>
+      {d.people.some((x) => x.standing !== 'reader') ? (
+        <Row label="Numbers" small="How the desk did in the last 30 days.">
+          <a className="btn sm" href={numbersHref(slug)}>
+            Open the numbers
+          </a>
+        </Row>
+      ) : null}
       {d.phones ? <Phones url={url} keys={d.phones} owner={d.owner} /> : null}
     </Sec>
   );

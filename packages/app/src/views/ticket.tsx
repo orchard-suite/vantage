@@ -16,6 +16,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentMark, PageHeader, PersonFace, SystemFace } from '../kit/marks.tsx';
+import { DraftActs } from '../kit/draft-reply.tsx';
 import { useWords, WORDS_MAX, type NotePlace } from '../kit/note-box.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { get, send, sendBytes } from '../lib/api.ts';
@@ -41,9 +42,9 @@ const FILES_MAX = 10;
 const saidAt = (at: string, now: number): string => (dayOf(at) === dayOf(now) ? minuteText(at) : `${nearDay(dayOf(at), dayOf(now))}, ${minuteText(at)}`);
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-function Said({ s, who, now }: { readonly s: TicketSaid; /** Whoever asked, by first name. */ readonly who: string; readonly now: number }) {
+function Said({ s, who, now, at: place }: { readonly s: TicketSaid; readonly at: NotePlace; /** Whoever asked, by first name. */ readonly who: string; readonly now: number }) {
   const w = s.writer;
-  const to = s.to === 'team' ? 'for the team' : s.to === 'public' ? `to ${who}` : undefined;
+  const to = s.draft ? `a draft to ${who}` : s.sentBy ? `to ${who}, sent by ${s.sentBy}` : s.to === 'team' ? 'for the team' : s.to === 'public' ? `to ${who}` : undefined;
   const at = saidAt(s.at, now);
   return (
     <li className={s.mine ? 'tk-said mine' : s.to === 'team' ? 'tk-said team' : 'tk-said'}>
@@ -66,17 +67,18 @@ function Said({ s, who, now }: { readonly s: TicketSaid; /** Whoever asked, by f
           )}
         </p>
       ) : null}
+      {s.draft ? <DraftActs at={place} id={s.id} d={s.draft} /> : null}
     </li>
   );
 }
 
-function Talk({ said, who, now }: { readonly said: readonly TicketSaid[]; readonly who: string; readonly now: number }) {
+function Talk({ at, said, who, now }: { readonly at: NotePlace; readonly said: readonly TicketSaid[]; readonly who: string; readonly now: number }) {
   const [whole, setWhole] = useState(false);
   const hidden = whole || said.length <= SHOWN + 1 ? 0 : said.length - SHOWN;
   const [first, ...rest] = said;
   return (
     <ol className="tk-talk" aria-label="What was said">
-      <Said s={first!} who={who} now={now} />
+      <Said at={at} s={first!} who={who} now={now} />
       {hidden ? (
         <li>
           <button type="button" className="btn sm ghost" onClick={() => setWhole(true)}>
@@ -85,7 +87,7 @@ function Talk({ said, who, now }: { readonly said: readonly TicketSaid[]; readon
         </li>
       ) : null}
       {rest.slice(hidden).map((s) => (
-        <Said key={s.id} s={s} who={who} now={now} />
+        <Said key={s.id} at={at} s={s} who={who} now={now} />
       ))}
     </ol>
   );
@@ -456,7 +458,7 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
       {panel === 'high' && m.high ? <MakeHigh m={m} high={m.high} onClose={() => setPanel(undefined)} /> : null}
       <div className="tk-cols">
         <div className="tk-main">
-          <Talk said={m.said} who={who} now={now} />
+          <Talk at={{ port: 'item', api: m.api, as: 'asks' }} said={m.said} who={who} now={now} />
           <div ref={box}>
             <Reply m={m} who={who} now={now} box={{ to, next, set }} />
           </div>

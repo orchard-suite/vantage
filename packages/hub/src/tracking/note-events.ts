@@ -37,8 +37,10 @@ export type NoteEvent =
       readonly reader?: 'person' | 'agent';
       /** Which readers see it; the team when absent, as on every note from before VAN-3155. */
       readonly audience?: Audience;
+      /** A reply to whoever asked that waits for a person's Send (VAN-3163 point 4): a note for the team until then. */
+      readonly draft?: true;
       readonly files?: readonly NoteFile[];
-      /** Vantage answered the request with it, from these help pages and nothing else (VAN-3155 point 6): always public, and at most one on a request. */
+      /** Vantage answered the request with it, from these help pages and nothing else (VAN-3155 point 6): public, or a draft until a person sends it, and at most one on a request. */
       readonly answer?: readonly AnswerPage[];
       /** The note or question it answers, by its event's position: always the one that began the thread. */
       readonly re?: number;
