@@ -73,6 +73,7 @@ const FILED_BY = 'filed by';
 const UNMET = 'asker account';
 const JOBS = 'jobs that do it';
 const TARGETS = 'targets';
+const PLAY = 'what we do when';
 const ASKED_FOR = 'asked for by';
 
 /** The fields that are actions or the hub's own, and the call that changes each. */
@@ -92,6 +93,7 @@ const FIXED: Readonly<Record<string, string>> = {
   [UNMET]: 'an asker known by their address alone is known here once they sign in (VAN-3155)',
   [LANE]: "the group of askers a request is in, or its work took from it, is worked out from the space's lanes each time it is read (VAN-3155); its space's owner changes the lanes in its settings",
   [TARGETS]: "targets are the hub's, worked out from the request's lane and its history each time it is read (VAN-3155); an answer the asker reads or a move they are told of meets one",
+  [PLAY]: "its desk's steps for what this is come from the space's Playbook, playbook/<space>; a person ticks one on the ticket, or POST /api/v1/service-desk/step",
   contact: "a customer's contact details are its tracker's, which its mirror keeps (VAN-3155)",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
@@ -142,7 +144,7 @@ const FIXED: Readonly<Record<string, string>> = {
 };
 
 /** An item's text; with `url`, its page on the hub (VAN-0005). */
-export function itemText(c: Card, body: string, url?: string, files: readonly string[] = []): string {
+export function itemText(c: Card & { /** What its desk does when this happens, a line for each step (VAN-3223). */ readonly play?: readonly string[] }, body: string, url?: string, files: readonly string[] = []): string {
   const header: Record<string, unknown> = {
     item: c.key,
     ...(url ? { url } : {}),
@@ -158,6 +160,7 @@ export function itemText(c: Card, body: string, url?: string, files: readonly st
     ...(c.filing?.how ? { [CAME_IN]: `${c.filing.how}, on ${c.filed}${c.filing.words === 'theirs' ? "; the body is the asker's own words" : ''}` } : {}),
     ...(c.lane ? { [LANE]: c.lane } : {}),
     ...(c.targets ? { [TARGETS]: targetsLine(c.targets) } : {}),
+    ...(c.play ? { [PLAY]: [...c.play] } : {}),
     ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy.who], [ASKED_LANES]: askedLanes(c.askedBy) } : {}),
     [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
     ...(c.private !== undefined ? { private: c.private } : {}),
@@ -284,7 +287,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'files', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked', TARGETS, JOBS]);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'files', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'spent', 'money', 'proof', 'code', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'carried', 'unreadable', 'horizon', 'asked', TARGETS, JOBS, PLAY]);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

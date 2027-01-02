@@ -72,6 +72,7 @@ import { inFlightLines } from '../tracking/streams.ts';
 import { nextLines, programNext } from '../tracking/next.ts';
 import { restOf } from '../tracking/worked.ts';
 import { capacityOf } from '../steering/capacity.ts';
+import { stepsOf as deskSteps, stepsText as deskStepsText } from '../service-desk/steps.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -144,7 +145,9 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   if (f.publicly) return publicThing(ctx, p, f);
   const card = await cardOf(ctx, p, f);
   const link = itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key);
-  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link, await filesNamed(ctx, f)), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
+  const body = await bodyOf(ctx, f.item);
+  const play = isRequest(f.kind.definition) ? deskStepsText(await deskSteps(ctx.dbRead, f.item, body)) : undefined;
+  return { address: f.item.key, version: String(f.item.position), text: itemText(play ? { ...card, play } : card, body, link, await filesNamed(ctx, f)), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
 }
 
 const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'line', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment', 'path', 'burndown'] as const;

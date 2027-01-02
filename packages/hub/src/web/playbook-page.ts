@@ -11,6 +11,8 @@ import { calendarDay, dayOf } from '../day.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { wayOf } from '../service-desk/playbook/answers.ts';
 import { bookOf, minutesFor, partState, type Book, type Stand } from '../service-desk/playbook/book.ts';
+import { dialled, playShort, stepNote, type Play, type PlayBody } from '../service-desk/playbook/plays.ts';
+import { playsIn, timesUsed, typesIn } from '../service-desk/playbook/plays-store.ts';
 import { mayDecide, placeOf, type Place } from '../service-desk/playbook/decide.ts';
 import { factOf, type Fact } from '../service-desk/playbook/facts.ts';
 import type { Answer, Choice, Detail } from '../service-desk/playbook/questions.ts';
@@ -23,6 +25,12 @@ import type { HubEnv } from './env.ts';
 import { nameOf } from './people.ts';
 
 export const playbookHref = (slug: string, question?: string): string => `/playbook/${encodeURIComponent(slug)}${question ? `/${question}` : ''}`;
+
+/** The part of the lists of steps, which answers no question. */
+const PLAYS_PART = 8;
+const PLAYS = 'What we do when';
+
+type Crumb = { readonly label: string; readonly href?: string };
 
 interface Top {
   readonly space: { readonly name: string; readonly slug: string };
@@ -43,12 +51,40 @@ export interface PartCard {
 
 export interface PlaybookParts extends Top {
   readonly at: 'parts';
+  readonly add: string;
   readonly next?: { readonly ask: string; readonly line: string; readonly href: string };
   readonly parts: readonly PartCard[];
 }
 
+/** A list of steps as anyone reads it. */
+export interface PlayRow {
+  readonly id: string;
+  readonly title: string;
+  readonly short: string;
+  readonly steps: readonly { readonly id: string; readonly text: string; readonly note?: string; readonly href?: string }[];
+}
+
+export interface PlaybookPlays extends Top {
+  readonly at: 'plays';
+  readonly rows: readonly (Pick<PlayRow, 'id' | 'title' | 'short'> & { /** The types of request it is for, in words. */ readonly of: string; readonly used: number; readonly href: string })[];
+  readonly add: string;
+  readonly back: string;
+}
+
+export interface PlaybookPlay extends Top {
+  readonly at: 'play';
+  /** None for a list nobody wrote yet. */
+  readonly id?: string;
+  readonly play: PlayBody;
+  readonly types: readonly { readonly name: string; readonly title: string }[];
+  readonly used: number;
+  readonly given?: string;
+  readonly back: string;
+}
+
 export interface PlaybookTeam extends Top {
   readonly at: 'team';
+  readonly plays: readonly PlayRow[];
   readonly parts: readonly { readonly name: string; readonly says: readonly string[] }[];
   /** Back to the parts, for whoever decides them. */
   readonly back?: string;
@@ -84,7 +120,7 @@ export interface PlaybookAsk extends Top {
   readonly then: string;
 }
 
-export type PlaybookPage = PlaybookParts | PlaybookTeam | PlaybookAsk;
+export type PlaybookPage = PlaybookParts | PlaybookTeam | PlaybookAsk | PlaybookPlays | PlaybookPlay;
 
 /** The questions that are settings of the space, and where each is set. */
 const SETTINGS: Readonly<Record<string, string>> = { 'who-asks': '#sp-members', answer: '#sp-lanes', solve: '#sp-lanes' };
@@ -105,12 +141,14 @@ async function factFor(ctx: AppContext, p: Principal, place: Place, b: Book, que
 async function partsPage(ctx: AppContext, p: Principal, place: Place, top: Top, b: Book): Promise<PlaybookParts> {
   const left = b.parts.flatMap((x) => x.stands).filter((s) => !s.decided && s.q.yours && mayDecide(place, s.q));
   const next = left[0];
-  const fact = next ? await factFor(ctx, p, place, b, next.q.id) : undefined;
+  const [fact, plays, used] = await Promise.all([next ? factFor(ctx, p, place, b, next.q.id) : undefined, playsIn(ctx.dbRead, p.orgId, place.id), timesUsed(ctx.dbRead, p.orgId, place.id)]);
   return {
     ...top,
     at: 'parts',
+    add: playbookHref(place.slug, 'plays/new'),
     ...(next ? { next: { ask: next.q.ask, line: fact?.says ?? next.q.why, href: playbookHref(place.slug, next.q.id) } } : {}),
     parts: b.parts.flatMap(({ part, stands }): PartCard[] => {
+      if (part.n === PLAYS_PART) return [{ n: part.n, name: part.name, ...playsCard(plays, used), href: playbookHref(place.slug, 'plays') }];
       if (!stands.length) return [];
       const state = partState(stands);
       const open = stands.filter((s) => !s.decided);
@@ -119,8 +157,42 @@ async function partsPage(ctx: AppContext, p: Principal, place: Place, top: Top, 
   };
 }
 
-function teamPage(place: Place, top: Top, b: Book): PlaybookTeam {
-  return { ...top, at: 'team', parts: b.parts.flatMap(({ part, stands }) => (stands.length ? [{ name: part.name, says: stands.map((s) => said(s, b)) }] : [])), ...(place.decides ? { back: playbookHref(place.slug) } : {}) };
+const times = (n: number): string => (n === 0 ? 'not used yet' : n === 1 ? 'used once' : `used ${n} times`);
+
+/** The card of the lists: how many there are and how often a ticket followed one. */
+function playsCard(plays: readonly Play[], used: ReadonlyMap<string, number>): Pick<PartCard, 'state' | 'line'> {
+  if (!plays.length) return { state: 'yours', line: 'Write the first one' };
+  return { state: 'decided', line: `${plays.length} play${plays.length === 1 ? '' : 's'}, ${times(plays.reduce((n, x) => n + (used.get(x.id) ?? 0), 0))}` };
+}
+
+const rowOf = (x: Play): PlayRow => ({
+  id: x.id,
+  title: x.title,
+  short: playShort(x),
+  steps: x.steps.map((s) => {
+    const note = stepNote(s);
+    // A page whose blanks are filled from a ticket opens from the ticket.
+    const href = s.link && !/\{\w+\}/.test(s.link) ? s.link : s.phone ? dialled(s.phone) : undefined;
+    return { id: s.id, text: s.text, ...(note ? { note } : {}), ...(href ? { href } : {}) };
+  }),
+});
+
+async function playsPage(ctx: AppContext, p: Principal, place: Place, top: Top): Promise<PlaybookPlays> {
+  const [plays, used, types] = await Promise.all([playsIn(ctx.dbRead, p.orgId, place.id), timesUsed(ctx.dbRead, p.orgId, place.id), typesIn(ctx.dbRead, p.orgId, place.id)]);
+  const titles = new Map(types.map((t) => [t.name, t.title]));
+  return { ...top, at: 'plays', rows: plays.map((x) => ({ id: x.id, title: x.title, short: playShort(x), of: x.types.length ? x.types.map((t) => titles.get(t) ?? t).join(', ') : 'Any request', used: used.get(x.id) ?? 0, href: playbookHref(place.slug, `plays/${x.id}`) })), add: playbookHref(place.slug, 'plays/new'), back: playbookHref(place.slug) };
+}
+
+async function playPage(ctx: AppContext, p: Principal, place: Place, top: Top, id: string | undefined): Promise<PlaybookPlay> {
+  const [plays, used, types] = await Promise.all([playsIn(ctx.dbRead, p.orgId, place.id), timesUsed(ctx.dbRead, p.orgId, place.id), typesIn(ctx.dbRead, p.orgId, place.id)]);
+  const play = plays.find((x) => x.id === id);
+  if (id !== undefined && !play) throw new HttpError(404, `The Playbook of ${place.name} has no such list of steps.`);
+  const by = play?.by ? (await people(ctx, [play.by])).get(play.by) : undefined;
+  return { ...top, at: 'play', ...(play ? { id: play.id, given: `${by ? nameOf(by) : 'Someone'} wrote this on ${calendarDay(dayOf(play.at))}` } : {}), play: play ? { title: play.title, types: play.types, steps: play.steps } : { title: '', types: [], steps: [] }, types, used: (id && used.get(id)) || 0, back: playbookHref(place.slug, 'plays') };
+}
+
+async function teamPage(ctx: AppContext, p: Principal, place: Place, top: Top, b: Book): Promise<PlaybookTeam> {
+  return { ...top, at: 'team', plays: (await playsIn(ctx.dbRead, p.orgId, place.id)).map(rowOf), parts: b.parts.flatMap(({ part, stands }) => (stands.length ? [{ name: part.name, says: stands.map((s) => said(s, b)) }] : [])), ...(place.decides ? { back: playbookHref(place.slug) } : {}) };
 }
 
 async function askPage(ctx: AppContext, p: Principal, place: Place, top: Top, b: Book, id: string): Promise<PlaybookAsk> {
@@ -131,12 +203,12 @@ async function askPage(ctx: AppContext, p: Principal, place: Place, top: Top, b:
   const { part, stands } = b.parts.find((x) => x.part.n === q.part)!;
   const before = all[all.indexOf(s) - 1];
   const then = stands.slice(stands.indexOf(s) + 1).find((x) => !x.decided);
-  const [fact, names] = await Promise.all([factFor(ctx, p, place, b, id), people(ctx, s.by ? [s.by] : [])]);
+  const [fact, names, plays] = await Promise.all([factFor(ctx, p, place, b, id), people(ctx, s.by ? [s.by] : []), playsIn(ctx.dbRead, p.orgId, place.id)]);
   const by = s.by ? names.get(s.by) : undefined;
   return {
     ...top,
     at: 'ask',
-    parts: b.parts.flatMap((x) => (x.stands.length ? [{ name: x.part.name, href: playbookHref(place.slug, (firstLeft(x.stands) ?? x.stands[0]!).q.id), decided: x.stands.every((y) => y.decided), on: x.part === part }] : [])),
+    parts: b.parts.flatMap((x) => (x.part.n === PLAYS_PART ? [{ name: x.part.name, href: playbookHref(place.slug, 'plays'), decided: plays.length > 0, on: false }] : x.stands.length ? [{ name: x.part.name, href: playbookHref(place.slug, (firstLeft(x.stands) ?? x.stands[0]!).q.id), decided: x.stands.every((y) => y.decided), on: x.part === part }] : [])),
     id,
     of: stands.length > 1 ? `${part.name}, ${stands.indexOf(s) + 1} of ${stands.length}` : part.name,
     ask: q.ask,
@@ -167,20 +239,26 @@ export function playbookRoutes(ctx: AppContext): Hono<HubEnv> {
     const { tabs, desks } = await deskTabs(ctx, p, 'playbook', place);
     const view = await build(p, place, { space: { name: place.name, slug: place.slug }, desk: place.desk, tabs, others: desks.filter((d) => d.slug !== place.slug).map((d) => ({ name: d.name, href: playbookHref(d.slug) })) });
     const on = place.standing !== undefined;
-    const ask = view.at === 'ask' ? [{ label: 'Playbook', href: playbookHref(slug) }, { label: view.parts.find((x) => x.on)!.name }] : [{ label: 'Playbook' }];
-    return sendPage(ctx, c, { title: view.at === 'ask' ? view.ask : `Playbook of ${place.name}`, place: on ? { kind: 'service-desk' } : { kind: 'workspace', slug }, crumbs: [on ? { label: 'Desk', href: '/desk' } : { label: place.name, href: `/w/${encodeURIComponent(slug)}` }, ...ask], view: { kind: 'playbook', ...view } });
+    const under: Crumb[] = view.at === 'ask' ? [{ label: view.parts.find((x) => x.on)!.name }] : view.at === 'plays' ? [{ label: PLAYS }] : view.at === 'play' ? [{ label: PLAYS, href: playbookHref(slug, 'plays') }, { label: view.play.title || 'Add a play' }] : [];
+    const ask: Crumb[] = [{ label: 'Playbook', ...(under.length ? { href: playbookHref(slug) } : {}) }, ...under];
+    return sendPage(ctx, c, { title: view.at === 'ask' ? view.ask : view.at === 'plays' ? PLAYS : view.at === 'play' ? view.play.title || 'Add a play' : `Playbook of ${place.name}`, place: on ? { kind: 'service-desk' } : { kind: 'workspace', slug }, crumbs: [on ? { label: 'Desk', href: '/desk' } : { label: place.name, href: `/w/${encodeURIComponent(slug)}` }, ...ask], view: { kind: 'playbook', ...view } });
   };
   app.get('/playbook/:space', (c) =>
     open(c, c.req.param('space'), async (p, place, top) => {
       const b = await bookOf(ctx.dbRead, p.orgId, place);
-      return place.decides && c.req.query('as') !== 'team' ? partsPage(ctx, p, place, top, b) : teamPage(place, top, b);
+      return place.decides && c.req.query('as') !== 'team' ? partsPage(ctx, p, place, top, b) : teamPage(ctx, p, place, top, b);
     }),
   );
-  app.get('/playbook/:space/:question', (c) =>
-    open(c, c.req.param('space'), async (p, place, top) => {
+  /** A page only whoever decides opens. */
+  const deciding = (c: Context<HubEnv>, build: (p: Principal, place: Place, top: Top) => Promise<PlaybookPage>) =>
+    open(c, c.req.param('space')!, async (p, place, top) => {
       if (!place.decides) throw new HttpError(403, `The people who run this desk and the owner of ${place.name} decide how it works. You read what they decided in its Playbook.`);
-      return askPage(ctx, p, place, top, await bookOf(ctx.dbRead, p.orgId, place), c.req.param('question'));
-    }),
+      return build(p, place, top);
+    });
+  app.get('/playbook/:space/plays', (c) => deciding(c, (p, place, top) => playsPage(ctx, p, place, top)));
+  app.get('/playbook/:space/plays/:play', (c) => deciding(c, (p, place, top) => playPage(ctx, p, place, top, c.req.param('play') === 'new' ? undefined : c.req.param('play'))));
+  app.get('/playbook/:space/:question', (c) =>
+    deciding(c, async (p, place, top) => askPage(ctx, p, place, top, await bookOf(ctx.dbRead, p.orgId, place), c.req.param('question'))),
   );
   return app;
 }
@@ -251,6 +329,32 @@ export const PLAYBOOK_CSS = `
 .pb-set{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .pb-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .pb-foot>.apart{margin-left:auto}
+.pb-find{width:100%;max-width:none;min-height:44px;padding-inline:16px;border-radius:var(--r-card);font-size:var(--fs-l)}
+.pb-head{margin:4px 0 -6px;font:var(--w-strong) var(--fs-l)/1.3 var(--font);color:var(--ink)}
+.pb-plays{margin:0;padding:0;list-style:none;overflow:hidden}
+.pb-plays>li+li{border-top:1px solid var(--line)}
+.pb-plays>li>a,.pb-plays summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 16px;min-height:48px;padding:8px 18px;color:var(--ink);font-size:var(--fs-l);text-decoration:none;cursor:pointer;list-style:none}
+.pb-plays summary::-webkit-details-marker{display:none}
+.pb-plays>li>a:hover,.pb-plays summary:hover{background:var(--hover)}
+.pb-plays b{font-weight:var(--w-strong)}
+.pb-plays :is(small,span){color:var(--ink2);font-size:var(--fs-m)}
+.pb-plays :is(b+span,small+span){margin-left:auto}
+.pb-plays>li>a>span:last-child{min-width:100px;text-align:right}
+.pb-plays ol{display:flex;flex-direction:column;gap:10px;margin:0;padding:4px 18px 18px 38px;font-size:var(--fs-l);line-height:1.5}
+.pb-plays ol small{display:block}
+.pb-write{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.pb-form{display:flex;flex-direction:column;gap:14px}
+.pb-form label,.pb-form>div,.pb-extra label{display:flex;flex-direction:column;gap:6px;color:var(--ink2);font-size:var(--fs-m)}
+.pb-form .field,.pb-steps .field{width:100%;max-width:none}
+.pb-steps{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.pb-steps>li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:10px 12px;padding:12px 14px}
+.pb-num{color:var(--ink2);font-size:var(--fs-m);text-align:center}
+.pb-tools{display:flex}
+.pb-tools .flip{transform:rotate(180deg)}
+.pb-extra{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
+.pb-extra label{flex:1 1 180px}
+.pb-extra small{flex:1 1 100%;color:var(--ink2);font-size:var(--fs-s)}
+@container (max-width:900px){.pb-write{grid-template-columns:minmax(0,1fr)}}
 @container (max-width:1000px){.pb-ask{grid-template-columns:minmax(0,1fr) 240px}.pb-ask>.pb-list{display:none}}
 @container (max-width:700px){.pb-ask{grid-template-columns:minmax(0,1fr)}.pb-team section{grid-template-columns:minmax(0,1fr)}.pb-next{flex-direction:column;align-items:stretch;gap:12px}.pb-foot>.apart{margin-left:0}}
 @media (max-width:640px){.playbook .btn,.pb-val{min-height:44px}.dtabs{display:none}.pb-foot .btn{flex:1}.pb-foot .primary{flex-basis:100%;order:-1}}

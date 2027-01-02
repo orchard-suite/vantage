@@ -27,8 +27,8 @@ export interface Choice {
 export interface Detail {
   readonly id: string;
   readonly label: string;
-  /** `pick`: one of its options. `days`: days of the year, by comma. `people`: people of the desk, by comma. */
-  readonly kind: 'pick' | 'days' | 'people';
+  /** `pick`: one of its options. `switch`: `on` or `off`. `days`: days of the year, by comma. `people`: people of the desk, by comma. */
+  readonly kind: 'pick' | 'switch' | 'days' | 'people';
   readonly options: readonly { readonly value: string; readonly label: string }[];
   readonly usual: string;
   /** The choices it belongs to; every one when absent. */
@@ -261,6 +261,7 @@ export const QUESTIONS: readonly PlaybookQuestion[] = [
     details: [
       { id: 'after', label: 'Ask again after', kind: 'pick', options: lengths('1d', '2d', '3d', '5d'), usual: '2d' },
       { id: 'high', label: 'A High ticket asks again after', kind: 'pick', options: lengths('2h', '4h', '1d'), usual: '4h' },
+      { id: 'sprout', label: 'Sprout writes the follow up, and a person sends it', kind: 'switch', options: [], usual: 'on' },
       { id: 'opens', label: 'If they write after we close, it opens again for', kind: 'pick', options: [{ value: '14', label: '14 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }], usual: '30', when: ['once', 'twice'] },
     ],
     kept: 'The share of waiting tickets that were asked about on time.',

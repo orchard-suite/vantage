@@ -19,6 +19,7 @@ import type { Found } from '../tracking/access.ts';
 import { STEP_FOUND } from '../tracking/question-shape.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
 import { DONE, RELEASED, stateWords, RUN_ACTED, RUN_ENDED, joinedText, nextText, openedText, taggedText } from '../tracking/event-text.ts';
+import { playText } from '../tracking/ticket-play.ts';
 import { maskedWords, withheldWords } from '../tracking/masked.ts';
 import { people } from '../tracking/read.ts';
 import { agentsShown, type AgentRef, type ShownOf } from '../auth/agents-shown.ts';
@@ -288,6 +289,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       case 'next':
         push(nextText(d.step));
+        break;
+      case 'play':
+        push(playText(d));
         break;
       case 'opened':
         push(openedText(d.open));

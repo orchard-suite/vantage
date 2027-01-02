@@ -26,6 +26,7 @@ import type { RequestSet } from './request-set-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
 import { stepAfter, type NextEvent, type StandingStep } from './next-step.ts';
+import { playAfter, type PlayEvent, type TicketPlay } from './ticket-play.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 import type { Audience, AudienceEvent } from './audience.ts';
@@ -124,6 +125,7 @@ export interface ItemState {
   /** The criteria of its Done when someone ticked, each by its words, with what met it (VAN-0007). */
   readonly ticks: readonly Tick[];
   /** On a ticket: what its team said they do next, until someone outside the team writes (VAN-3094). */ readonly next: StandingStep | null;
+  /** On a ticket: the steps of its desk's Playbook it follows, and the ones done (VAN-3223). */ readonly play: TicketPlay | null;
   /** The questions asked on it that nobody has answered yet, oldest first (VAN-3137): a fact beside its state, never a state. */
   readonly questions: readonly Question[];
   /** When it was filed: its first event's time, or for an imported ticket the time it opened in its tracker (VAN-3038). */
@@ -226,7 +228,7 @@ export type EventData =
   | { readonly type: 'watched'; readonly userId: string; readonly asked?: true }
   | { readonly type: 'unwatched'; readonly userId: string }
   | NoteEvent
-  | AudienceEvent | JoinedEvent | NextEvent
+  | AudienceEvent | JoinedEvent | NextEvent | PlayEvent
   /** A runtime reports its run as it goes (VAN-3065), and a person retries, refines, or withdraws a run that ended asking for them. */
   | RunEvent
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
@@ -342,7 +344,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       title: d.title,
       state: d.state,
       class: d.class,
-      askerId: d.askerId, askers: [], next: null,
+      askerId: d.askerId, askers: [], next: null, play: null,
       askerAgent: d.askerAgent ?? null,
       submitted: null,
       enteredFrom: null,
@@ -393,7 +395,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     };
   }
   if (!before) throw new Error(`event ${e.id} comes before item ${e.itemId} was created`);
-  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e), ...stepAfter(before, e) };
+  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e), ...stepAfter(before, e), ...playAfter(before, e) };
   const keysOf = (userId: string, agentId?: string | null): string[] => [userId, ...(agentId ? [agentWorker(agentId)] : [])];
   const worked = (userId: string, agentId?: string | null): readonly string[] => [...before.workedBy, ...keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k))];
   const workedIn = (userId: string, agentId?: string | null): Readonly<Record<string, string>> => ({ ...Object.fromEntries(keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k)).map((k) => [k, before.state])), ...before.workedIn });
@@ -580,7 +582,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next': case 'play':
       return s;
   }
 }

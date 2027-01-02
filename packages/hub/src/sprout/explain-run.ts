@@ -14,6 +14,7 @@ import { approvalPass } from '../desk/approval-explain.ts';
 import { explainPass } from '../desk/explain.ts';
 import type { ExplainRun } from '../desk/explain-write.ts';
 import { summaryPass } from '../desk/summary.ts';
+import { draftPass } from '../service-desk/draft.ts';
 import { sproutConfigured } from './credential.ts';
 import { sdkAsk } from './desk-read-run.ts';
 import { readModel } from './read-model.ts';
@@ -28,7 +29,7 @@ export interface Explains {
 }
 
 /** What people wait on, each a pass of its own by the name the load ledger keeps. */
-const PASSES: Readonly<Record<string, (ctx: AppContext, o: ExplainRun) => Promise<number>>> = { 'card explains': explainPass, 'item summaries': summaryPass, 'approval explains': approvalPass };
+const PASSES: Readonly<Record<string, (ctx: AppContext, o: ExplainRun) => Promise<number>>> = { 'card explains': explainPass, 'item summaries': summaryPass, 'approval explains': approvalPass, 'reply drafts': draftPass };
 
 export function explains(ctx: AppContext, ask: ReadAsk = sdkAsk(ctx)): Explains {
   let timer: ReturnType<typeof setInterval> | undefined;

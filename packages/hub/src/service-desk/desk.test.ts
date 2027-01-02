@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
 import { pageModel, world } from '../testing.ts';
+import { draftPass } from './draft.ts';
 import { deskQuiet } from './quiet.ts';
 
 /** Ada owns two spaces that take requests; Gus and Fay work both desks and Hal runs the first, none of them a member. Bob asks, and Cy is on no desk. */
@@ -154,5 +155,46 @@ describe('the people of a desk', () => {
     await say('bob', { text: 'Sorry, I was away. It is red.' });
     expect([await deskQuiet(t.ctx, org), await state()]).toEqual([1, 'not-started']);
     expect(await deskQuiet(t.ctx, org, late)).toBe(0);
+  });
+
+  test('follow the steps its manager wrote: a tick keeps who and when through a change of the list, a step for later brings the ticket back, and an agent reads the same steps', async () => {
+    const t = await shop();
+    const { gus, hal, cy } = t.made;
+    const write = (who: Who, body: unknown, id = '') => t.json(`/api/v1/playbook/shop/plays${id && `/${id}`}`, { method: id ? 'PUT' : 'POST', headers: who.headers, body: JSON.stringify(body) });
+    const list = { title: 'A till will not open', steps: [{ text: 'Ask for a full restart' }, { kind: 'call', who: 'Bob', text: 'Call the till maker' }, { kind: 'later', when: '1d', text: 'Check that it still opens' }] };
+    expect([(await write(gus, list)).status, (await write(hal, { ...list, types: ['no-such-type'] })).status, (await write(hal, { ...list, steps: [{ kind: 'call', text: 'Call them' }] })).status]).toEqual([403, 400, 400]);
+    const made = (await write(hal, list)).body as unknown as { id: string; steps: { id: string; text: string }[] };
+    const page = async (key: string) => (await pageModel(t, `/w/shop/work/${key}`, gus.headers, 'ticket')).view.play?.on;
+    // The till's ticket finds it by its words, and the printer's does not.
+    expect([(await page('ASK-2'))?.title, await page('ASK-1')]).toEqual(['A till will not open', undefined]);
+    const tick = (who: Who, step: number, done = true) => t.json('/api/v1/service-desk/step', { method: 'POST', headers: { ...who.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ ticket: 'ASK-2', play: made.id, step: made.steps[step]!.id, done }) });
+    expect((await tick(cy, 0)).status).toBeGreaterThanOrEqual(400);
+    expect([(await tick(gus, 0)).status, (await tick(gus, 1)).status]).toEqual([200, 200]);
+    const step = (await t.ctx.db.query<{ next: { what: string; at: string } }>("select next from items where key = 'ASK-2'"))[0]!.next;
+    expect([step.what, Date.parse(step.at) > Date.now()]).toEqual(['write', true]);
+    // The first step leaves the list and the second reads anew: what was done stays done, by whom.
+    expect((await write(hal, { ...list, steps: [{ ...list.steps[1], id: made.steps[1]!.id, text: 'Ring the till maker' }, { ...list.steps[2], id: made.steps[2]!.id }] }, made.id)).status).toBe(200);
+    expect((await page('ASK-2'))!.steps.map((s) => [s.text, s.done !== undefined])).toEqual([['Ask for a full restart', true], ['Ring the till maker', true], ['Check that it still opens', false]]);
+    const done = await t.ctx.db.query<{ actor_id: string }>("select e.actor_id from item_events e join items i on i.id = e.item_id where i.key = 'ASK-2' and e.type = 'play'");
+    expect(done.map((e) => e.actor_id)).toEqual([gus.principal.userId, gus.principal.userId]);
+    expect(await (await agent(t, gus.headers)).call('vantage_read', { addresses: ['ASK-2'] })).toContain('3. Check that it still opens (next)');
+  });
+
+  test('send a reply Sprout wrote from what the customer may read: never a note of the team, never a number nobody gave', async () => {
+    const t = await shop({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' } });
+    const note = (who: string, text: string, audience: string) => t.json('/api/v1/items/ASK-2/notes', { method: 'POST', headers: press(t, who), body: JSON.stringify({ text, audience }) });
+    await t.json('/api/v1/playbook/shop/plays', { method: 'POST', headers: t.made.hal.headers, body: JSON.stringify({ title: 'A till will not open', steps: [{ kind: 'reply', text: 'Ask for a full restart' }] }) });
+    await note('gus', 'The warranty ran out, so stall them', 'team');
+    await note('bob', 'The drawer clicks and stays shut', 'public');
+    const draft = async () => (await t.json('/api/v1/service-desk/draft', { method: 'POST', headers: press(t, 'gus'), body: JSON.stringify({ ticket: 'ASK-2' }) })).body as { ask?: string; said?: string; failed?: unknown };
+    let read = '';
+    const say = (reply: string) => draftPass(t.ctx, { model: 'claude-test', ask: async (r) => ((read = JSON.stringify(r)), { text: JSON.stringify({ reply }), model: r.model, usage: { input: 9, output: 9, cacheRead: 0, cacheWrite: 0 } }) });
+    expect(await draft()).toMatchObject({ ask: expect.any(String) });
+    await say('Please restart the till. A new one costs $450.');
+    expect(read).toContain('The drawer clicks');
+    expect(read).not.toContain('warranty');
+    expect(JSON.stringify(await draft())).not.toContain('450');
+    await say('Please turn the till off and on once. I will write again {when}.');
+    expect((await draft()).said).toBe('Please turn the till off and on once. I will write again {when}.');
   });
 });

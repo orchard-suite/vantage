@@ -28,6 +28,8 @@ export interface DeskRules {
   readonly tries: number;
   /** What ends a ticket whose customer stays quiet: the last question alone, a call nobody answered, or nothing. */
   readonly closes: 'asked' | 'called' | 'never';
+  /** Sprout has the words ready when the desk asks a customer again. */
+  readonly drafts: boolean;
   /** How many days a word from the customer opens a closed ticket again. */
   readonly opens: number;
   /** How long a missed caller waits at most. */
@@ -65,6 +67,7 @@ export function rulesFrom(answers: Answers, dayHours: number): DeskRules {
     chase: { usual: ms(chase.with['after']!), high: ms(chase.with['high']!) },
     tries: way === 'once' ? 1 : way === 'twice' ? 2 : Infinity,
     closes: way === 'once' ? 'asked' : way === 'twice' ? 'called' : 'never',
+    drafts: chase.with['sprout'] === 'on',
     opens: Number(chase.with['opens'] ?? 0),
     call: ms(of('call-back').pick[0]!),
     highFirst: of('order').pick[0] === 'high',

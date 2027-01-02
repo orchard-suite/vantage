@@ -46,6 +46,8 @@ interface Filed {
   readonly told?: number;
   /** What the customer wrote back. */
   readonly back?: string;
+  /** The steps of the first play that are done, each with what the customer said. */
+  readonly steps?: readonly string[];
   /** What its person asked the customer, who has not answered. */
   readonly asks?: { readonly header: string; readonly why: string; readonly question: string };
 }
@@ -54,7 +56,7 @@ const DAY = 1440;
 const TICKETS: readonly Filed[] = [
   { by: 'bob', title: 'Price labels print half', body: 'The bottom half of every label is blank since this morning. We open at ten.', type: 'problem', high: true, ago: 105 },
   { by: 'dee', title: 'The order screen is blank', body: 'It is blank on both tills. Yesterday it worked.', type: 'problem', ago: 35 },
-  { by: 'eve', title: 'Till 3 will not open', body: 'The drawer on till 3 is stuck shut. We open at nine and it is our busiest lane.', type: 'problem', high: true, ago: 80, has: 'gus', said: 'Can you turn the till off for a full minute, then on, and tell me if the light by the key goes green?', told: 60, back: 'Did that. The light stays red.' },
+  { by: 'eve', title: 'Till 3 will not open', body: 'The drawer on till 3 is stuck shut. We open at nine and it is our busiest lane.', type: 'problem', high: true, ago: 80, has: 'gus', said: 'Can you turn the till off for a full minute, then on, and tell me if the light by the key goes green?', told: 60, steps: ['', 'Red'], back: 'Did that. The light stays red.' },
   { by: 'cy', title: 'Add our new store to the portal', body: 'It opens next month. It needs its own orders page.', type: 'change', ago: DAY + 120, has: 'gus', said: 'I can do that. I will have it ready this week.', then: { what: 'write', hours: 48 } },
   { by: 'eve', title: 'The night count runs twice', body: 'We get two counts each night since Monday.', type: 'problem', ago: DAY + 30, has: 'fay', said: 'I found the second job. I will turn it off today.', then: { what: 'write', hours: 3 } },
   { by: 'cy', title: 'The scale at the deli reads high', body: 'It is off by a few grams.', type: 'problem', ago: DAY * 4, has: 'gus', said: 'Press the zero key with nothing on it. Does it hold?', then: { what: 'wait', hours: 0.5 }, told: 3 * DAY },
@@ -74,6 +76,15 @@ const DECIDED: readonly (readonly [string, { readonly pick: readonly string[]; r
   ['numbers', { pick: ['first', 'word', 'calls', 'solved'] }],
 ];
 
+/** What the desk does when the same thing comes in again. The first one is the one Gus works by on till 3. */
+const PLAYS: readonly { readonly title: string; readonly types: readonly string[]; readonly steps: readonly Readonly<Record<string, string>>[] }[] = [
+  { title: 'A till will not open', types: ['problem'], steps: [{ text: 'Ask for a full restart' }, { kind: 'ask', text: 'Ask what color the light is' }, { text: 'Red: send a new drawer', link: 'https://orders.example.com/new?ticket={ticket}', opens: 'the order form' }, { kind: 'reply', text: 'Tell them which till to use' }, { kind: 'later', text: 'Call the next morning', when: 'morning' }] },
+  { title: 'Labels print wrong', types: ['problem'], steps: [{ kind: 'ask', text: 'Ask which printer it is' }, { text: 'Ask them to change the roll' }, { kind: 'ask', text: 'Ask for a photo of one label' }, { kind: 'reply', text: 'Say when they can print again' }] },
+  { title: 'A store is down', types: ['problem'], steps: [{ kind: 'call', text: 'Call Ada, at any hour', who: 'Ada', phone: '555 010 0100' }, { text: 'Make the ticket High' }, { kind: 'reply', text: 'Say we are on it, and when they hear more' }] },
+  { title: 'A customer is upset', types: [], steps: [{ kind: 'call', text: 'Call them before you write', who: 'them' }, { text: 'Let them finish' }, { kind: 'later', text: 'Write the next morning', when: 'morning' }] },
+  { title: 'Someone needs a page opened', types: ['question'], steps: [{ kind: 'ask', text: 'Ask for their email address' }, { text: 'Open the page for them' }] },
+];
+
 export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { readonly gus: Person; readonly fay: Person; readonly hal: Person }, customers: Readonly<Record<Filed['by'], Person>>): Promise<void> {
   const db = t.ctx.db;
   // What a person says themselves goes as their browser sends it: a word on a token is their agent's, and answers nobody.
@@ -83,6 +94,8 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
   await call(ada.headers, 'PATCH', `/workspaces/${slug}`, { settings: { lanes: [{ name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } }] } });
   await call(ada.headers, 'PUT', `/workspaces/${slug}/desk`, { agents: [desk.gus.email, desk.fay.email], managers: [desk.hal.email], phones: ['orders', 'web'] });
   for (const [question, answer] of DECIDED) await call(desk.hal.headers, 'PUT', `/playbook/${slug}/${question}`, answer);
+  const plays = [];
+  for (const body of PLAYS) plays.push((await call(desk.hal.headers, 'POST', `/playbook/${slug}/plays`, body)) as { id: string; steps: { id: string }[] });
   for (const f of TICKETS) {
     const { key } = (await call(customers[f.by].headers, 'PUT', '/items', { kind: 'SUP', title: f.title, body: f.body, labels: { type: f.type } })) as { key: string };
     const [row] = await db.query<{ id: string }>('select id from items where key = $1', [key]);
@@ -96,6 +109,7 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
         // A step said that long ago has run out by now.
         if (f.then) await db.query("update item_rows set next = jsonb_set(next, '{at}', to_jsonb((now() - interval '20 minutes')::text)) where id = $1", [row!.id]);
       }
+      if (f.steps) for (const [i, said] of f.steps.entries()) await call(press(who), 'POST', '/service-desk/step', { ticket: key, play: plays[0]!.id, step: plays[0]!.steps[i]!.id, ...(said ? { said } : {}) });
       if (f.back) await call(press(customers[f.by]), 'POST', `/items/${key}/notes`, { text: f.back, audience: 'public' });
       if (f.asks) await ask(t.ctx, { ...who.principal, via: 'session' }, key, f.asks.question, crypto.randomUUID(), { header: f.asks.header, why: f.asks.why, words: true });
     }

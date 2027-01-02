@@ -65,6 +65,7 @@ export async function checkedAnswer(ctx: AppContext, place: Place, id: string, a
   const given: Record<string, string> = {};
   for (const d of details) {
     const v = a.with[d.id] ?? d.usual;
+    if (d.kind === 'switch' && v !== 'on' && v !== 'off') throw badRequest(`${d.id} is on or off`);
     if (d.kind === 'pick' && !d.options.some((o) => o.value === v)) throw badRequest(`${d.id} is one of ${d.options.map((o) => o.value).join(', ')}`);
     if (d.kind === 'days') {
       const days = [...new Set(daysOf(v))].sort();

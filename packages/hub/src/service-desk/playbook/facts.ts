@@ -9,7 +9,7 @@ import type { Db } from '../../db/db.ts';
 import { dayStartOf, dayOf } from '../../day.ts';
 import { HOUR_MS } from '../../time/working.ts';
 import { ownerKey, ownerLabels } from '../../tracking/owner.ts';
-import { nameOf } from '../../web/people.ts';
+import { namesFor } from '../../web/people.ts';
 import { byOwed, type DeskRow } from '../rows.ts';
 import { openTickets, type Ticket } from '../tickets.ts';
 import { tried, type DeskWay } from './answers.ts';
@@ -143,11 +143,11 @@ export async function factOf(db: Db, orgId: string, place: { readonly id: string
 const TODAY: Readonly<Record<string, string>> = { chase: 'a follow up', hears: 'a word from you', answer: 'a first answer' };
 
 /** Who has these tickets, the most first: Kim has 5, Sam 4. */
-async function whose(db: Db, all: readonly Ticket[]): Promise<string> {
-  const names = await ownerLabels(db, all.map((t) => t.owner));
+async function whose(db: Db, orgId: string, all: readonly Ticket[]): Promise<string> {
+  const [names, called] = await Promise.all([ownerLabels(db, all.map((t) => t.owner)), namesFor(db, orgId)]);
   const by = new Map<string, number>();
   for (const t of all) {
-    const who = t.owner ? nameOf(names.get(ownerKey(t.owner)) ?? 'Someone').split(' ')[0]! : 'Nobody';
+    const who = t.owner ? called(names.get(ownerKey(t.owner)) ?? 'Someone').split(' ')[0]! : 'Nobody';
     by.set(who, (by.get(who) ?? 0) + 1);
   }
   const rows = [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
@@ -171,7 +171,7 @@ export async function changesOf(db: Db, orgId: string, spaceId: string, question
   const saved = moved.filter((t) => !late(t) && late(was.get(t.id)!)).length;
   const out: string[] = [];
   if (closing.length) out.push(`${tickets(closing.length)} ${has(closing.length, 'closes', 'close')} in the next few minutes, since nobody answered.`);
-  if (due.length) out.push(`${tickets(due.length)} ${has(due.length, 'gets', 'get')} ${TODAY[question]} to send today. ${await whose(db, due)}`);
+  if (due.length) out.push(`${tickets(due.length)} ${has(due.length, 'gets', 'get')} ${TODAY[question]} to send today. ${await whose(db, orgId, due)}`);
   if (nowLate) out.push(`${tickets(nowLate)} ${has(nowLate, 'turns', 'turn')} late.`);
   if (saved) out.push(`${tickets(saved)} ${has(saved, 'is', 'are')} no longer late.`);
   if (question === 'order') {

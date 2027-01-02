@@ -8,6 +8,7 @@ import { sharesText } from './shares.ts';
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
 import type { NextStep } from './next-step.ts';
+import { playText } from './ticket-play.ts';
 import { STEP_FOUND, stepOfCheck } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import type { Grade } from './grade.ts';
@@ -143,6 +144,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.audience === 'public' ? `made note ${d.note} public` : `kept note ${d.note} for the team`;
     case 'next':
       return nextText(d.step);
+    case 'play':
+      return playText(d);
     case 'opened':
       return openedText(d.open);
     case 'joined':

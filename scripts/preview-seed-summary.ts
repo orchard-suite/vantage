@@ -1,7 +1,7 @@
 /**
  * The preview hub's Sprout, for the words it writes on a page: a summary of
- * an item, the story of a change that waits, or an explanation of a card. The preview has no model, so the
- * answer is this script's own, made from the facts the hub handed it, and
+ * an item, the story of a change that waits, a reply on a desk's ticket, or an
+ * explanation of a card. The preview has no model, so the answer is this script's own, made from the facts the hub handed it, and
  * the hub holds it to those facts as it would Sprout's.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
@@ -9,6 +9,7 @@ import type { ReadAsk } from '../packages/hub/src/sprout/desk-read.ts';
 import { explains } from '../packages/hub/src/sprout/explain-run.ts';
 import { SUMMARY_JOB } from '../packages/hub/src/desk/summary.ts';
 import { APPROVAL_JOB } from '../packages/hub/src/desk/approval-words.ts';
+import { DRAFT_JOB } from '../packages/hub/src/service-desk/draft.ts';
 import type { Written } from '../packages/hub/src/desk/summary-words.ts';
 
 /** A credential no call is ever made on, so the pages that need Sprout show as they do on a hub that has it. */
@@ -57,9 +58,17 @@ const change = (facts: string): typeof SHOP | { lead: string; pick: string; told
   };
 };
 
+/** A reply on a ticket: what the next step of its list has the desk say. */
+const reply = (facts: string): { reply: string } => {
+  const who = read(facts, /Who asked: (.+)/);
+  if (/to ask again/.test(facts)) return { reply: `Hello ${who}, did you get a chance to look at this? One short answer is enough, and I will take it from there.` };
+  if (/next: Red: send a new drawer/.test(facts)) return { reply: `Thank you for trying that, ${who}. A red light means the drawer has to be changed, so I am sending you a new one. Please use the till beside it until the new drawer is in. I will write again {when}.` };
+  return { reply: `Thank you, ${who}. I am looking at this now, and I will write again {when}.` };
+};
+
 const ask: ReadAsk = async (req) => {
   await new Promise((r) => setTimeout(r, THINKS_MS));
-  const said = req.system.endsWith(SUMMARY_JOB) ? summary(req.prompt) : req.system.endsWith(APPROVAL_JOB) ? change(req.prompt) : { what: 'The work stopped to ask a person one thing.', do: 'Read the question above and pick an answer.', left: 'An agent goes on from there.' };
+  const said = req.system.endsWith(DRAFT_JOB) ? reply(req.prompt) : req.system.endsWith(SUMMARY_JOB) ? summary(req.prompt) : req.system.endsWith(APPROVAL_JOB) ? change(req.prompt) : { what: 'The work stopped to ask a person one thing.', do: 'Read the question above and pick an answer.', left: 'An agent goes on from there.' };
   return { text: JSON.stringify(said), model: req.model, usage: { input: 900, output: 120, cacheRead: 0, cacheWrite: 0 } };
 };
 

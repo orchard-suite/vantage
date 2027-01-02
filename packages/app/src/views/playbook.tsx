@@ -10,7 +10,7 @@ import { daysOf, detailsFor, wholeAnswer, questionOf, type Answer, type Detail }
 import { dateText } from '../../../hub/src/service-desk/playbook/words.ts';
 import type { PartCard, PlaybookAsk, PlaybookParts, PlaybookTeam } from '../../../hub/src/web/playbook-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { MenuButton, WriteError } from '../kit/controls.tsx';
+import { MenuButton, Switch, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { useActs } from '../lib/acts.tsx';
@@ -19,6 +19,7 @@ import { navigate } from '../lib/router.ts';
 import { usePhone } from '../lib/window-width.ts';
 import { useWrite } from '../lib/write.ts';
 import { DeskTabs } from './desk-tabs.tsx';
+import { PlayEditor, Plays, TeamPlays } from './playbook-plays.tsx';
 
 type Page = ViewOf<'playbook'>;
 
@@ -43,9 +44,14 @@ function Parts({ m }: { readonly m: PlaybookParts }) {
       <Head
         m={m}
         actions={
-          <a className="btn" href="?as=team">
-            Show it as the team sees it
-          </a>
+          <>
+            <a className="btn" href="?as=team">
+              Show it as the team sees it
+            </a>
+            <a className="btn" href={m.add}>
+              Add a play
+            </a>
+          </>
         }
       />
       {m.next ? (
@@ -83,6 +89,11 @@ function Parts({ m }: { readonly m: PlaybookParts }) {
 }
 
 function Team({ m }: { readonly m: PlaybookTeam }) {
+  const [find, setFind] = useState('');
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const has = (...text: readonly string[]): boolean => words.every((w) => text.join(' ').toLowerCase().includes(w));
+  const plays = m.plays.filter((x) => has(x.title, ...x.steps.map((s) => s.text)));
+  const parts = m.parts.filter((x) => has(x.name, ...x.says));
   return (
     <div className="playbook">
       <Head
@@ -95,8 +106,17 @@ function Team({ m }: { readonly m: PlaybookTeam }) {
           ) : undefined
         }
       />
-      <div className="pb-card pb-team">
-        {m.parts.map((x) => (
+      <input className="field pb-find" type="search" aria-label="Find something in the Playbook" placeholder="What do we do when…" value={find} onChange={(e) => setFind(e.target.value)} />
+      {plays.length ? (
+        <>
+          <h2 className="pb-head">What we do when</h2>
+          <TeamPlays rows={plays} />
+          {parts.length ? <h2 className="pb-head">How we work</h2> : null}
+        </>
+      ) : null}
+      {plays.length || parts.length ? null : <p className="pb-own">Nothing in this Playbook says that.</p>}
+      {parts.length ? <div className="pb-card pb-team">
+        {parts.map((x) => (
           <section key={x.name}>
             <h2>{x.name}</h2>
             <div>
@@ -106,7 +126,7 @@ function Team({ m }: { readonly m: PlaybookTeam }) {
             </div>
           </section>
         ))}
-      </div>
+      </div> : null}
     </div>
   );
 }
@@ -140,7 +160,9 @@ function DetailRow({ d, value, set, people, shut }: { readonly d: Detail; readon
   return (
     <div className="pb-row">
       <span>{d.label}</span>
-      {d.kind === 'days' ? (
+      {d.kind === 'switch' ? (
+        <Switch on={value === 'on'} label={d.label} disabled={shut} onFlip={(on) => set(on ? 'on' : 'off')} />
+      ) : d.kind === 'days' ? (
         <Days value={value} set={set} shut={shut} />
       ) : d.kind === 'people' ? (
         <span className="pb-set">
@@ -272,5 +294,16 @@ function Ask({ m }: { readonly m: PlaybookAsk }) {
 }
 
 export function PlaybookView({ view: m }: { readonly view: Page }) {
-  return m.at === 'parts' ? <Parts m={m} /> : m.at === 'team' ? <Team m={m} /> : <Ask key={m.id} m={m} />;
+  switch (m.at) {
+    case 'parts':
+      return <Parts m={m} />;
+    case 'team':
+      return <Team m={m} />;
+    case 'ask':
+      return <Ask key={m.id} m={m} />;
+    case 'plays':
+      return <Plays m={m} />;
+    case 'play':
+      return <PlayEditor key={m.id ?? 'new'} m={m} />;
+  }
 }
