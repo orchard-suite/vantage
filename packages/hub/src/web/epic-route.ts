@@ -202,7 +202,8 @@ async function read(ctx: AppContext, p: Principal, f: Found, span: Span): Promis
   if (!tops.get(id)?.split) return undefined;
   const epics = topRows.filter((r) => r.split);
   const [parts, rows] = await Promise.all([partsOf(ctx, reach, epics.map((e) => e.id)), waitsOf(ctx, reach, [...tops.keys()], id)]);
-  const joined = joinedOf(rows, tops, id);
+  // An epic that shipped while something it waited on never did was not held by it.
+  const joined = joinedOf(rows, tops, id).filter((j) => j.done || tops.get(j.waiter)!.class !== 'done');
   const at = new Map(epics.map((e, i) => [e.id, i]));
   const pairs = new Map<string, [number, number, 0 | 1]>();
   for (const j of joined) {
