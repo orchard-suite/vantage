@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.196.2](https://github.com/orchard-suite/vantage/compare/v11.196.1...v11.196.2) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** say a held plugin in plain words ([b733081](https://github.com/orchard-suite/vantage/commit/b733081836c7e1938ea419e7c93f40f1d5204cef))
+
 ## [11.196.1](https://github.com/orchard-suite/vantage/compare/v11.196.0...v11.196.1) (2027-01-02)
 
 ### Bug Fixes
