@@ -194,7 +194,7 @@ export function titleTag(n: number, t: TitleToJudge, inner = t.title): string {
 }
 
 /** The hub's own names, which every reader knows (cold-reader.md). */
-const HUB_NAMES = ['Vantage', 'Sprout'];
+export const HUB_NAMES = ['Vantage', 'Sprout'];
 
 const fold = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 

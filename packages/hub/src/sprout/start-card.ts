@@ -55,8 +55,8 @@ export async function answerCard(ctx: AppContext, p: Principal, ref: string, inp
 }
 
 /** Where the card's work is filed: in the list of the item it sits on, else, where its person may not add to that list, in their own tasks. Answers its key. */
-async function fileWork(ctx: AppContext, p: Principal, f: Found, work: StartAsk, key: string): Promise<string> {
-  const item = { title: work.title, body: startBody(work, f.item.key), owner: 'me', ...(f.item.scope ? { scope: f.item.scope } : {}) };
+async function fileWork(ctx: AppContext, p: Principal, f: Found, card: Pick<Question, 'why' | 'detail'>, work: StartAsk, key: string): Promise<string> {
+  const item = { title: work.title, body: startBody(work, f.item.key, card), owner: 'me', ...(f.item.scope ? { scope: f.item.scope } : {}) };
   try {
     return (await put(ctx, p, { kind: f.kind.address, ...item, labels: withRequired(f.kind.definition, {}) }, key)).key;
   } catch (err) {
@@ -74,7 +74,7 @@ async function pressStart(ctx: AppContext, p: Principal, f: Found, q: Question &
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const k = key ?? randomId();
-  const made = await fileWork(ctx, p, f, work, `${k}:file`);
+  const made = await fileWork(ctx, p, f, q, work, `${k}:file`);
   // The wait comes before the answer, so the run that asked stays waiting from the card to the new work, and wakes only when it is done.
   await link(ctx, p, f.item.key, { rel: 'waits-on', target: made }, `${k}:wait`);
   let started: string;
@@ -82,9 +82,9 @@ async function pressStart(ctx: AppContext, p: Principal, f: Found, q: Question &
     started = `${(await startOnItem(ctx, p, made, work.template ? { template: work.template } : {})).line}.`;
   } catch (err) {
     if (!(err instanceof HttpError)) throw err;
-    started = `It did not start: ${err.message.replace(/\.$/, '')}. Start it from its page.`;
+    started = `It did not start by itself: ${err.message.replace(/\.$/, '')}. Start it from its page.`;
   }
-  const said = `Filed ${made} (${work.title}), and ${f.item.key} waits on it. ${started}`;
+  const said = `"${work.title}" (${made}) is new work now, and this waits until it is done. ${started}`;
   ctx.log.info('start-card.pressed', { item: f.item.key, made, template: work.template ?? null });
   const a = await answerQuestion(ctx, p, f.item.key, { question: q.id, option: START, text: words ? `${said}\n\n${words}` : said }, key);
   return { ...a, line: said, key: made };

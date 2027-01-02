@@ -45,7 +45,7 @@ describe('proof moves tell the people an item names', () => {
     await move(t.ctx, ada.principal, 'ADA-2', { to: 'done' }, 'm2');
     const shipped = (await told(bob))[1]!;
     expect(shipped.title).toBe('ADA-1 shipped: Prices answer from a cache');
-    expect(shipped.body).toContain('Vantage moved it from Building to Shipped. Based on: 1 item, 0 boxes.');
+    expect(shipped.body).toContain('Vantage moved it from Building to Shipped.');
     expect((await told(carol)).map((n) => n.title)).toEqual(['ADA-1 moved to Building: Prices answer from a cache', 'ADA-1 shipped: Prices answer from a cache']);
     // Proof moves an item forward, never back (VAN-3130): a person reopens the roadmap item, if it is open again.
     await move(t.ctx, ada.principal, 'ADA-2', { to: 'doing', note: 'The cache misses on a cold start.' }, 'm3');

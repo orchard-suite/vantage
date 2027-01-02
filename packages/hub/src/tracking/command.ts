@@ -21,6 +21,8 @@ import { hold, link, move, note, put, release, watch, type WriteAnswer } from '.
 import { linkText } from './links.ts';
 import { discard, restore } from './discard.ts';
 import { tagsAfter } from './tags.ts';
+import { NOTE_MAX } from './state.ts';
+import { keepFirst, plainAtDoor } from '../writing/words-door.ts';
 
 /** The most items one command changes; past it, the answer names the command that reads on. */
 export const COMMAND_PAGE = 50;
@@ -117,6 +119,14 @@ async function apply(ctx: AppContext, p: Principal, key: string, c: ChangeClause
   }
 }
 
+/** A command's words for a person, which every item it changes will carry: read once, before any of them changes (VAN-0014 point 5). */
+async function plainChanges(ctx: AppContext, p: Principal, changes: readonly ChangeClause[]): Promise<{ readonly changes: readonly ChangeClause[]; readonly was: Readonly<Record<string, string>> }> {
+  const alone = changes.every((c) => c.field === 'note');
+  const told = changes.flatMap((c, i) => (c.value && (c.field === 'discard' || c.field === 'restore' || (c.field === 'note' && !alone)) ? [{ at: String(i), is: 'Why', text: c.value, max: NOTE_MAX }] : []));
+  const plain = told.length ? await plainAtDoor(ctx, p, { what: 'telling', place: 'command', pieces: told }) : undefined;
+  return plain ? { changes: changes.map((c, i) => ({ ...c, value: plain.now.get(String(i)) ?? c.value })), was: plain.was } : { changes, was: {} };
+}
+
 /**
  * Runs a command as the caller. `key` is the caller's idempotency key for
  * the whole command; each change carries it with its item and its place,
@@ -126,7 +136,8 @@ export async function runCommand(ctx: AppContext, p: Principal, text: string, ke
   const reach = await reachOf(ctx, p);
   const { parsed, find: q } = await compileQuery(ctx, p, reach, text);
   if (!parsed.change.length) throw badRequest('a command is a query, then |, then the change: kind: SW state: todo | label: size=M');
-  const changes = plan(parsed.change);
+  const planned = plan(parsed.change);
+  const { changes, was } = await plainChanges(ctx, p, planned);
   const noteText = changes.find((c) => c.field === 'note')?.value;
   const acts = changes.filter((c) => c.field !== 'note');
   const r = await find(ctx, p, { ...q, sort: { by: 'key', desc: false }, limit: COMMAND_PAGE }, reach);
@@ -141,6 +152,7 @@ export async function runCommand(ctx: AppContext, p: Principal, text: string, ke
       try {
         const a = c.field === 'note' && !acts.length ? await note(ctx, p, row.key, c.value, idem) : await apply(ctx, p, row.key, c, noteText, idem);
         if (!a) continue;
+        if (idem) await keepFirst(ctx, p.orgId, idem, was);
         if (a.status === 'unchanged') unchanged++;
         else changed++;
         lines.push(a.line);

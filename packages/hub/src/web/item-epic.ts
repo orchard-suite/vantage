@@ -14,6 +14,7 @@ import { runOf, startingWords, type ScheduleData } from '@vantage/layout';
 import { calendarDay, shortDay } from '../day.ts';
 import { runHref } from '../floor/words.ts';
 import type { Card } from '../tracking/read.ts';
+import { titleOf } from '../tracking/card-box.ts';
 import type { Stand } from './epic-graph.ts';
 import type { PartRow } from '../tracking/related.ts';
 import type { OpenPart } from '../tracking/schedule.ts';
@@ -136,7 +137,8 @@ function owed(steps: readonly StartStep[], keys: ReadonlySet<string>): StartStep
 export function headerOf(s: { readonly card?: { readonly header: string; readonly text: string } | undefined }): string {
   const c = s.card;
   if (!c) return '';
-  if (c.header && !/^(Question|Step|A step for you)$/.test(c.header)) return c.header;
+  const title = titleOf(c);
+  if (title) return title;
   const line = c.text.trim().split('\n')[0]!.replace(/\*\*/g, '').replace(/^(?:[-*]|\d+[.)])\s+/, '');
   return low(/^(.+?)[.!?](?:\s|$)/.exec(line)?.[1] ?? line);
 }

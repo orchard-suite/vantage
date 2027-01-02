@@ -190,6 +190,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   card_asks: none('history'),
   card_misses: none('history'),
   card_reads: none('machinery'),
+  words_first: none('content'),
   title_reads: none('machinery'),
   review_checks: none('machinery'),
   card_explains: none('machinery'),

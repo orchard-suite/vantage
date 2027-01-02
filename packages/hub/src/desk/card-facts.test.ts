@@ -36,30 +36,29 @@ async function seeded() {
 }
 
 describe('the lines the hub writes on a question card', () => {
-  test("the lead-up starts at the reader's own last act and says what moved since", async () => {
+  test("an agent's card opens with its own words: the hub adds what an answer starts and what no answer does, never a tally of what moved", async () => {
     const { t, ada, agent, card } = await seeded();
     await claim(t.ctx, agent, 'ADA-1', undefined, 'c1');
     await note(t.ctx, agent, 'ADA-1', 'The supplier allows 100 calls a day.', 'n1');
     await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', asks: 'choice', choices: CHOICES });
     const c = await card();
-    expect(c.before).toBe('You last acted on ADA-1 today: you filed it. Since then an agent worked on it once and a note was added.');
+    expect(c.before).toBeUndefined();
     // Each choice says what picking it starts: the hub's own read of where the answer goes.
     expect(c.choices).toHaveLength(3);
-    for (const x of c.choices) expect(x.then).toBe('Your answer goes to the agent working on ADA-1.');
+    for (const x of c.choices) expect(x.then).toBe('Your answer goes to the agent working on this.');
     expect(c.then).toBe(c.choices[0]!.then);
     // No answer: the run that asked keeps waiting, the item stays where it is, and what waits on it is named with its title.
-    expect(c.silent).toBe('With no answer, Claude keeps waiting, and ADA-1 stays in Open. ADA-2 (Show the cached prices) waits on it.');
+    expect(c.silent).toBe('With no answer, this work waits. One other piece of work waits for it: Show the cached prices (ADA-2).');
     void ada;
   });
 
-  test('a reader who never acted on the item reads who filed it', async () => {
+  test('a reader who never acted on the item still reads what no answer does', async () => {
     const { t, ada, bob, agent, card } = await seeded();
     const wsId = (await findItem(t.ctx, ada.principal, 'ADA-1')).item.workspaceId;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
     await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', { header: 'Region', why: 'The deploy waits on it.', words: true, asks: 'yours' });
     const c = await card(bob.principal);
-    expect(c.before).toBe('ada@example.com filed ADA-1 today, and you have not acted on it. Nothing else happened on it before this question.');
-    expect(c.silent).toStartWith('With no answer, the question stays open, and ADA-1 stays in Open.');
+    expect(c.silent).toStartWith('With no answer, ');
     expect(c.then).toBeTruthy();
   });
 

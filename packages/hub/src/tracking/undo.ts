@@ -361,7 +361,7 @@ export async function undoRun(ctx: AppContext, p: Principal, run: string, opts: 
     const events: Pending[] = chosen.flatMap((c) => [...(c.through ? [c.through] : []), c.reverse!].map((data) => ({ id: byKey.get(c.key)!.found.item.id, data })));
     for (const k of new Set(chosen.map((c) => c.key))) {
       const n = chosen.filter((c) => c.key === k).length;
-      events.push({ id: byKey.get(k)!.found.item.id, data: { type: 'noted', text: `Undid ${n} change${n === 1 ? '' : 's'} run ${run} made here.`, from: `runs/${run}` } });
+      events.push({ id: byKey.get(k)!.found.item.id, data: { type: 'noted', text: `Undid ${n === 1 ? 'a change' : `${n} changes`} an agent made here.`, from: `runs/${run}` } });
     }
     for (const at of positions) await tx.query('insert into undone_events (event_id, org_id, run, by_event, by_user) values ($1, $2, $3, $4, $5) on conflict do nothing', [idAt.get(at), p.orgId, run, undo, p.userId]);
     return { events, line: lines.join('\n'), key: chosen[0]!.key, named: namedFor };
