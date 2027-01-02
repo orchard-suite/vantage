@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.194.2](https://github.com/orchard-suite/vantage/compare/v11.194.1...v11.194.2) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** keep what came before a shipped epic ([812e3c1](https://github.com/orchard-suite/vantage/commit/812e3c11c79405a24434d81989366b2c9b8b9af6))
+
 ## [11.194.1](https://github.com/orchard-suite/vantage/compare/v11.194.0...v11.194.1) (2027-01-02)
 
 ### Bug Fixes
