@@ -1,5 +1,6 @@
 /** What the chat asks of the hub about a conversation: list them, find them, start one, send on it with its files, read them back, fork it, save a secret it asked for, change its title or its place in the list, delete it. */
 import { attachmentPath, forkPath, SPROUT_API, SPROUT_SEARCH_API, type ConversationChange, type ConversationMatch, type ConversationSummary, type Send, type SproutAttachment, type SproutPlace } from '../../../../hub/src/sprout/contract.ts';
+import type { FormNow } from '../../../../hub/src/sprout/form-shape.ts';
 import type { OfferFacts } from '../../../../hub/src/sprout/offer-shape.ts';
 import type { StartPicks } from '../../../../hub/src/sprout/abilities.ts';
 import { get, send, sendForm } from '../../lib/api.ts';
@@ -39,6 +40,9 @@ export const saveSecret = (id: string, ask: string, value: string): Promise<unkn
 
 /** What a card that offers work says beside it now: what would hold a start, and where the work may be kept. */
 export const offerFacts = (id: string): Promise<OfferFacts> => get<OfferFacts>(`${at(id)}/offer`);
+
+/** A form in the chat as its person left it. */
+export const formNow = (id: string, form: string): Promise<FormNow> => get<FormNow>(`${at(id)}/forms/${encodeURIComponent(form)}`);
 
 export const renameConversation = (id: string, title: string): Promise<ConversationSummary> => send<ConversationSummary>('PATCH', at(id), { title });
 

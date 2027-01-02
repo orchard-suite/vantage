@@ -84,8 +84,8 @@ export function turnDetail(conversation: Pick<Conversation, 'entries' | 'turns'>
       continuedTurns.add(entry.turn);
       continue;
     }
-    // What Sprout changed on a card, and work it offers, is said in its reply; a note from an admin, and a line of what shipped, is no step of a turn.
-    if (entry.kind === 'tuned' || entry.kind === 'offer' || entry.kind === 'note' || entry.kind === 'news') continue;
+    // What Sprout changed on a card, work it offers, and a form it opened, is said in its reply; a note from an admin, and a line of what shipped, is no step of a turn.
+    if (entry.kind === 'tuned' || entry.kind === 'offer' || entry.kind === 'form' || entry.kind === 'note' || entry.kind === 'news') continue;
     if (entry.kind === 'thinking' || entry.kind === 'tool') {
       continuedTurns.add(entry.turn);
       if (activity === undefined) activity = stepLabel(workEntryOf(entry, entry.turn === openTurn, entry === last));

@@ -8,6 +8,7 @@ import { isPageRef, type PageRef } from './page-ref.ts';
 import { isToolCard, isToolResult, isToolStep, type ToolCard, type ToolResult, type ToolStep } from './tool-card-contract.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
 import { isHeld, type ActOutcome, type HeldAct } from './held-shape.ts';
+import { isFormCard, isFormStand, type FormCard, type FormMove, type FormStand } from './form-shape.ts';
 import { isOfferCard, isOfferEnd, type OfferCard, type OfferEnd, type OfferPress } from './offer-shape.ts';
 import type { ConversationSummary } from './summary-shape.ts';
 import { isMadeThing, isTurnThings, type HeldMark, type MadeThing, type Source, type TurnLink } from './turn-things-shape.ts';
@@ -182,6 +183,9 @@ export type EventBody =
   /** Work Sprout offers to hand to an agent of its own, on a card its person starts or puts away (ORC-0069), and how that ended. */
   | { readonly kind: 'offer'; readonly offer: string; readonly turn: string; readonly card: OfferCard }
   | { readonly kind: 'offer.settled'; readonly offer: string; readonly end: OfferEnd }
+  /** An Orrery action's form Sprout opened in the chat or added to, one card for each `form` (VAN-5109), and what came of it. */
+  | { readonly kind: 'form'; readonly form: string; readonly turn: string; readonly card: FormCard }
+  | { readonly kind: 'form.moved'; readonly form: string; readonly stand: FormStand }
   /** News the chat shows with no turn of its own (VAN-5041 point 15): what shipped. The agent hears it with its next message (shipped.ts). */
   | { readonly kind: 'news'; readonly id: string; readonly news: readonly NewsLine[] }
   /** What an admin has Sprout tell its person, with no turn of its own (VAN-5021 point 19). */
@@ -279,6 +283,8 @@ export type Send =
   | { readonly type: 'act'; readonly act: string; readonly send: boolean }
   /** The person's click on a card of work (ORC-0069): Start with each line as they left it, or the press that puts it away. */
   | { readonly type: 'offer'; readonly offer: string; readonly start: OfferPress | null }
+  /** What a form in the chat holds as the person fills it in, or what came of it (VAN-5109). */
+  | { readonly type: 'form'; readonly form: string; readonly move: FormMove }
   /** The person picked another voice on a held draft (VAN-5097): its reader moves to that group, the draft is dropped, and Sprout is asked to write it again. */
   | { readonly type: 'voice'; readonly act: string; readonly to: string }
   /** Puts back a Sprout card Sprout changed here for them (VAN-5096), by the version it made. */
@@ -384,6 +390,8 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'news',
   'offer',
   'offer.settled',
+  'form',
+  'form.moved',
   'tuned',
   'tuned.undone',
   'todos',
@@ -487,6 +495,10 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'offer') && str(o, 'turn') && isOfferCard(o['card']);
     case 'offer.settled':
       return str(o, 'offer') && isOfferEnd(o['end']);
+    case 'form':
+      return str(o, 'form') && str(o, 'turn') && isFormCard(o['card']);
+    case 'form.moved':
+      return str(o, 'form') && isFormStand(o['stand']);
     case 'tuned':
       return str(o, 'turn') && str(o, 'card') && str(o, 'title') && num(o, 'version') && strings(o['added']) && strings(o['removed']);
     case 'tuned.undone':

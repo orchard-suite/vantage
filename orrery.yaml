@@ -1031,6 +1031,7 @@ features:
     - GET /api/sprout/conversations/:id/builders
     - GET /api/sprout/conversations/:id/events
     - POST /api/sprout/conversations/:id/fork
+    - GET /api/sprout/conversations/:id/forms/:form
     - GET /api/sprout/conversations/:id/history
     - GET /api/sprout/conversations/:id/news
     - GET /api/sprout/conversations/:id/offer

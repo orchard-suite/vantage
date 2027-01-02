@@ -44,7 +44,8 @@ export async function workDoor(ctx: AppContext, p: Principal, conversationId: st
   };
 }
 
-const refused = async (act: () => Promise<string>): Promise<{ content: { type: 'text'; text: string }[]; isError?: true }> => {
+/** What a tool answers, or the hub's reason where it refused. */
+export const refused = async (act: () => Promise<string>): Promise<{ content: { type: 'text'; text: string }[]; isError?: true }> => {
   try {
     return { content: [{ type: 'text', text: await act() }] };
   } catch (err) {

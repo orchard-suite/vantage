@@ -9,6 +9,7 @@
 import type { DeskCount } from './rail-badges.ts';
 import type { Context } from 'hono';
 import type { HubEnv } from './env.ts';
+import { catalogFrames } from '../catalog/setting.ts';
 import type { AppContext } from '../context.ts';
 import type { View } from './views.ts';
 import type { SettingsNavModel } from './settings-model.ts';
@@ -97,6 +98,6 @@ export async function sendPage(ctx: AppContext, c: Context<HubEnv>, answer: Page
   if (!p) throw unauthorized();
   const frame = await frameModel(ctx, p, c.get('csrf'), desk);
   const theme = readerTheme(p);
-  // The app moves between pages under the policy of the page it opened at, so every page may show a file's preview.
-  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame, ...(c.get('seen') !== undefined ? { seen: c.get('seen') } : {}) } }), 200, { vary: PAGE_HEADER, 'content-security-policy': csp(c.get('nonce'), { frames: ctx.config.SPROUT_FILES_PREVIEWS, images: [FILE_ICONS] }) });
+  // The app moves between pages under the policy of the page it opened at, so every page may show a file's preview and a form of the catalog's.
+  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame, ...(c.get('seen') !== undefined ? { seen: c.get('seen') } : {}) } }), 200, { vary: PAGE_HEADER, 'content-security-policy': csp(c.get('nonce'), { frames: [...ctx.config.SPROUT_FILES_PREVIEWS, ...catalogFrames(ctx.config)], images: [FILE_ICONS] }) });
 }
