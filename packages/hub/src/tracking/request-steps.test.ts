@@ -13,6 +13,8 @@ import { answerQuestion, ask } from './questions.ts';
 import { get } from './read.ts';
 import { reshape } from './reshape.ts';
 import { rebuild } from './store.ts';
+import { tick } from './tick.ts';
+import { rework } from './worked.ts';
 import { link, move, note, put, watch } from './write.ts';
 
 const KINDS = [
@@ -100,6 +102,34 @@ describe('the steps of a request', () => {
     // The last piece resolves it, which is told once.
     expect((await heard(cy)).slice(5).map((n) => n.title)).toEqual(['ASK-1 is resolved: A refund page']);
     expect((await heard(cy))[5]!.body).toContain('What it became is done: Draw the refund page; Send the money back.');
+  });
+
+  test('a request its asker answered back is closed again by the work that closed it, and not by work done since', async () => {
+    const { t, ada, bob, k } = await asked();
+    const { ctx } = t;
+    const state = async (): Promise<string> => (await findItem(ctx, ada.principal, 'ASK-1')).item.state;
+    await put(ctx, ada.principal, { item: 'ASK-1', body: 'A page for refunds.\n\n## Done when\n\n- It sends the money back.\n' }, k());
+    const first = (await put(ctx, ada.principal, { kind: 'ST', title: 'Draw the refund page' }, k())).key;
+    await link(ctx, ada.principal, first, { rel: 'came-from', target: 'ASK-1' }, k());
+    await align(ctx, ada.principal, 'ASK-1', { verdict: 'fits', brief: 'It fits.' }, k());
+    await move(ctx, ada.principal, 'ASK-1', { to: 'accepted' }, k());
+    await move(ctx, ada.principal, first, { to: 'done' }, k());
+    expect(await state()).toBe('resolved');
+    await tick(ctx, ada.principal, 'ASK-1', { criterion: 1, note: 'Sent one.' }, k());
+    await move(ctx, bob.principal, 'ASK-1', { to: 'new', note: 'It still keeps my money.' }, k());
+    // Whatever reads the old proof again, before a person took it and after, leaves it open.
+    const again = async (): Promise<string> => {
+      const { id, orgId } = (await findItem(ctx, ada.principal, 'ASK-1')).item;
+      await ctx.db.transaction((tx) => rework(tx, orgId, [id], []));
+      return state();
+    };
+    expect([await state(), await again()]).toEqual(['new', 'new']);
+    await move(ctx, ada.principal, 'ASK-1', { to: 'accepted' }, k());
+    expect([await state(), await again()]).toEqual(['accepted', 'accepted']);
+    const second = (await put(ctx, ada.principal, { kind: 'ST', title: 'Send the money back' }, k())).key;
+    await link(ctx, ada.principal, second, { rel: 'came-from', target: 'ASK-1' }, k());
+    await move(ctx, ada.principal, second, { to: 'done' }, k());
+    expect(await state()).toBe('resolved');
   });
 
   test('a request that ends as declined, or as a repeat of another, says nothing to who asked', async () => {

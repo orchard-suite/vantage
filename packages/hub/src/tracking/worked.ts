@@ -60,7 +60,7 @@ import { stepPartSql, YES_OPEN } from './sql-rules.ts';
 import { NEWEST_RELEASE } from './showcase-rules.ts';
 import { ranNote, runItems, type RunWork } from './run-work.ts';
 import { movedWords } from './moved-words.ts';
-import { askDropped, backFromProof, mayAskToDrop, nothingLeft } from './request-work.ts';
+import { askDropped, backFromProof, mayAskToDrop, nothingLeft, onOldProof } from './request-work.ts';
 
 /** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
 export function isWorked(def: KindDef): boolean {
@@ -316,7 +316,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     const dropped = await nothingLeft(tx, def, s, proof);
     // Its tracker alone says a version it mirrors was released: proof starts one and never ships it.
     const version = tracked && isVersionRef(s.ref);
-    const waits = s.class !== 'done' && (version || dropped || (await waitsOnYes(tx, s)));
+    const waits = s.class !== 'done' && (version || dropped || (await waitsOnYes(tx, s)) || (await onOldProof(tx, def, s, proof.at)));
     // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
     const check = def.free ? levelOf('check', def.steps, await stepsOf(tx, s)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).

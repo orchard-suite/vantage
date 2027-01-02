@@ -39,6 +39,24 @@ export const mayAskToDrop = async (tx: Db, def: KindDef, s: ItemState): Promise<
 export const nothingLeft = async (tx: Db, def: KindDef, s: ItemState, proof: Proof): Promise<boolean> => allDropped(proof) && (rootOf(def) === 'request' || (await hasDroppedPart(tx, s)));
 
 /**
+ * Whether a request somebody opened again still has only what closed it
+ * before: no proof and no line met since. The one who asked said that was
+ * not it, so the hub leaves it for a person to close, or for new proof.
+ */
+export async function onOldProof(tx: Db, def: KindDef, s: Pick<ItemState, 'id' | 'class'>, proofAt: string | null): Promise<boolean> {
+  if (rootOf(def) !== 'request' || s.class === 'done' || s.class === 'parked') return false;
+  const closed = def.states.filter((x) => x.class === 'done' || x.class === 'parked').map((x) => x.id);
+  const back = await maybe<{ at: Date; ticked: boolean }>(
+    tx,
+    `select m.at, exists (select 1 from item_events t where t.item_id = m.item_id and t.position > m.position and t.type = 'ticked') as ticked
+       from item_events m where m.item_id = $1 and m.type = 'moved' and m.data ->> 'from' = any($2::text[]) and m.data ->> 'class' in ('not-started', 'in-progress')
+      order by m.position desc limit 1`,
+    [s.id, closed],
+  );
+  return !!back && !back.ticked && (proofAt === null || Date.parse(proofAt) <= +new Date(back.at));
+}
+
+/**
  * Where an item goes back to when it waits only on proof and its every
  * part was dropped: the state it came from, as failed delivery goes back
  * (VAN-3064), since no proof will come and only from there can its owner
