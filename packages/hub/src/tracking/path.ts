@@ -22,6 +22,7 @@ import { timeOf } from './schedule.ts';
 import { sizeTimesIn } from './sizes.ts';
 import { startsAt } from './start-asks.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { selfDaysIn } from './turn-reads.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
 /** The most items one path reads; a path past it says so. */
@@ -176,7 +177,8 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
     }));
   // A line runs as many at once as builders over the item's scope allow (VAN-3211); with no line and nothing started, the limit changes nothing, so it is not read.
   const builders = lines.length || [...items.values()].some((x) => x.started) ? await buildersLimit(ctx.dbRead, p.orgId, f.item.scope ?? (await workspaceById(ctx.dbRead, f.item.workspaceId))?.scope ?? null) : undefined;
-  return { path: pathOf({ target: f.item.id, items, lines, ...(builders !== undefined ? { builders } : {}) }), items, capped };
+  const later = f.item.class === 'not-started' && f.item.plan ? (await selfDaysIn(ctx.dbRead, [f.item.plan.id])).size > 0 : false;
+  return { path: pathOf({ target: f.item.id, items, lines, ...(builders !== undefined ? { builders } : {}), ...(later ? { later } : {}) }), items, capped };
 }
 
 /** The `#path` part of an item. */

@@ -10,6 +10,7 @@ import type { PlanRefresh, RefreshRow } from '../../../hub/src/web/plan-refresh.
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { count } from './orchestrate-model.ts';
+import { APPROVE_AND_START, tickLabel } from '../../../hub/src/web/desk-stage-model.ts';
 import { WATCH_MS } from './item-lock.tsx';
 import { readAgain, stopCheck } from './plan-check.ts';
 import { item, type Oz } from './orchestrate-kit.tsx';
@@ -96,7 +97,7 @@ function Changes({ m, r, run, busy }: Part & { readonly r: Extract<PlanRefresh, 
   const leave = (): void =>
     void run('Leaving it', async () => {
       await send('POST', `${item(r.key)}/move`, { to: 'declined', note: NOTE });
-      return 'Nothing changed. The plan is checked.';
+      return m.ran ? 'Nothing changed. The rest starts as it was.' : 'Nothing changed. The plan is checked.';
     });
   const tell = (e: FormEvent): void => {
     e.preventDefault();
@@ -111,10 +112,10 @@ function Changes({ m, r, run, busy }: Part & { readonly r: Extract<PlanRefresh, 
         </b>
         <span>{r.causes ? `${count(r.causes.length, 'cause')} ${r.causes.length === 1 ? 'sits' : 'sit'} behind ${r.behind} of them.` : r.still ? `${r.still} still ${r.still === 1 ? 'needs' : 'need'} doing, each on its own.` : 'Nothing else in it needs doing.'}</span>
         <button type="button" className="btn s g" disabled={busy !== undefined} onClick={leave}>
-          Leave as is
+          {m.ran ? 'Start without the changes' : 'Leave as is'}
         </button>
         <button type="button" className="btn s p" disabled={busy !== undefined || !on.length} onClick={apply}>
-          Apply {count(on.length, 'change')}
+          {m.ran ? tickLabel(on.length, r.rows.length, APPROVE_AND_START) : `Apply ${count(on.length, 'change')}`}
         </button>
       </div>
       {r.causes ? (

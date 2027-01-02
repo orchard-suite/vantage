@@ -28,6 +28,7 @@ export function whoseTurn(by: string, go: Pick<Go, 'move' | 'paused' | 'held'>, 
   const warn = (turn: string, chip: string, yours: { readonly yours?: true } = {}): Started => ({ by, turn, chip, tone: 'warn', ...yours });
   if (go.paused) return warn('paused', 'Paused');
   if (go.held === 'right' && answer !== 'yours') return warn('waits for a yes to start', 'Waits for a yes');
+  if (go.held === 'review' && go.move === 'held') return warn(you ? 'waits on your answer to its check' : 'waits on an answer to its check', you ? 'Asks you' : 'Asks', mine);
   if (answer) return answer === 'yours' ? warn(YOUR_TURN, 'Asks you', { yours: true }) : warn('waits on an answer', 'Asks');
   const waits: Readonly<Record<GoMove, () => Started>> = {
     run: () => ({ by, turn: 'an agent works it', chip: 'Building', tone: 'ok' }),

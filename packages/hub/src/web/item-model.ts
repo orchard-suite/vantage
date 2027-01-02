@@ -57,7 +57,7 @@ import type { RunSheet } from './item-run.ts';
 import { goesOn, splitOf, type Split } from './item-epic.ts';
 import type { EpicRoute } from './epic-graph.ts';
 import { itemTeams, type ItemTeams } from './item-teams.ts';
-import type { GoLead } from './item-go.ts';
+import type { GoLead } from './item-go.ts'; import type { DraftPlan } from './item-put-off.ts';
 import type { HeldUp } from '../tracking/held-up.ts';
 import { kindSaid, sideOf, workerSays } from './item-side.ts'; import { isEpic, typeOf, type RowFact } from '../tracking/row-facts.ts';
 import { agentShort, type AgentShown } from '../auth/agent-shown.ts';
@@ -272,7 +272,7 @@ export interface ItemModel {
   /** Where its own start stands before a builder has it: opening, waiting for its machine, or failed, with why. */
   readonly starting?: Starting;
   /** The plan it is in that nobody has run. */
-  readonly draftPlan?: GoLead['plan'];
+  readonly draftPlan?: DraftPlan;
   readonly heldUp?: HeldUp;
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };

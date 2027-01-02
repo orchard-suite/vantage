@@ -17,6 +17,7 @@ import type { Grade } from './grade.ts';
 import type { Footing } from './footing.ts';
 import type { Tick } from './criteria.ts';
 import type { StandingStep } from './next-step.ts';
+import type { SelfStart } from './plan-auto.ts';
 import type { TicketPlay } from './ticket-play.ts';
 
 export interface ItemRow {
@@ -35,6 +36,7 @@ export interface ItemRow {
   readonly askers: string[];
   readonly next: StandingStep | null;
   readonly play: TicketPlay | null;
+  readonly auto: SelfStart | null;
   readonly asker_agent: string | null;
   readonly submitted: Submitted | null;
   readonly entered_from: string | null;
@@ -154,6 +156,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     askers: row.askers ?? [],
     next: row.next ?? null,
     play: row.play ?? null,
+    auto: row.auto ?? null,
     askerAgent: row.asker_agent,
     submitted: row.submitted,
     enteredFrom: row.entered_from,

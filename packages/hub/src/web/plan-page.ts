@@ -6,6 +6,7 @@
  * A plan is filled by hand, from a view, an epic, or picked rows, or by
  * Sprout. Only a person runs one, stops it, puts it away, or brings it back.
  */
+import { selfStartDay } from '../tracking/plan-auto.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -23,7 +24,7 @@ import { fitOf, needsOf, type FitItem } from '../tracking/plan-fit.ts';
 import { minutesLeft } from '../tracking/plan-likely.ts';
 import { buildersLimit } from '../tracking/fuse.ts';
 import { ownSaved } from '../tracking/saved-query.ts';
-import { calendarDay, dayOf, nearDay, whenText } from '../day.ts';
+import { dayName, calendarDay, dayOf, nearDay, whenText } from '../day.ts';
 import { viewNamed } from './orchestrate-filter.ts';
 import { WORK_LIST } from './orchestrate-work-model.ts';
 import { HIGH_QUERY, highName, viewOf } from './orchestrate-page-model.ts';
@@ -93,6 +94,10 @@ export interface PlanPageModel {
   readonly from?: PlanSource;
   /** When its work was last read against what is true, in words, and how much of it shipped or joined since. */
   readonly checked?: { readonly says: string; readonly shipped: number; readonly joined: number };
+  /** The day a draft starts by itself, once it is checked that morning (tracking/plan-auto.ts). */
+  readonly auto?: { readonly on: string; readonly says: string };
+  /** It started by itself: what its check would change waits for its person's answer. */
+  readonly ran?: true;
   /** An agent of the hub's holds it (tracking/lock.ts): why, in one sentence. Nothing in it changes or starts until that ends. */
   readonly locked?: string;
   /** The open work: how much can start, how much waits on other work in it, and how much on work outside it. */
@@ -291,6 +296,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     buildersLimit(ctx.dbRead, p.orgId, item.scope),
   ]);
   const cadence = label(item.labels['cadence']);
+  const selfStart = selfStartDay(item);
   const starter = state === 'running' ? await starterOf(ctx, p, item.id) : undefined;
   const refresh = author && state !== 'closed' ? await planRefresh(ctx, p, { id: item.id, key: item.key, from: label(item.labels['from']) }, sprint.rows.filter((r) => r.group !== 'shipped').map((r) => r.key)) : undefined;
   const goal = label(item.labels['goal']);
@@ -328,6 +334,8 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(from ? { from } : {}),
     ...(starter ? { starter } : {}),
     ...(checked ? { checked } : {}),
+    ...(selfStart ? { auto: { on: selfStart, says: dayName(selfStart) } } : {}),
+    ...(state === 'running' && item.auto?.ran ? { ran: true as const } : {}),
     ...(lock ? { locked: lockedWhile(lock, true) } : {}),
     open: { now: open.filter((r) => !r.waits?.length && !(r.starts !== 'working' && (r.yes || r.no))).length, waits: waiting.length - outside, outside },
     starting,

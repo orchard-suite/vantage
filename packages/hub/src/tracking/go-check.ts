@@ -62,6 +62,7 @@ import { programAhead } from '../program/facts.ts';
 import { moveOrders } from './go-move.ts';
 import { moveHorizons } from './horizon-move.ts';
 import { locksOf } from './lock.ts';
+import { reviewHolds } from './plan-held.ts';
 import { passKey } from './go-queue.ts';
 import { startReach, whoStarts, type Yes } from '../starters.ts';
 import { syncGates } from './start-asks.ts';
@@ -200,7 +201,7 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   // A walk-in's items are its session's to work, never the check's to start; once nobody holds any, its session left it, and it no longer counts against the walk-in limit.
   if (go.walkIn) return endWalkIn(ctx, orgId, goals);
   const near = new Set(goals.flatMap((g) => [g.id, ...g.parts.map((x) => x.id)]));
-  const { goals: holds, yes } = await fused(ctx, orgId, go.by, goals);
+  const { goals: holds, yes } = await fused(ctx, orgId, go.by, goals, await reviewHolds(ctx.db, plan));
   const c = workOut({ ...(running && within ? { carries: within } : {}), ...(within ? { within } : {}) }, holds, all.filter((e) => near.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orgId, go.by, grp, plan?.id));
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: GO_AGENT, session: hubSession(GO_AGENT.id, grp) } : undefined;
   // A start acts as the person who gave the go: it gives the item to their own agents and starts its conversation on the template it runs on, or on their machine; with no machine to start on, the conversation that started it opens the worker.
@@ -328,19 +329,23 @@ const yesLine = (y: Yes | undefined): string => `It waits for a yes from ${y?.wh
  * yes can come early. It is read again on every pass, so a right taken
  * back holds what no builder is on. Then the lock of an agent of the
  * hub's at work on it (lock.ts), which holds one that stopped as one that
- * never began, then a fuse (VAN-3200): each item that could start, in its
+ * never began, and an open answer to what its plan's check would change
+ * (plan-held.ts), then a fuse (VAN-3200): each item that could start, in its
  * program's lineup, takes the room left under the builder limit, or the
  * line that holds it. The fuses are read only when an item could start.
  * `yes` says who is asked in each space.
  */
-async function fused(ctx: AppContext, orgId: string, person: string, found: readonly Goal[]): Promise<{ readonly goals: readonly Goal[]; readonly yes: ReadonlyMap<string, Yes> }> {
+async function fused(ctx: AppContext, orgId: string, person: string, found: readonly Goal[], review: ReadonlySet<string>): Promise<{ readonly goals: readonly Goal[]; readonly yes: ReadonlyMap<string, Yes> }> {
   const due = found.filter((g) => !closed(g) && !g.paused && !started(g) && !g.broke);
   const reach = await startReach(ctx.db, person, due.map((g) => g.id));
   const barred = new Set(due.filter((g) => reach.get(g.id) !== 'starts').map((g) => g.id));
   const yes = await whoStarts(ctx.db, found.filter((g) => barred.has(g.id)).map((g) => g.space));
   const all = barred.size ? found.map((g) => (barred.has(g.id) ? { ...g, fused: yesLine(yes.get(g.space)), limit: 'right' as const } : g)) : found;
   const locks = await locksOf(ctx.db, orgId, all.filter((g) => !closed(g) && !g.busy && !g.fused).map((g) => g.id));
-  const goals = locks.size ? all.map((g) => (locks.has(g.id) ? { ...g, fused: 'It is locked while an agent of the hub works on it, and starts when that ends (VAN-3211)', limit: 'lock' as const } : g)) : all;
+  const goals = all.map((g): Goal => {
+    if (locks.has(g.id)) return { ...g, fused: 'It is locked while an agent of the hub works on it, and starts when that ends (VAN-3211)', limit: 'lock' };
+    return !g.fused && !closed(g) && !started(g) && review.has(g.key) ? { ...g, fused: "It waits for an answer to what its plan's check would change", limit: 'review' } : g;
+  });
   const could = inOneOrder(goals.filter((g) => !closed(g) && !g.paused && !g.fused && !started(g) && !g.asked && !g.broke && !g.waits && !onProof(g)), (g) => g.place);
   if (!could.length) return { goals, yes };
   const fuses = await fusesFor(ctx, orgId, person);

@@ -93,7 +93,7 @@ describe('a card that offers work', () => {
     expect((await s.settled()).map((x) => x.outcome)).toEqual(['started']);
   });
 
-  test('Not now writes nothing; an order starts at once, unless the hub and not a person woke the turn', async () => {
+  test('a card put away writes nothing; an order starts at once, unless the hub and not a person woke the turn', async () => {
     const s = await chat();
     const no = await raiseOffer(s.ctx, s.p, s.c.id, ASK);
     expect((await s.press(no.offer, null)).body['outcome']).toBe('dropped');

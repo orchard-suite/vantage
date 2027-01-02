@@ -53,7 +53,7 @@ export interface OfferPress {
   readonly place: string;
 }
 
-/** How a card ended: the work started, it waits its turn, it is kept but could not start, or its person said not now. */
+/** How a card ended: the work started, it waits its turn, it is kept but could not start, or its person put it away. */
 export type OfferOutcome = 'started' | 'waits' | 'stuck' | 'dropped';
 export const OFFER_OUTCOMES: readonly OfferOutcome[] = ['started', 'waits', 'stuck', 'dropped'];
 

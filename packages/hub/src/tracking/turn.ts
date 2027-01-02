@@ -32,6 +32,7 @@ import type { Owner } from './state.ts';
 import type { GoMove } from './go.ts';
 import { moverOf, type Mover } from './mover.ts';
 import { questionMoving } from './question-shape.ts';
+import { selfStartDay } from './plan-auto.ts';
 import { reviewOpen } from './review-shape.ts';
 import { bodyNeeded, ruled, type Guess } from './ask-rules.ts';
 
@@ -198,6 +199,7 @@ function goTurn(t: TurnInput): Whose_ | undefined {
   if (move === 'run') return { whose: 'agents', text: 'the run the hub starts on it' };
   if (move === 'proof') return { whose: 'proof', text: 'the hub, as the proof it waits on arrives: no person or agent moves it on' };
   if (go.held === 'right') return { whose: 'waits', text: 'whoever may start builders in its space, who is asked for a yes to start it' };
+  if (go.held === 'review') return { whose: 'waits', text: `the answer of ${by} to what its plan's check would change` };
   return { whose: 'waits', text: 'the hub, which starts it once the limit that holds it lets go' };
 }
 
@@ -239,6 +241,9 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   if (held.length) return heldTurn(held);
   if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
   if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
+  // A plan that starts by itself waits for its day, and so does what it holds: nobody is asked to start either (VAN-3211).
+  const day = item.class === 'not-started' ? (selfStartDay(item) ?? (await r.planDay(item))) : undefined;
+  if (day) return { whose: 'waits', text: day > dayOf() ? `the day it starts by itself, ${day}, once the hub has checked it that morning; ${t.owner ?? 'its owner'} may start it early` : 'the hub, which checks it today and then starts it' };
   // Before the day it starts, it waits on the date; its owner may start it early (VAN-3140).
   const starts = startsLater(item);
   if (starts) return { whose: 'waits', text: `the day it starts, ${starts}; ${t.owner ?? 'its owner'} may start it early` };
