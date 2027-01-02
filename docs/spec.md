@@ -5735,6 +5735,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   month, on the day the Playbook names, it lists the answers the desk
   did not keep, each with the tickets, as what to talk about
   (`playbook/kept.ts`).
+- **Whether it is solved** (`tracking/solved.ts`). As a request resolves,
+  the hub asks each person who asked for it "Did this solve it?", in the
+  same write, one question each, in the words and as often as the
+  space's Playbook says. A yes is kept and moves nothing; a no is the
+  asker's own answer back. The email of the resolve carries both answers
+  as signed links (`tracking/solved-link.ts`), since most askers never
+  sign in, and a link acts only on a press. Where the Playbook asks for
+  it, a yes is followed by a rating from 1 to 5 with a few words
+  (`tracking/rating.ts`, a `rated` event): the team reads it, and the
+  public log does not show it. A kind's `#solved` part counts each
+  resolved request by how it ended with its askers.
 - **A customer who goes quiet** (`service-desk/quiet.ts`). The desk asks
   as often as its Playbook says, then the ticket closes by itself, with a
   word to the customer, and their next word opens it again for as long as

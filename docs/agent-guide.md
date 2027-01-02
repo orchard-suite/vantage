@@ -5996,6 +5996,30 @@ A target is worked out each time it is read, from the lane as it stands,
 and never kept: change a promise, and every open request follows it. To
 page someone when a target is missed is not a lane's to do.
 
+#### Solved
+
+A team closes a request. Only the person who asked knows whether it
+works. So as a request resolves, the hub asks each person who asked for
+it "Did this solve it?", in the same write. You never ask it yourself,
+and never answer it for your person: the hub refuses an agent's answer.
+
+- **Yes** is kept and moves nothing. **No** is the asker's own answer
+  back: the request is open again, with their words. They answer on the
+  page, or with one press in the email.
+- **What a space asks is in its Playbook** (`playbook/<space>#answers.asked`):
+  the question, the question and a rating from 1 to 5 after a yes, or
+  nothing; and how often it asks the same person.
+- Nobody is asked about a request they resolved themselves, one that was
+  declined, or one that closed because they never wrote back.
+- `REQ#solved` counts, by lane and type, each request resolved in the last
+  90 days: solved by the word of who asked, answered back, asked and not
+  answered, and not asked. Declined ones stand beside them. Each request
+  counts once, by how it ended last.
+
+When you say how many were solved, say both numbers: 9 said yes, of 14
+asked. Silence is not a yes, and never count it as one. Say what ratings
+were given, and never an average of a few.
+
 #### Pictures as proof
 
 A line about something a person sees is proved by a picture of it
@@ -12683,7 +12707,8 @@ asker's words: the person, or the person their agent acts for, and the
 request's owner when it has one. The agent is not sent it again. `REQ#declines` counts a type's declined items by the line each
 quotes, the most hit first. A line that is hit often may be a line to
 change. `REQ#targets` counts the first answers and resolves met and missed
-(guide#targets).
+(guide#targets), and `REQ#solved` how many were solved by the word of who
+asked (guide#solved).
 
 Where a space has no triage agent, a person weighs an outside request:
 with their own agent, or with Align it with Sprout on the request's

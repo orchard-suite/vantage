@@ -67,7 +67,7 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 | Organization, or a group of customers | A [group](view:set-up-a-desk#who-asks) of people who ask |
 | Queue | **Work**, then [Requests](view:work-the-desk#queue) |
 | Public reply, and internal note | [Reply to the asker, and note for the team](view:work-the-desk#write-a-note) |
-| Canned response | A [help page](view:work-the-desk#write-a-note) you send with one press |
+| Canned response | A [help page](view:work-the-desk#write-a-note) you send with one press, or a [step](view:playbook#steps) that Sprout writes the answer from |
 | Knowledge base, in Confluence | The [help pages](view:set-up-a-desk#help-pages) of your space |
 | SLA | What you [promise](view:set-up-a-desk#promises), for the first answer and for the finish |
 | Approval step | [Who must say yes](view:set-up-a-desk#approvers), on the type |
@@ -81,7 +81,7 @@ Items have a key like an issue does, such as `BCN-10`. Press the **/** key on an
 | Reports on SLA | Ask your agent for the [targets](view:set-up-a-desk#promises) of your request list |
 | Assets | Nothing. Keep the list where it is, and link to it from a request |
 | Waiting for customer | No state. Put a [question](view:work-the-desk#ask-the-asker) on the request, and the clock stops |
-| Satisfaction score | Nothing yet. A person who was not helped can [answer back](view:requests#answer-back) |
+| Satisfaction score | Each person is asked if it is solved. Your desk can [ask for a rating](view:playbook#ask-when-solved) from 1 to 5 too |
 
 [Come from another help desk](view:from-another-desk) shows the daily jobs side by side, and how to switch.
 

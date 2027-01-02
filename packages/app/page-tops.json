@@ -95,12 +95,87 @@
       "for": "the next ticket, and the ones after it",
       "at": ".qd-list, .qd-first",
       "wide": {
-        "above": 2,
-        "starts": "price labels print"
+        "above": 3,
+        "starts": "missed call from"
       },
       "phone": {
         "above": 0,
-        "starts": "first reply in"
+        "starts": "late missed call"
+      }
+    },
+    {
+      "path": "/playbook/shop-support",
+      "on": "hal",
+      "view": "playbook",
+      "for": "the next question to decide, and the parts of the Playbook",
+      "at": ".pbk-next",
+      "wide": {
+        "above": 2,
+        "starts": "next to decide"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "next to decide"
+      }
+    },
+    {
+      "path": "/playbook/shop-support/chase",
+      "on": "hal",
+      "view": "playbook",
+      "for": "one question, and the answers to pick from",
+      "at": ".pbk-picks",
+      "wide": {
+        "above": 3,
+        "starts": "ask once then"
+      },
+      "phone": {
+        "above": 3,
+        "starts": "ask once then"
+      }
+    },
+    {
+      "path": "/playbook/shop-support",
+      "on": "gus",
+      "view": "playbook",
+      "for": "finding what the desk does when something comes in, and reading how it works",
+      "at": ".pbk-find",
+      "wide": {
+        "above": 2,
+        "starts": ""
+      },
+      "phone": {
+        "above": 1,
+        "starts": ""
+      }
+    },
+    {
+      "path": "/playbook/shop-support/plays",
+      "on": "hal",
+      "view": "playbook",
+      "for": "the lists of steps",
+      "at": ".pbk-plays",
+      "wide": {
+        "above": 1,
+        "starts": "customer is upset"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "customer is upset"
+      }
+    },
+    {
+      "path": "/playbook/shop-support/plays/new",
+      "on": "hal",
+      "view": "playbook",
+      "for": "the steps being written",
+      "at": ".pbk-form",
+      "wide": {
+        "above": 1,
+        "starts": "what goes wrong"
+      },
+      "phone": {
+        "above": 0,
+        "starts": "what goes wrong"
       }
     },
     {
@@ -727,11 +802,11 @@
       "at": ".cg-list, .adm.cg ol, .adm.cg table, .adm.cg ul",
       "wide": {
         "above": 3,
-        "starts": "ada example changed"
+        "starts": "hal changed the"
       },
       "phone": {
         "above": 3,
-        "starts": "ada example changed"
+        "starts": "hal changed the"
       }
     },
     {

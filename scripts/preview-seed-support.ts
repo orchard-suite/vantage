@@ -48,6 +48,8 @@ interface Filed {
   readonly back?: string;
   /** The steps of the first play that are done, each with what the customer said. */
   readonly steps?: readonly string[];
+  /** What its person wrote as they solved it, and whether the customer said yes to it already. */
+  readonly solved?: { readonly note: string; readonly yes?: true };
   /** What its person asked the customer, who has not answered. */
   readonly asks?: { readonly header: string; readonly why: string; readonly question: string };
 }
@@ -63,6 +65,8 @@ const TICKETS: readonly Filed[] = [
   { by: 'dee', title: 'The gift card page is slow', body: 'It takes a minute to open.', type: 'problem', ago: DAY, has: 'gus', said: 'Which store are you in when it is slow?', then: { what: 'wait', hours: 30 } },
   { by: 'bob', title: 'Move the returns desk to the front till', body: 'People wait in two lines now.', type: 'change', ago: 2 * DAY, has: 'gus', said: 'Yes, we can move it.', asks: { header: 'Which till takes the returns?', why: 'Two tills stand at the front.', question: 'Which till should take the returns?' } },
   { by: 'dee', title: 'A clerk cannot see the stock page', body: 'It says the page is not for them.', type: 'question', ago: 2 * DAY + 60, has: 'fay', said: 'I can open it for them.', asks: { header: 'Who is the clerk?', why: 'I open the page for one person at a time.', question: 'What is the email address of the clerk?' } },
+  { by: 'eve', title: 'The receipt printer is out of ink', body: 'The last receipts are too light to read.', type: 'problem', ago: 2 * DAY, has: 'gus', solved: { note: 'A new ribbon came this morning, and the receipts are dark again.', yes: true } },
+  { by: 'dee', title: 'The back door scanner beeps all day', body: 'It beeps each time someone walks by.', type: 'problem', ago: 2 * DAY, has: 'fay', solved: { note: 'I turned it away from the hall, so it only sees the door.' } },
 ];
 
 /** How long ago the desk was set up. What changed since is still news. */
@@ -75,6 +79,7 @@ const DECIDED: readonly (readonly [string, { readonly pick: readonly string[]; r
   ['order', { pick: ['soonest'] }],
   ['take', { pick: ['each'] }],
   ['start', { pick: ['read', 'beside', 'easy'] }],
+  ['asked', { pick: ['rating'] }],
   ['numbers', { pick: ['first', 'word', 'calls', 'solved'] }],
 ];
 
@@ -116,7 +121,7 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
     if (f.has) {
       const who = desk[f.has];
       await call(who.headers, 'PUT', '/items', { item: key, owner: who.email });
-      await call(press(who), 'POST', `/items/${key}/notes`, { text: f.said, audience: 'public', ...(f.then ? { then: { what: f.then.what, at: new Date(Date.now() + f.then.hours * 3_600_000).toISOString() } } : {}) });
+      if (f.said) await call(press(who), 'POST', `/items/${key}/notes`, { text: f.said, audience: 'public', ...(f.then ? { then: { what: f.then.what, at: new Date(Date.now() + f.then.hours * 3_600_000).toISOString() } } : {}) });
       if (f.told) {
         await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type in ('noted', 'next')", [row!.id, f.told]);
         // A step said that long ago has run out by now.
@@ -124,6 +129,10 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
       }
       if (f.steps) for (const [i, said] of f.steps.entries()) await call(press(who), 'POST', '/service-desk/step', { ticket: key, play: plays[0]!.id, step: plays[0]!.steps[i]!.id, ...(said ? { said } : {}) });
       if (f.back) await call(press(customers[f.by]), 'POST', `/items/${key}/notes`, { text: f.back, audience: 'public' });
+      if (f.solved) {
+        await call(press(who), 'POST', `/items/${key}/move`, { to: 'resolved', note: f.solved.note });
+        if (f.solved.yes) await call(press(customers[f.by]), 'POST', `/items/${key}/answer`, { option: 'Yes, it did' });
+      }
       if (f.asks) await ask(t.ctx, { ...who.principal, via: 'session' }, key, f.asks.question, crypto.randomUUID(), { header: f.asks.header, why: f.asks.why, words: true });
     }
     await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type = 'created'", [row!.id, f.ago]);

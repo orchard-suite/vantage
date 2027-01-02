@@ -61,6 +61,7 @@ test('nothing is added above what a page is for', async () => {
   const eve = as('eve', hub);
   const bob = as('bob', hub);
   const gus = as('gus', hub);
+  const hal = as('hal', hub);
   const free = as('ada', hub, idle);
   try {
     while (!(await fetch(hub, { method: 'HEAD' }).then((r) => r.ok, () => false))) {
@@ -70,7 +71,7 @@ test('nothing is added above what a page is for', async () => {
     const agent = await idIn(`${hub}/w/beacon`, /"agent":"(agt_[^"]+)"/);
     const person = await idIn(`${hub}/admin/friction`, /people\/([^"\\]+)/);
     const shots = process.env['PAGE_TOPS_SHOTS'];
-    const args = ['-base', hub, '-on', `eve=${eve.url.origin}`, '-on', `bob=${bob.url.origin}`, '-on', `gus=${gus.url.origin}`, '-on', `free=${free.url.origin}`, '-file', join(root, 'packages/app/page-tops.json'), '-var', `agent=${agent}`, '-var', `person=${person}`, '-views', VIEWS];
+    const args = ['-base', hub, '-on', `eve=${eve.url.origin}`, '-on', `bob=${bob.url.origin}`, '-on', `gus=${gus.url.origin}`, '-on', `hal=${hal.url.origin}`, '-on', `free=${free.url.origin}`, '-file', join(root, 'packages/app/page-tops.json'), '-var', `agent=${agent}`, '-var', `person=${person}`, '-views', VIEWS];
     if (process.env['PAGE_TOPS'] === 'write') args.push('-write');
     if (shots) args.push('-shots', shots);
     const run = Bun.spawn(['go', 'run', PAGETOPS, ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
@@ -78,7 +79,7 @@ test('nothing is added above what a page is for', async () => {
     expect(await run.exited, said.join('\n')).toBe(0);
   } finally {
     child.kill();
-    await Promise.all([eve.stop(true), bob.stop(true), gus.stop(true), free.stop(true)]);
+    await Promise.all([eve.stop(true), bob.stop(true), gus.stop(true), hal.stop(true), free.stop(true)]);
   }
   // The bound is for a hang: a machine with other work on it seeds the preview many times slower.
 }, 1_200_000);
