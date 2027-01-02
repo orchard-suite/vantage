@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.193.0](https://github.com/orchard-suite/vantage/compare/v11.192.0...v11.193.0) (2027-01-02)
+
+### Features
+
+* **vantage:** draw where a piece of work sits ([0b96270](https://github.com/orchard-suite/vantage/commit/0b96270d3905ae2786466ae42119a4d88efb42c6))
+
+### Bug Fixes
+
+* **vantage:** fit the crossing to phones and docs ([6f4b5d8](https://github.com/orchard-suite/vantage/commit/6f4b5d80acdebe792481ddf6adc6ea5c644d8907))
+* **vantage:** draw written words in one place ([02551ec](https://github.com/orchard-suite/vantage/commit/02551ec919bdb4d962d0f9fc4e5b499c203a0f32))
+* **vantage:** ask for a feature by its own key ([58b2e70](https://github.com/orchard-suite/vantage/commit/58b2e701d459cba5b82f496885a5533cbdbc2cb1))
+* **vantage:** keep the card words with its words ([37c53b5](https://github.com/orchard-suite/vantage/commit/37c53b5c8ccb41c4102869693f919dd5a73fdc37))
+
 ## [11.192.0](https://github.com/orchard-suite/vantage/compare/v11.191.0...v11.192.0) (2027-01-02)
 
 ### Features
