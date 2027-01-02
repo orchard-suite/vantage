@@ -14,6 +14,7 @@ import { openPerson, openTool } from '../web/admin-pane/open.ts';
 import { joinName, namesSheet } from '../web/admin-pane/names.ts';
 import { partSheet } from '../web/admin-pane/part-sheets.ts';
 import { PARTS } from '../web/admin-pane/shape.ts';
+import { ADDED_MAX, tellAdmins, TOOL_ID } from '../admin-desk/report.ts';
 import { body, principal } from './common.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 
@@ -23,6 +24,7 @@ const GiveSchema = z
   .object({ who: z.array(Ref).min(1, 'say who').max(100), give: Tools.optional(), take: z.union([z.literal('all'), Tools]).optional() })
   .strict()
   .refine((b) => b.give || b.take, 'say which tools to give or take');
+const SendSchema = z.object({ text: z.string().max(ADDED_MAX).optional() }).strict();
 
 export function adminPaneRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -31,6 +33,13 @@ export function adminPaneRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   app.get('/admin/pane/person/:user', async (c) => c.json(await openPerson(ctx, principal(c), c.req.param('user'))));
   reg.add({ method: 'get', path: '/admin/pane/tool/:tool', summary: `One tool's sheet of the Control room. ${sheet}`, tag: 'admin', params: ['tool'], auth: 'admin' });
   app.get('/admin/pane/tool/:tool', async (c) => c.json(await openTool(ctx, principal(c), c.req.param('tool').toLowerCase())));
+  reg.add({ method: 'post', path: '/admin/pane/tool/:tool/send', summary: 'Send a tool that gives trouble on to the space that takes what people report (VAN-3225), as a request of the admin who sends it. Nothing sends one by itself', tag: 'admin', params: ['tool'], body: { text: 'what to add, in your own words' }, auth: 'admin' });
+  app.post('/admin/pane/tool/:tool/send', async (c) => {
+    const p = requireRoom(principal(c), 'sprout', 'act');
+    const tool = c.req.param('tool').toLowerCase();
+    if (!TOOL_ID.test(tool)) throw notFound('that tool');
+    return c.json(await tellAdmins(ctx, p, { tool, ...(await body(c, SendSchema)), sentOn: true }));
+  });
   reg.add({ method: 'get', path: '/admin/pane/part/:part', summary: `One part of the hub, as the Control room opens it: ${PARTS.join(', ')}. ${sheet}`, tag: 'admin', params: ['part'], auth: 'admin' });
   app.get('/admin/pane/part/:part', async (c) => {
     const p = principal(c);

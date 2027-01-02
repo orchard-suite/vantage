@@ -90,6 +90,7 @@ export const GUIDE_PAGES: Names = {
   'sprout-words': 'your-sprout',
   'sprout-engine': 'your-sprout',
   'sprout-reads': 'your-sprout',
+  'sprout-tools': 'your-sprout',
   'sprout-voice': 'your-sprout',
   'team-voice': 'your-sprout',
   'sprout-records': 'sprout-admin',

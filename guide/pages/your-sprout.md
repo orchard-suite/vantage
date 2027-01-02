@@ -107,7 +107,7 @@ Press **Mail and people**. The helpers that sort your mail read this card.
 
 ## Choose the model and what you see {#engine-and-tools}
 
-Press **Engine and tools**. Nothing on this card is sent to Sprout. It changes how your conversations start and look.
+Press **Engine**. Nothing on this card is sent to Sprout. It changes how your conversations start and look.
 
 ![The model, and what a conversation shows](pictures/tune-engine.webp)
 
@@ -119,9 +119,23 @@ Press **Engine and tools**. Nothing on this card is sent to Sprout. It changes h
 | **When a turn ends** | What folds away when it is done |
 | **What a screen reader hears** | How much is read aloud while Sprout works: how it stands, its messages too, or every step |
 
+## See what your agent can do {#what-it-can-do}
+
+Press **What your agent can do**. You see every tool it has, and how often you used each one in the last 30 days.
+
+![Every tool, under where it comes from](pictures/tune-tools.webp)
+
+The tools are in groups. The heading says who else has them: everyone, your department or team, or only you.
+
+- **Not connected** means the tool waits for you to sign in. Press **Connect**.
+- **May have a problem** means it did not work for you lately. You do not have to fix it. Press **Tell an admin**, and it becomes a request of yours. You can follow it under [your requests](view:requests).
+- For anything else that is wrong, press **Tell an admin** under the last tool, and say it in your own words.
+
+You see the button only when your organization has a space that takes these requests.
+
 ## Read what Sprout reads
 
-At the bottom of **Your Sprout** is a bar. Press it to see the exact words that every conversation starts with.
+At the bottom of **Your Sprout** is a bar. Press it, or press **What it reads** beside your tools, to see the exact words that every conversation starts with.
 
 ![The exact words Sprout starts with](pictures/tune-reads.webp)
 

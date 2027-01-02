@@ -2003,8 +2003,11 @@ export interface IndexTarget {
     the person to pick between two answers side by side, with fine tuning
     and a preview. My writing voice is below. In my own words is the
     standing instructions, What each session reads is the whole stack in
-    order, and Engine and tools holds the model, the computer, the chat's
-    look, the tools, and the jobs. Tune, at the top of every Sprout
+    order, and Engine holds the model, the computer, the chat's
+    look, and the jobs. What your agent can do lists each tool the person
+    holds under where it comes from, in plain words, with their own use; one
+    that gives trouble says so with no count, and Tell an admin makes it
+    their request (VAN-3225). Tune, at the top of every Sprout
     conversation, opens the page. In a conversation the person is in,
     their agent changes a card when they ask, and a row there says what
     changed, with Undo; no agent writes one anywhere else. An admin sets
@@ -3379,7 +3382,7 @@ export interface IndexTarget {
   screen reader hears how a turn stands ("Working", "Needs your input",
   "Done", "Failed", "Stopped"), and a person may choose to hear each message
   Sprout finishes on the way too, or those and every step (`sprout.aloud`,
-  on their Engine and tools page; a change replays nothing already said); the conversation itself is a named region
+  on their Engine page; a change replays nothing already said); the conversation itself is a named region
   and not a live one, so an answer is not read out word by word as it
   streams. A version Sprout saves names the
   conversation that asked for it. A person deletes one conversation or all of theirs; the daily

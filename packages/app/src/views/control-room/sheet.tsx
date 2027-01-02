@@ -179,6 +179,7 @@ function Tool({ m, t, sheet, go }: { readonly m: PaneModel; readonly t: PaneTool
           ))}
         </>
       ) : null}
+      {sheet?.groups.map((g) => <Group key={g.title} g={g} sheet={sheet} />)}
     </>
   );
 }

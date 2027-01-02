@@ -44,6 +44,7 @@ pictures:
   - {name: tune-mail, at: /settings/sprout/mail, size: {width: 1100, height: 1100}, of: css main, crop: {x: 230, height: 760}}
   - {name: tune-week, at: /settings/sprout/week, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 500}}
   - {name: tune-engine, at: /settings/sprout/engine, size: {width: 1100, height: 1300}, of: css main, crop: {x: 230, height: 900}}
+  - {name: tune-tools, at: /settings/sprout/tools, size: {width: 1100, height: 1300}, of: css main, crop: {x: 230, height: 910}}
   - {name: tune-reads, at: /settings/sprout/reads, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 520}}
   # Your agents
   - {name: agents-list, at: /settings/agents, size: {width: 1100, height: 900}, of: css main, crop: {x: 230, height: 640}}

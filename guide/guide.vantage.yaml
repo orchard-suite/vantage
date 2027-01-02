@@ -532,7 +532,7 @@ views:
     title: 'The control room and hub settings'
     line: 'The control room shows on one page who has what, what it costs, what fails, and what needs an admin. This page explains it, and the settings that hold for everyone.'
     file: pages/hub-settings.md
-    features: [hub-settings, control-room]
+    features: [hub-settings, control-room, admin-desk]
     was: [control-room]
   - id: sprout-admin
     kind: doc

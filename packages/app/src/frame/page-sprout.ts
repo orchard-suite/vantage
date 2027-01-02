@@ -127,6 +127,7 @@ export const DECLARATIONS: Declarations = {
   'sprout-words': page('settings'),
   'sprout-engine': page('settings'),
   'sprout-reads': page('settings'),
+  'sprout-tools': page('settings'),
   'team-voice': (v, title) => ({ things: [{ kind: 'publishing voice', title, address: v.space ? `voice/${v.space.slug}` : 'voice' }], acts: READS }),
   hub: page('admin'),
   'admin-hub': page('admin'),

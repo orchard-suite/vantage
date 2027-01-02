@@ -36,6 +36,8 @@ export interface MyDesk {
   readonly slug: string;
   readonly name: string;
   readonly standing: Standing;
+  /** Somebody put the reader on it, or a team of theirs; an admin who is there through their role alone was not named. */
+  readonly named: boolean;
 }
 
 /** A standing as an access review names it. */
@@ -48,13 +50,14 @@ export interface RosterRow {
   readonly kind: 'user' | 'team';
   readonly id: string;
   readonly standing: Standing;
+  readonly origin: 'hand' | 'role';
 }
 
 /** Every desk in service and who is named on it, by the desk's name. An area that holds a space's protected work keeps none. */
 export const rosters = (db: Db, orgId: string): Promise<readonly RosterRow[]> =>
   shared(db, orgId, ['reach', 'spaces'], 'desk-rosters', () =>
     db.query<RosterRow>(
-      `select d.workspace_id, w.slug, w.name, d.subject_kind as kind, d.subject_id as id, d.standing from desk_people d join workspaces w on w.id = d.workspace_id
+      `select d.workspace_id, w.slug, w.name, d.subject_kind as kind, d.subject_id as id, d.standing, d.origin from desk_people d join workspaces w on w.id = d.workspace_id
         where d.org_id = $1 and w.disabled_at is null and w.kind = 'team' and exists (select 1 from desk_people x where x.workspace_id = d.workspace_id and x.standing <> 'reader')
         order by w.name, w.slug`,
       [orgId],
@@ -71,13 +74,17 @@ export async function desksOf(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 't
   for (const r of await rosters(db, p.orgId)) {
     if (r.kind === 'user' ? r.id !== p.userId : !p.teamIds.includes(r.id)) continue;
     const had = mine.get(r.workspace_id);
-    if (!had || RANK[r.standing] > RANK[had.standing]) mine.set(r.workspace_id, { id: r.workspace_id, slug: r.slug, name: r.name, standing: r.standing });
+    const standing = had && RANK[had.standing] >= RANK[r.standing] ? had.standing : r.standing;
+    mine.set(r.workspace_id, { id: r.workspace_id, slug: r.slug, name: r.name, standing, named: had?.named || r.origin === 'hand' });
   }
   return [...mine.values()];
 }
 
 /** Whether this standing works the queue: its tickets, its calls, and its people. */
 export const works = (d: Pick<MyDesk, 'standing'>): boolean => d.standing !== 'reader';
+
+/** Whether Vantage opens on the Desk for the reader until they pick a page: they work a desk somebody named them on. */
+export const startsAtDesk = (desks: readonly MyDesk[]): boolean => desks.some((d) => works(d) && d.named);
 
 export interface DeskChange {
   readonly agents?: readonly string[] | undefined;
@@ -147,7 +154,7 @@ export async function setDesk(ctx: AppContext, p: Principal, by: string, slug: s
         if (!standing) await tx.query('delete from desk_people where workspace_id = $1 and subject_kind = $2 and subject_id = $3', [ws.id, s.kind, s.id]);
         else
           await tx.query(
-            'insert into desk_people (id, org_id, workspace_id, subject_kind, subject_id, standing) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set standing = excluded.standing where desk_people.standing <> excluded.standing',
+            'insert into desk_people (id, org_id, workspace_id, subject_kind, subject_id, standing) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set standing = excluded.standing, origin = excluded.origin where (desk_people.standing, desk_people.origin) is distinct from (excluded.standing, excluded.origin)',
             [randomId(), p.orgId, ws.id, s.kind, s.id, standing],
           );
       }

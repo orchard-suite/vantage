@@ -31,7 +31,7 @@ pictures:
   - {name: one-team, at: /hub, size: {width: 1700, height: 1240}, of: css body, crop: {height: 1010}, steps: [{type: Sam, into: 'css .scope input'}, {press: 'css .op-pop[aria-label="What was found"] button >> nth=0'}, {press: 'button "Open them"'}, {press: 'button "See Vantage as Sam"'}, {see: css .view-as}, {open: /hub}, {see: 'css .op'}]}
   - {name: admin-menu, at: /hub, size: {width: 1300, height: 960}, of: 'css .st-nav'}
   - {name: hub-limits, at: /admin/settings, crop: {x: 218, height: 700}}
-  - {name: hub-notices, at: '/admin/settings?tab=notices', crop: {x: 218, y: 70, height: 260}}
+  - {name: hub-notices, at: '/admin/settings?tab=notices', crop: {x: 218, y: 70, height: 330}}
   - {name: hub-pins, at: '/admin/settings?tab=pins', crop: {x: 218, y: 70, height: 270}}
   - {name: hub-defaults, at: '/admin/settings?tab=defaults', crop: {x: 218, y: 70, height: 480}}
   - {name: hub-empty, at: '/admin/settings?tab=empty', crop: {x: 218, y: 70, height: 440}}

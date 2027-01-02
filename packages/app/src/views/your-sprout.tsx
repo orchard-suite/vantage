@@ -2,7 +2,7 @@
  * Your Sprout (VAN-5096): the first page, eight cards that each say what
  * Sprout knows and when it reads it, and the meter of all a conversation
  * reads; that text whole, as Sprout reads it; and the two cards that are
- * not forms, the person's own words and the engine and its tools.
+ * not forms, the person's own words and the engine.
  */
 import type { StackPick } from '../../../hub/src/sprout/stack-see.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -17,8 +17,9 @@ import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { DeskReadRow, HostRow, PersonaRow } from './prefs-desk-read.tsx';
 import { Chat } from './prefs-chat.tsx';
-import { ModelRow, Tools } from './prefs-holds.tsx';
+import { ModelRow } from './prefs-holds.tsx';
 import { useSaver } from './prefs-kit.tsx';
+import { AgentTabs } from './your-tools.tsx';
 import { StandingRow } from './prefs-standing.tsx';
 
 const n = (v: number): string => v.toLocaleString('en-US');
@@ -80,6 +81,15 @@ export function YourSproutView({ view: m }: { readonly view: ViewOf<'your-sprout
           <Card key={c.id} c={c} />
         ))}
       </div>
+      <a className="ys-card" href="/settings/sprout/tools">
+        <b>
+          What your agent can do
+          <span className="ys-go" aria-hidden="true">
+            ›
+          </span>
+        </b>
+        <p>Every tool it has, where each one comes from, and how often you used it.</p>
+      </a>
       <a className="ys-card ys-reads" href="/settings/sprout/reads">
         <b>
           What Sprout reads in every conversation
@@ -126,7 +136,7 @@ function Ask({ ask }: { readonly ask: NonNullable<SproutReadsModel['ask']> }) {
 export function SproutReadsView({ view: m }: { readonly view: ViewOf<'sprout-reads'> }) {
   return (
     <div className="ys">
-      <PageHeader title="What Sprout reads" sub={['Every conversation starts with these words, in this order.']} />
+      <PageHeader title="What your agent reads" actions={<AgentTabs tabs={m.tabs} />} />
       <ReadsBody m={m} />
     </div>
   );
@@ -145,6 +155,7 @@ export function ReadsBody({ m }: { readonly m: SproutReadsModel }) {
           </span>
         </b>
         <Meter m={m.reads} />
+        <p className="when">Every conversation starts with these words, in this order.</p>
       </div>
       {m.parts.map((x, i) => (
         <details key={`${i}:${x.title}`} className="ys-part" open={x.whose === 'you'}>
@@ -186,7 +197,7 @@ export function SproutEngineView({ view: m }: { readonly view: ViewOf<'sprout-en
   const at = m.sprout;
   return (
     <div className="ys">
-      <PageHeader title="Engine and tools" sub={['Settings, not words. Nothing here is sent to Sprout.']} />
+      <PageHeader title="Engine" sub={['Settings, not words. Nothing here is sent to Sprout.']} />
       <WriteError text={w.error} />
       {at ? (
         <Sec id="engine" title="Model and computer" guide="your-sprout#engine-and-tools">
@@ -196,7 +207,6 @@ export function SproutEngineView({ view: m }: { readonly view: ViewOf<'sprout-en
         </Sec>
       ) : null}
       <Chat m={m} s={s} />
-      {m.packs ? <Tools packs={m.packs} /> : null}
       <Sec id="jobs" title="Jobs">
         <DeskReadRow allowed={at?.deskRead ?? false} on={m.prefs['sprout.desk-read']} onFlip={(v) => s.save('sprout.desk-read', v)} />
         <Row label="Jobs that work for you" small="Inbox triage, Briefing, and the rest, each with its switch.">

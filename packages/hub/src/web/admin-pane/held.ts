@@ -53,11 +53,12 @@ export function gapsOf(team: readonly { readonly id: string; readonly tools: Rea
   return new Map(team.map((p) => [p.id, most.filter((t) => !p.tools.has(t))]));
 }
 
-export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, seesUse: boolean): Promise<Held> {
+/** What everybody holds and how they use it, or, with `only`, the one person of that id. */
+export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, seesUse: boolean, only?: string): Promise<Held> {
   const db = ctx.dbRead;
   const today = dayOf();
   const folk = await people(db, orgId);
-  const all = folk.everyone;
+  const all = only === undefined ? folk.everyone : folk.everyone.filter((u) => u.id === only);
   const mail = mailOf(folk);
   const [{ shed, as }, told, sprout, groups, templates, sw, counts, daily] = await Promise.all([
     everybodyHolds(ctx, orgId, folk),
@@ -66,8 +67,8 @@ export async function heldBy(ctx: AppContext, orgId: string, s: SproutConfig, se
     teams(db, orgId),
     agentTemplates(db, orgId),
     switches(db, orgId),
-    db.query<{ person: string; app: string; n: number; fails: number }>("select user_id as person, key as app, sum(n)::int as n, sum(total)::int as fails from sprout_person_counts where org_id = $1 and what = 'app' and day > $2::date group by 1, 2", [orgId, dayFrom(today, -USE_DAYS)]),
-    db.query<{ person: string; app: string; i: number; n: number; fails: number }>("select user_id as person, lower(key) as app, day - $2::date as i, sum(n)::int as n, sum(total)::int as fails from sprout_person_counts where org_id = $1 and what = 'app' and day between $2::date and $3::date group by 1, 2, 3 order by 3", [orgId, dayFrom(today, 1 - TREND_DAYS), today]),
+    db.query<{ person: string; app: string; n: number; fails: number }>("select user_id as person, key as app, sum(n)::int as n, sum(total)::int as fails from sprout_person_counts where org_id = $1 and what = 'app' and day > $2::date and ($3::text is null or user_id = $3) group by 1, 2", [orgId, dayFrom(today, -USE_DAYS), only ?? null]),
+    db.query<{ person: string; app: string; i: number; n: number; fails: number }>("select user_id as person, lower(key) as app, day - $2::date as i, sum(n)::int as n, sum(total)::int as fails from sprout_person_counts where org_id = $1 and what = 'app' and day between $2::date and $3::date and ($4::text is null or user_id = $4) group by 1, 2, 3 order by 3", [orgId, dayFrom(today, 1 - TREND_DAYS), today, only ?? null]),
   ]);
   const own = [HUB_APP, ...(s.web.on ? [WEB_APP] : []), ...templates.filter((t) => t.offered && bySwitch(t) && sw.some((x) => x.template === t.name && x.on)).map((t) => t.name)].map((x) => x.toLowerCase());
   const has = new Map(sprout.filter((u) => u.has).map((u) => [u.id, u]));

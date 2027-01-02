@@ -3,6 +3,7 @@
  * its frame, and what the app draws it with. A new page is one more member
  * here, one route that sends it, and one view in the app.
  */
+import type { YourToolsModel } from './your-tools.ts';
 import type { FrictionModel } from './friction-page.ts';
 import type { FrictionRoomModel } from './friction-room.ts';
 import type { SearchModel } from './search-model.ts';
@@ -161,7 +162,8 @@ export type View =
   | ({ readonly kind: 'sprout-voice' } & SproutVoiceModel)
   | ({ readonly kind: 'sprout-words' } & SproutWordsModel)
   | ({ readonly kind: 'sprout-engine' } & SproutEngineModel)
-  | ({ readonly kind: 'sprout-reads' } & SproutReadsModel)
+  | ({ readonly kind: 'sprout-tools' } & YourToolsModel)
+  | ({ readonly kind: 'sprout-reads'; readonly tabs: readonly ViewTab[] } & SproutReadsModel)
   | ({ readonly kind: 'team-voice' } & TeamVoiceModel)
   | ({ readonly kind: 'hub' } & PaneModel)
   | ({ readonly kind: 'admin-workspaces'; readonly areas?: readonly AreaLine[] } & AdminWorkspacesModel)

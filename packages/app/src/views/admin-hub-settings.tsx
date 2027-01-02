@@ -214,6 +214,28 @@ function NoticesForm({ m }: { readonly m: Model }) {
   );
 }
 
+/** The space that takes what people report with Tell an admin; people see the button only while one does. */
+function ReportsForm({ m }: { readonly m: Model }) {
+  const { busy, call } = useCall();
+  const { to, places } = m.reports;
+  return (
+    <Sec id="reports" title="Where problems go" lead="When a tool gives a person trouble, they press Tell an admin, and it becomes their request in this space.">
+      <Row label="Space that takes reports" small={places.length ? 'A shared space with a request list that everyone may ask in' : 'No space here has a request list that everyone may ask in, so people see no button'}>
+        {places.length ? (
+          <select className="field" aria-label="Space that takes reports" disabled={busy} value={to ?? ''} onChange={(e) => void call('PUT', '/api/v1/admin/reports', { space: e.target.value })}>
+            {to ? null : <option value="">Pick one</option>}
+            {places.map((w) => (
+              <option key={w.slug} value={w.slug}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </Row>
+    </Sec>
+  );
+}
+
 /** A preference's default for everyone who never set their own; the first choice follows the hub's own. */
 function DefaultField({ row }: { readonly row: DefaultRow }) {
   const { busy, call } = useCall();
@@ -260,6 +282,7 @@ export function AdminHub({ view: m }: { readonly view: Model }) {
       {m.tab === 'policy' ? <PolicyForm m={m} /> : null}
       {m.tab === 'pins' ? <FavoritesForm m={m} /> : null}
       {m.tab === 'notices' ? <NoticesForm m={m} /> : null}
+      {m.tab === 'notices' ? <ReportsForm m={m} /> : null}
       {m.tab === 'defaults' ? <DefaultsForm m={m} /> : null}
       {m.tab === 'writing' ? <WritingForm writing={m.writing} custom={m.custom} /> : null}
       {m.tab === 'writing' && m.voice ? <OrgVoice m={m.voice} /> : null}
