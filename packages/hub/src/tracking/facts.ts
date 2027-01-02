@@ -40,14 +40,19 @@
  * - unclear: a newcomer could not read its title in its present words,
  *   and no rewrite got past the title judge (VAN-0023): it waits for a
  *   person to retitle it.
+ * - needs-look: a request filed with no type, as mail is, that has one
+ *   now and holds a blank its type asks (VAN-3163): a person fills it.
+ *   Only a kind built on request has it.
  */
 import type { Db } from '../db/db.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { goesHolding } from './go.ts';
+import { LOOK_TEXT } from './look-shape.ts';
+import { NEEDS_LOOK } from './needs-look.ts';
 import { ASKED_BY_READER, ASKED_OUTSIDE, OPEN_WAIT, STALE, WAIT_LINKS, WAIT_WORDS, stepPartSql } from './sql-rules.ts';
 
-export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven', 'unclear'] as const;
+export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven', 'unclear', 'needs-look'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** Whether a word names a fact. */
@@ -76,9 +81,9 @@ const approves = (def: Pick<KindDef, 'moves'>): boolean => def.moves.some((m) =>
 /** Whether a kind's items are work a release can finish: a goal, a milestone, or a risk a commit names is not (VAN-3129). */
 const shipsAsWork = (def: Pick<KindDef, 'base' | 'root'>): boolean => !(NOT_WORK as readonly string[]).includes(rootOf(def) ?? '');
 
-/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when it draws an approval, quiet when the kind sets its days, released and orphan when proof moves it and it is work, unproven when a person can make it done where proof moves it on, and blocked and waiting always. */
+/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when it draws an approval, quiet when the kind sets its days, released and orphan when proof moves it and it is work, unproven when a person can make it done where proof moves it on, and needs-look on a request, and blocked and waiting always. */
 export function factsOf(def: Pick<KindDef, 'states' | 'moves' | 'staleDays' | 'base' | 'root'>): Fact[] {
-  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? approves(def) : f === 'quiet' ? def.staleDays !== undefined : f === 'orphan' || f === 'released' ? provedBy(def) && shipsAsWork(def) : f === 'unproven' ? certifiedBy(def) : true));
+  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? approves(def) : f === 'quiet' ? def.staleDays !== undefined : f === 'orphan' || f === 'released' ? provedBy(def) && shipsAsWork(def) : f === 'unproven' ? certifiedBy(def) : f === 'needs-look' ? rootOf(def) === 'request' : true));
 }
 
 /** Whether the item's state waits only on proof: it has moves out, and every one is a proof move. */
@@ -239,11 +244,13 @@ export function factWhere(fact: Fact): string {
       return UNPROVEN;
     case 'unclear':
       return UNCLEAR;
+    case 'needs-look':
+      return NEEDS_LOOK;
   }
 }
 
 /** A fact as a person says it. */
-export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', waiting: 'Waits on a person', freed: 'Free to start', released: 'Released', orphan: 'Orphan', unproven: 'Awaits proof', unclear: 'Unclear title' };
+export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', waiting: 'Waits on a person', freed: 'Free to start', released: 'Released', orphan: 'Orphan', unproven: 'Awaits proof', unclear: 'Unclear title', 'needs-look': LOOK_TEXT };
 
 /** What a fact means for a kind, in one line, for an outline or a refusal. */
 export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>, fact: Fact): string {
@@ -268,6 +275,8 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
       return 'done on a person\'s word, and the proof it names has not certified it yet';
     case 'unclear':
       return 'a newcomer could not read its title, and no rewrite passed the title judge; a person retitles it';
+    case 'needs-look':
+      return 'a request filed with no type, as mail is, where something its type asks is still blank; a person fills it';
   }
 }
 

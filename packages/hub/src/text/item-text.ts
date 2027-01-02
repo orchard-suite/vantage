@@ -22,6 +22,7 @@ import { templateComments, templateTags } from '../tracking/label-guide.ts';
 import type { SpaceTag } from '../tracking/tags.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText } from '../tracking/due.ts';
+import { lookText } from '../tracking/look-shape.ts';
 import { targetsLine } from '../tracking/request-queue.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { goalText } from '../tracking/goal.ts';
@@ -73,6 +74,7 @@ const FILED_BY = 'filed by';
 const UNMET = 'asker account';
 const JOBS = 'jobs that do it';
 const TARGETS = 'targets';
+const LOOK = 'needs a look';
 const ASKED_FOR = 'asked for by';
 
 /** The fields that are actions or the hub's own, and the call that changes each. */
@@ -92,6 +94,7 @@ const FIXED: Readonly<Record<string, string>> = {
   [UNMET]: 'an asker known by their address alone is known here once they sign in (VAN-3155)',
   [LANE]: "the group of askers a request is in, or its work took from it, is worked out from the space's lanes each time it is read (VAN-3155); its space's owner changes the lanes in its settings",
   [TARGETS]: "targets are the hub's, worked out from the request's lane and its history each time it is read (VAN-3155); an answer the asker reads or a move they are told of meets one",
+  [LOOK]: 'what the type asks and nobody has filled is read from the labels each time (VAN-3163); set one in labels, and the line goes when none is blank',
   contact: "a customer's contact details are its tracker's, which its mirror keeps (VAN-3155)",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
@@ -158,6 +161,7 @@ export function itemText(c: Card, body: string, url?: string, files: readonly st
     ...(c.filing?.how ? { [CAME_IN]: `${c.filing.how}, on ${c.filed}${c.filing.words === 'theirs' ? "; the body is the asker's own words" : ''}` } : {}),
     ...(c.lane ? { [LANE]: c.lane } : {}),
     ...(c.targets ? { [TARGETS]: targetsLine(c.targets) } : {}),
+    ...(c.look ? { [LOOK]: lookText(c.look) } : {}),
     ...(c.askedBy ? { [ASKED_FOR]: [...c.askedBy.who], [ASKED_LANES]: askedLanes(c.askedBy) } : {}),
     [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
     ...(c.private !== undefined ? { private: c.private } : {}),

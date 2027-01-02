@@ -7624,7 +7624,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it by itself or with one press of Triage, waits in `triaging` on the
   agent alone, and the agent sets its type, priority, scope, owner, and size, finds
   duplicates, asks the asker, fits it to the roadmap, or hands it back
-  with what it needs. A person sees only the decision, as one card with
+  with what it needs. For a request filed with no type, as mail is, it
+  also fills the labels that type asks, from the request's own words
+  (VAN-3163). The hub makes up no value for mail, and one the words do
+  not say stays blank. Such a request needs a look while a label its type
+  asks is blank: a fact read from the labels, never a state and never
+  stored. A person fills the blank on the request page, the last one
+  clears it, and `is: needs-look` lists them. A person sees only the decision, as one card with
   the agent's pick and analysis (VANR-391). It reads every request that
   waits on it, and the same askers' other open ones, before it works
   one. Requests that share a need become one set on one card (VAN-3155),

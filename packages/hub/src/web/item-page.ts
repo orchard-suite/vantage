@@ -6,6 +6,7 @@
 import type { Starting } from '@vantage/layout';
 import type { FootingChanges } from '../tracking/footing-changes.ts';
 import type { ItemFile } from '../tracking/item-pages.ts';
+import type { SetLabel } from './item-fields.ts';
 import type { ItemLock } from './item-lock.ts';
 import type { CommentShown } from '../page-comments/contract.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
@@ -149,7 +150,7 @@ export interface ItemPageModel {
   /** Its kind names features and a domain (VAN-3211), and whether the reader may set them from the page. */
   readonly placed?: { readonly edit: boolean } | undefined;
   /** Its kind's choice labels, in the kind's order, for a reader who may set them from the page (priority, size, horizon). */
-  readonly choices?: readonly { readonly name: string; readonly title: string; readonly choices: readonly string[]; readonly several?: boolean; readonly hints?: Readonly<Record<string, string>> }[] | undefined;
+  readonly choices?: readonly SetLabel[] | undefined;
   /** The teams the reader may split it between (VAN-3050); absent where it takes no parts or the reader may not write it. */
   readonly sharers?: readonly { readonly id: string; readonly name: string }[] | undefined;
   /** The tags its space keeps, each with when it applies (VAN-3219). */

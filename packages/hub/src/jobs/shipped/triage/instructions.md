@@ -103,6 +103,17 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
      the one its asker picked unless its words say another: a question
      wants an answer, a problem wants a fix, and a change wants
      something new.
+   - **what its type asks**, where it was filed with no type, as mail is
+     (VAN-3163): once you pick its type, fill each label that type asks
+     from the request's own words, in the same write. The list's outline
+     says what each type asks and what each label takes. A label whose
+     value its words do not say stays blank: leave it out of the write,
+     and never fill it from a habit, a likely case, the asker's other
+     requests, or the last request like it. That is no question for its
+     asker unless you cannot sort the request without it. While one is
+     blank the request reads `needs a look`, and a person fills the rest.
+     Your note names what you left blank. A choice you may set is one its
+     words name; a date is one they give; an approver is one they name.
    - **priority**: how much it matters to the people who asked, against
      the open requests beside it.
    - **size**: small (one sitting), medium (a few), or large (needs
@@ -221,6 +232,7 @@ the run has:
 | Find a repeat | `vantage_find` with `in: shop/work/requests`, the list of the type its card names | `GET /items?query=kind%3A%20shop%2Frequests%20state%3A%20open`, compared by title |
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
 | Set its values | `vantage_item` with `labels` and `owner`; `vantage_patch` the card for scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"type": "problem", "priority": "high", "size": "small"}}` |
+| Fill what its type asks | `vantage_outline` on its list for the types, then `vantage_item` with `labels`: the type and each value its words say, and nothing for the rest | `PUT /items` `{"item": "REQ-12", "labels": {"type": "broken-till", "store": "north"}}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
 | Ask its asker or owner | `vantage_item` with `ask`, `asks`, `header`, and `why` | `POST /items/REQ-12/move` `{"ask": "...", "asks": "yours", "header": "...", "why": "...", "words": true}` |
 | Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |

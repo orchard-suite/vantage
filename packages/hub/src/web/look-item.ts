@@ -54,6 +54,8 @@ export const ITEM_CSS = `
 .it-pick-dom{margin:0;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
 .it-pick-dom [aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink)}
 .it-pick-acts{display:flex;gap:6px;justify-content:flex-end}
+/* What a request still lacks is said in the color of a thing that waits on a person. */
+.it-look,.wl-t .wl-look{color:var(--warn-ink)}
 form.it-note,form.it-link{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 form.it-note .field,form.it-link .field{flex:1 1 220px;height:30px}
 .it-days label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-s)}

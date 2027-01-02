@@ -106,13 +106,13 @@ async function minutesOf(ctx: AppContext, p: Principal, kinds: readonly KindRow[
 }
 
 /** What a request's row says of its place in the queue. */
-function queuedAs(q: QueueFact | undefined): Pick<WorkRow, 'askers' | 'turn' | 'left'> {
+function queuedAs(q: QueueFact | undefined): Pick<WorkRow, 'askers' | 'turn' | 'left' | 'look'> {
   if (!q) return {};
   const t = q.target;
   const left: TimeLeft | undefined = t
     ? { says: t.left, what: t.what === 'answer' ? 'First answer' : 'Resolve', ...(t.due ? { due: Date.parse(t.due) } : {}), ...(t.late ? { late: true as const } : {}) }
     : q.likely ? { says: `likely ${calendarDay(q.likely, dayOf())}`, what: 'The work it became' } : undefined;
-  return { turn: q.turn, ...(q.lane ? { askers: q.lane } : {}), ...(left ? { left } : {}) };
+  return { turn: q.turn, ...(q.lane ? { askers: q.lane } : {}), ...(left ? { left } : {}), ...(q.look ? { look: q.look } : {}) };
 }
 
 export interface WorkAsk {

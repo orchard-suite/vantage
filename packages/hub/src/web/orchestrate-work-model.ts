@@ -76,6 +76,8 @@ export interface WorkRow {
   readonly askers?: string;
   readonly turn?: 'team' | 'asker';
   readonly left?: TimeLeft;
+  /** For a request that needs a look: what its type asks and its words did not say. */
+  readonly look?: readonly string[];
   /** No builder takes its kind, so it has no Start: a request is answered, and a person does their own task. */
   readonly byHand?: true;
   /** An epic itself, which the query found: it is never in a plan, its work is. */

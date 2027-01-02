@@ -20,6 +20,22 @@ Press **Requests** in the list of views. It has two parts:
 
 Each row shows the person's group, the type, and the **Time left**, such as "3h 20m left" or "1h late". Point at it to see what is due and when, in your own time zone. The times come from [what your team promised](view:set-up-a-desk#promises).
 
+### Fill in what an email left out {#needs-a-look}
+
+An email may leave out something your team needs, such as the number of the till. If [the triage job](view:desk-with-sprout#triage-job) cannot find it in the email, the request shows **Needs a look** and names what is blank.
+
+1. Press **Requests that need a look** in the list of views.
+
+   ![Requests that need a look, each with what is blank](pictures/request-look-list.webp)
+
+2. Open one. What is blank is at the side, under **Needs a look**.
+
+   ![A request that needs a look, with a box for the field that is blank](pictures/request-look.webp)
+
+3. Type or pick the value, and press **Save**. Do you not know it? Ask the person who wrote.
+
+**Needs a look** goes away when nothing is blank. To fix a value the job got wrong, press **More details**, then press the value.
+
 ## Answer a request
 
 1. Open your space and press **Work**, then **Incoming**.
