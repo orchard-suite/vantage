@@ -64,6 +64,12 @@ test('a wait on an epic is over when the part it named ships, and what the reade
   expect(open(after)).toEqual({ [ahead]: 0, [behind]: 1 });
   expect(after!.must).toEqual([]);
 
+  // Once it ships, the epic whose part it needed still stands before it, open as that epic is.
+  await Promise.all([tags[0], tags[1], tags[2]].map(done));
+  expect(open(await route(ada, tags[0]))).toEqual({ [ahead]: 0, [behind]: 0 });
+  await t.ctx.db.query("update item_rows set state = 'filed', class = 'not-started' where key = $1", [list[1]]);
+  expect(open(await route(ada, tags[0]))).toEqual({ [behind]: 0 });
+
   // Cy reads the shop alone: the dock's epic is said to be there, and nothing of it is told.
   const seen = await route(cy, tags[0]);
   expect(seen!.hidden).toBe(true);

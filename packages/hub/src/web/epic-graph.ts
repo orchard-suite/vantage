@@ -112,11 +112,11 @@ export class EpicGraph {
       const of = this.raw.get(a) ?? new Map<string, boolean>();
       this.raw.set(a, of.set(b, (of.get(b) ?? false) || open === 1));
     }
-    // A wait that closes a loop is left out, the older work first; so is shipped work's wait on work still open, which held nothing.
+    // A wait that closes a loop is left out, the older work first.
     const chained = new Map<string, string[]>(this.all.map((k) => [k, []]));
     const next = (k: string): readonly string[] => chained.get(k) ?? [];
     for (const k of [...this.all].sort((a, b) => Number(this.open(a)) - Number(this.open(b)) || numberOf(a) - numberOf(b) || a.localeCompare(b)))
-      for (const on of this.raw.get(k)?.keys() ?? []) if ((this.open(k) || !this.open(on)) && !reached(on, next).has(k)) chained.get(k)!.push(on);
+      for (const on of this.raw.get(k)?.keys() ?? []) if (!reached(on, next).has(k)) chained.get(k)!.push(on);
     for (const k of this.all) this.before.set(k, []);
     for (const k of this.all) {
       const on = next(k);
@@ -146,10 +146,6 @@ export class EpicGraph {
   /** Some of one epic still waits on some of another. */
   held(waiter: string, on: string): boolean {
     return this.raw.get(waiter)?.get(on) ?? false;
-  }
-  /** The epic waits on the other at all, now or before. */
-  waits(waiter: string, on: string): boolean {
-    return this.raw.get(waiter)?.has(on) ?? false;
   }
 
   /** How much comes before an epic. */
