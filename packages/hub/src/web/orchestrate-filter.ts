@@ -41,6 +41,7 @@ export const VIEWS: readonly ShippedView[] = [
   { id: 'bugs', name: 'Bugs', query: `type: bug,problem ${OPEN}` },
   { id: 'untyped', name: 'No type yet', query: `type: none ${OPEN}` },
   { id: 'requests', name: 'Requests', query: `base: request ${OPEN}`, group: 'turn', sort: 'left', cols: ['type', 'state', 'askers', 'left', 'created'] },
+  { id: 'look', name: 'Requests that need a look', query: 'is: needs-look', group: 'none', sort: 'left', cols: ['type', 'state', 'askers', 'left', 'created'] },
   { id: 'open', name: 'Everything open', query: OPEN, group: 'none', sort: 'created' },
   { id: 'all', name: 'Everything, with finished', query: '', group: 'none' },
 ];
@@ -145,7 +146,7 @@ function clause(r: CountedRow, c: Clause, today: string, who?: Addresses): boole
   const person = (name: string | undefined): boolean | undefined => (v.toLowerCase() === 'none' ? !name : !name ? false : who?.[name] === undefined ? undefined : who[name] === v);
   switch (c.field) {
     case 'is':
-      return v === 'freed' ? r.freed === true : undefined;
+      return v === 'freed' ? r.freed === true : v === 'needs-look' ? !!r.look : undefined;
     case 'holder':
       return v === 'me' ? r.holds === true : person(r.holder);
     case 'owner':

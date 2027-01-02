@@ -8,6 +8,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { dayOf, instantOf, minuteText, nearDay } from '../../../hub/src/day.ts';
 import { timeAhead } from '../../../hub/src/service-desk/rows.ts';
+import { blankSays, LOOK_TEXT } from '../../../hub/src/tracking/look-shape.ts';
 import type { TicketSaid } from '../../../hub/src/web/ticket-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton, WriteError } from '../kit/controls.tsx';
@@ -359,6 +360,15 @@ export function TicketView({ view: m }: { readonly view: Ticket }) {
                   <a href={m.all}>{q}</a>
                 </p>
               ))}
+            </section>
+          ) : null}
+          {m.row.look ? (
+            <section className="tk-card">
+              <h2>{LOOK_TEXT}</h2>
+              <p>
+                <span>{blankSays(m.row.look)}: the request did not say.</span>
+                <a href={m.all}>Fill it in</a>
+              </p>
             </section>
           ) : null}
           <section className="tk-card">

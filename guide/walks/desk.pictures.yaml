@@ -81,6 +81,9 @@ pictures:
   - {name: request-action, at: '/w/it-desk/flow/it-desk-kind', size: {width: 1300, height: 2400}, of: 'css #fl-types', pad: 14}
   - {name: request-run, at: '/w/it-desk/work/DESK-1', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 760}}
   - {name: request-set, at: /inbox, size: {width: 1300, height: 1200}, of: 'css #desk-stage', pad: 14, steps: [{press: 'css .dq-row:has-text("order is packed")'}]}
+  # A request by mail, with what the mail did not say
+  - {name: request-look-list, at: '/w/stores?tab=work&view=look', size: {width: 1500, height: 900}, crop: {height: 420}, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: request-look, at: '/w/stores/work/STO-15?all=1', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 640}, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   # The steps of asking
   - {name: desk-new, at: '/inbox?tab=requests', crop: {height: 190}, box: ['css main a:has-text("New request")'], headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
   - {name: desk-foot, at: /request/stores, size: {width: 1300, height: 1500}, of: 'css form', pad: 14, steps: [{press: 'css input[value="buy"]'}, {type: A second card reader for the till, into: 'css #rq-title'}, {type: 'On Saturday people wait, because both clerks share one reader.', into: 'css #rq-body'}], headers: {x-forwarded-user: eve, x-forwarded-email: eve@example.com, cookie: vt_pass=1}}

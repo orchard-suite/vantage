@@ -537,7 +537,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedClaims((m, path, b) => call(t, ada.headers, m, path, b), ada.email);
   await seedMirror(t, (h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedSpots(t, (m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { ada: ada.email, bob: bob.email });
-  await seedServiceDesk(t, (h, m, path, b) => call(t, h, m, path, b), ada, { orgId: DEFAULT_ORG, userId: bob.id });
+  await seedServiceDesk(t, (h, m, path, b) => call(t, h, m, path, b), ada, { orgId: DEFAULT_ORG, userId: bob.id, principal: bob.principal }, triage('run-mail'));
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   await seedPulse(t, DEFAULT_ORG, sam.id);
   await seedRecords((h, m, path, b) => call(t, h, m, path, b), { ada, sam }, beacon.slug, 'BCB');

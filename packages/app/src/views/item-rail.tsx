@@ -26,6 +26,7 @@ import { Fold } from './item-fold.tsx';
 import { AddPart } from './item-parts.tsx';
 import { Question } from './item-sections.tsx';
 import { FeatureFact } from './item-feature.tsx';
+import { LookFact, TypedFact } from './item-typed.tsx';
 import { standsText } from '../../../hub/src/tracking/came-words.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
@@ -393,12 +394,19 @@ function AddLink({ k }: { readonly k: string }) {
   );
 }
 
+/** The labels the dates set, in one form of their own. */
+const DAYS: ReadonlySet<string> = new Set(['start', 'due']);
+
 /** The side column: the facts a reader asks first, the rest in a fold, and its links. */
 export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: Asking | undefined }) {
   const ended = m.cls === 'done' || m.cls === 'parked';
   const choice = (name: string) => m.choices.find((c) => c.name === name);
   const size = choice('size');
-  const others = m.choices.filter((c) => c !== size);
+  // What is still blank stands with the first facts, each with its control; the rest, and a day the dates set, in the fold.
+  const blank = new Set(m.look?.map((b) => b.name));
+  const wanted = m.choices.filter((c) => blank.has(c.name));
+  const others = m.choices.filter((c) => c !== size && !blank.has(c.name) && !(c.takes && DAYS.has(c.name)));
+  const field = (c: ItemModel['choices'][number]) => (c.takes ? <TypedFact key={c.name} item={m.key} f={c} wanted={blank.has(c.name)} /> : <ChoiceFact key={c.name} item={m.key} c={c} />);
   const rest = [...m.side.who, ...m.side.plan, ...m.side.whence].filter((r) => !SAID.has(r.label));
   const snoozed = !!(m.snooze?.until || m.snooze?.follows);
   const dated = m.days.edit || !!m.days.start || !!m.days.due;
@@ -428,9 +436,11 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
         {asking ? <AskedBy a={asking} /> : null}
         <OwnerFact m={m} />
         {one && ended && !m.holders.length ? null : <HoldersFact m={m} />}
+        {m.look ? <LookFact look={m.look} /> : null}
+        {wanted.map(field)}
         {m.go ? <GoFact g={m.go} /> : null}
         {ended ? null : planned}
-        {size ? <ChoiceFact item={m.key} c={size} /> : <Fact label="Size">{m.size ?? <span className="none">Not sized</span>}</Fact>}
+        {size && blank.has('size') ? null : size ? <ChoiceFact item={m.key} c={size} /> : <Fact label="Size">{m.size ?? <span className="none">Not sized</span>}</Fact>}
         {epic ? null : <TagsFact m={m} />}
         <Fact label={m.when.label}>{m.when.text}</Fact>
         {ended && m.proof ? (
@@ -463,9 +473,7 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
           {placed ? null : <FeatureFact m={m} />}
           {tags ? <TagsFact m={m} /> : null}
           {ended ? planned : null}
-          {others.map((c) => (
-            <ChoiceFact key={c.name} item={m.key} c={c} />
-          ))}
+          {others.map(field)}
           <Days m={m} />
           {snoozed && m.snooze ? (
             <Fact label="Snoozed">

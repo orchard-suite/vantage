@@ -58,6 +58,7 @@ import { outcomeOf } from '../desk/other-end.ts';
 import { shippedState } from '../desk/panel.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { readinessOf } from '../tracking/item-facts.ts';
+import { fieldsOf } from './item-fields.ts';
 import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, find, people } from '../tracking/read.ts';
 import { removableFiles } from '../tracking/detach.ts';
@@ -393,7 +394,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       flowUrl: ws ? flowHref(ws.slug, f.kind.address) : undefined,
       // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
       placed: def.labels.some((l) => l.name === 'feature') ? { edit: f.caller.role === 'author' && !card.mirrored } : undefined,
-      choices: f.caller.role === 'author' && !card.mirrored ? def.labels.flatMap((l) => (l.type === 'choice' && l.choices?.length ? [{ name: l.name, title: l.title ?? l.name, choices: l.choices, ...(l.several ? { several: true } : {}), ...(l.hints ? { hints: l.hints } : {}) }] : [])) : undefined,
+      choices: f.caller.role === 'author' && !card.mirrored ? fieldsOf(def, f.item.labels) : undefined,
       sharers: f.caller.role === 'author' && !card.mirrored && !f.locked && !card.goal && (card.related.partsTotal || Object.keys(card.shares).length) ? sharersOf(await ownersOf(ctx.dbRead, p.orgId)) : undefined,
       tags: await spaceTags(ctx.db, f.item.workspaceId),
       partKinds: card.goal ? [f.kind.address, ...f.kind.definition.parts] : f.kind.definition.parts,

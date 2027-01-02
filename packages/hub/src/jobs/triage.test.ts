@@ -1,6 +1,7 @@
 /** The triage agent (VAN-3134): installed into a space, it does the whole triage; where it is not, nothing of triage shows. */
 import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
+import { headVersionOf } from '../testing.ts';
 import { jobsWorld, ran } from './fixture.ts';
 import { endsPass } from './ends.ts';
 import { changeInstall, holdWorkspace, installJob, removeInstall, switchInstall } from './install-write.ts';
@@ -9,6 +10,8 @@ import { metered } from './view.ts';
 import { liveInstalls } from './install.ts';
 import { check, jobPass } from './fire.ts';
 import { waitingOnMe } from '../tracking/mine.ts';
+import { find } from '../tracking/read.ts';
+import { put } from '../tracking/write.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
@@ -28,7 +31,7 @@ async function shop() {
   const card = async (key: string) => (await bob('GET', `/items/${key}`)).body['card'] as { state: string; moves: string[]; turn?: string; labels: Record<string, unknown> };
   const waits = async () => (await waitingOnMe(s.t.ctx, s.bob.principal, 20)).why;
   const org = s.ada.principal.orgId;
-  return { ...s, as, bob, card, waits, org };
+  return { ...s, as, bob, principal: s.bob.principal, card, waits, org };
 }
 
 /** The template's agent, signed in by its installs token for one install. */
@@ -108,6 +111,49 @@ describe('the triage agent', () => {
     expect((await s.bob('POST', '/items/REQ-1/answer', { text: 'Both.' })).status).toBe(200);
     expect((await s.card('REQ-1')).state).toBe('triaging');
     expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
+  });
+
+  test('a request by mail holds a made-up value, or one its words lack is refused, hidden, or never cleared (VAN-3163)', async () => {
+    const s = await shop();
+    const yaml = `title: Shop requests
+kind:
+  prefix: REQ
+  name: Shop requests
+  base: request
+  labels: [{ name: store, type: choice, required: true, choices: [north, south] }, { name: till_number, type: number }, { name: approver, type: text }]
+  types: [{ name: broken-till, nature: problem, asks: [store, till_number] }, { name: access, nature: change, asks: [store, approver], approvers: ["label:approver"] }]
+views: []
+`;
+    expect((await s.t.json('/api/v1/workspaces/shop-floor/documents/shop-requests', { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(s.t, 'shop-floor', 'shop-requests') }) })).status).toBe(200);
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    const agent = await agentOf(s, triage.id);
+    const mail = async (title: string) => (await put(s.t.ctx, s.principal, { kind: 'REQ', title, body: 'The till at the north store is stuck.', copied: true, mailed: true }, title)).key!;
+    const look = async (key: string) => ((await s.bob('GET', `/items/${key}`)).body['card'] as { look?: { name: string }[] }).look?.map((b) => b.name);
+    const listed = async () => (await find(s.t.ctx, s.principal, { kinds: ['REQ'], fact: 'needs-look' })).rows.map((r) => [r.key, r.queue?.look]);
+
+    // What the mail did not say is blank, a label every other filing must name too.
+    const till = await mail('The till is stuck');
+    expect((await s.card(till)).labels).toEqual({});
+    expect(await listed()).toEqual([]);
+    await agent('PUT', '/items', { item: till, labels: { type: 'broken-till', store: 'north' } });
+    expect(await look(till)).toEqual(['till_number']);
+    expect(await listed()).toEqual([[till, ['Till number']]]);
+    expect(JSON.stringify((await s.bob('GET', `/text/read?address=${till}`)).body)).toContain('blank: till_number (Till number)');
+
+    // Mail that names nobody to approve it takes its type all the same; a name nobody has is still refused.
+    const key = await mail('A key to the store');
+    expect((await agent('PUT', '/items', { item: key, labels: { type: 'access', store: 'north' } })).status).toBe(201);
+    expect(await look(key)).toEqual(['approver']);
+    expect((await s.bob('PUT', '/items', { item: key, labels: { approver: 'nobody@example.com' } })).status).toBe(400);
+
+    // A person fills the last blank, and it needs no look.
+    await s.bob('PUT', '/items', { item: till, labels: { till_number: 0 } });
+    expect(await look(till)).toBeUndefined();
+    expect((await listed()).map(([k]) => k)).toEqual([key]);
+    // Whoever picked the type on a form left a field out on purpose.
+    const form = (await s.bob('PUT', '/items', { kind: 'REQ', title: 'Another till', labels: { type: 'broken-till', store: 'south' } })).body['key'] as string;
+    expect(await look(form)).toBeUndefined();
   });
 
   test("a triage run reads, never writes, the spaces its asker opens, and never one they cannot or a restricted one (VAN-3189)", async () => {

@@ -8,6 +8,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { workCalendar, type WorkCalendar } from '../time/working.ts';
 import { SOLVED_HEAD } from '../tracking/hub-questions.ts';
+import { blankSays, LOOK_TEXT } from '../tracking/look-shape.ts';
+import { looksOf } from '../tracking/needs-look.ts';
 import type { StandingStep } from '../tracking/next-step.ts';
 import { isOwner, ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { requestTargets, type RequestTargets } from '../tracking/targets.ts';
@@ -105,7 +107,7 @@ export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly M
       : Promise.resolve([]),
   ]);
   const ids = tickets.map((t) => t.id);
-  const [targets, talks, labels] = await Promise.all([requestTargets(db, p.orgId, ids, now), talkOn(db, ids), ownerLabels(db, tickets.flatMap((t) => [ownerOfRow(t), t.asker_id ? { kind: 'user' as const, id: t.asker_id } : null]))]);
+  const [looks, targets, talks, labels] = await Promise.all([looksOf(db, ids), requestTargets(db, p.orgId, ids, now), talkOn(db, ids), ownerLabels(db, tickets.flatMap((t) => [ownerOfRow(t), t.asker_id ? { kind: 'user' as const, id: t.asker_id } : null]))]);
   const byId = new Map(desks.map((d) => [d.id, d]));
   const rules = usualRules(calendar.dayHours);
   const rows = tickets.map((t): DeskRow => {
@@ -117,6 +119,7 @@ export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly M
     const who = t.asker_id ? labels.get(`user:${t.asker_id}`) : undefined;
     const label = owner ? labels.get(ownerKey(owner)) : undefined;
     const mine = isOwner(owner, p);
+    const look = looks.get(t.id)?.map((b) => b.title);
     return {
       id: t.id,
       kind: 'ticket',
@@ -126,7 +129,8 @@ export async function ticketsOf(ctx: AppContext, p: Principal, desks: readonly M
       since: new Date(t.created_at).toISOString(),
       ...(who ? { who } : {}),
       ...(high ? { priority: capital(t.priority!) } : {}),
-      says: saysOf(step, talk, rules, { who: who ? firstName(who) : 'The one who asked', mine, us: (by) => (by === p.userId ? 'You' : by && owner?.kind === 'user' && owner.id === by && label ? firstName(label) : 'We') }, now),
+      ...(look ? { look } : {}),
+      says: [saysOf(step, talk, rules, { who: who ? firstName(who) : 'The one who asked', mine, us: (by) => (by === p.userId ? 'You' : by && owner?.kind === 'user' && owner.id === by && label ? firstName(label) : 'We') }, now), ...(look ? [`${LOOK_TEXT}: ${blankSays(look)}.`] : [])].join(' '),
       ...(desks.length > 1 ? { desk: desk.name } : {}),
       ...(owner ? { owner: label ?? 'someone' } : {}),
       ...(mine ? { mine: true as const } : {}),

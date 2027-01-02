@@ -21,6 +21,12 @@ const ECHO_MAX = 60;
 /** Whether the kind says when a label, or any of its values, applies. */
 export const guided = (l: KindLabel): boolean => !!(l.hint || (l.hints && Object.keys(l.hints).length));
 
+/** A label's name as people read it: its title, or its name in words. */
+export function labelTitle(l: Pick<KindLabel, 'name' | 'title'>): string {
+  const words = l.name.replace(/_/g, ' ');
+  return l.title ?? words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** What a label takes, in a few words: `one of: api, web`, `number from 1 to 5`. */
 export function labelShape(l: KindLabel): string {
   const must = l.required ? 'required, ' : '';

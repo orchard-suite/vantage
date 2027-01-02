@@ -6209,7 +6209,9 @@ the item that replaced it.
   an item that names no proof never is, VAN-3079), and `SW#freed` (not
   started, nobody holds or claims it, not stale, and everything it
   waited on is done or parked, or the day it starts has come: the work
-  just became free to start, VAN-0007, VAN-3140). Letting go of an
+  just became free to start, VAN-0007, VAN-3140), and on a list of requests `REQ#needs-look` (filed with no type, as
+  mail is, and something its type asks is still blank, VAN-3163,
+  guide#requests-that-need-a-look). Letting go of an
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
   freed (`frees SW-14, free to start now`) and says the hub hands each
@@ -10639,7 +10641,7 @@ kind: { name: Payments risks, base: risk }
   request goes to it: by itself when the install says so, or with one
   press of Triage, which needs nothing from the person; one whose
   lane is weighed goes to it by itself either way. In `triaging`
-  only the agent moves it: to `triaged` (owner, scope, and size set), to
+  only the agent moves it: to `triaged` (type, owner, scope, and size set), to
   `duplicate`, to `declined` when it quotes the line the request goes
   against (VAN-3149), or back to `new` with what it tried and what it
   needs. It
@@ -11158,7 +11160,9 @@ views: []
 - An agent files the same way, and reads the types in the list's outline:
   `labels: { type: access, store: north }`. Sent by someone who only
   files, any other field is refused, and the refusal names what the type
-  asks. A request with no type is filed, and weighed as a change is.
+  asks. A request with no type is filed, and weighed as a change is. Mail
+  files that way, and the triage agent then picks the type and fills what
+  it asks (guide#the-triage-job).
 
 ### Requests an action fulfils {#requests-an-action-fulfils}
 
@@ -12636,12 +12640,18 @@ page.
 
 ### The triage job
 
-The triage job works each request sent to the space: duplicates, a question for the asker, or its type, priority, scope, owner, and size. It names the type before the request leaves triage. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/triage`.
+The triage job works each request sent to the space: duplicates, a question for the asker, or its type, priority, scope, owner, and size. It names the type before the request leaves triage, and for one filed with no type, as mail is, it also fills what that type asks. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/triage`.
 
 - **It starts with what already waits.** Turned on, or set to triage by
   itself, it is sent the requests already in `new`, and again those the
   hub gave back when it was turned off. One it handed back itself stays
   with people.
+- **A request by mail is filled from its own words.** Mail files with no
+  type, and no value is made up for it, not even for a label every other
+  filing must name. The agent picks the type, then sets each label that
+  type asks (guide#types-of-request) to what the words say. What they do
+  not say stays blank, and the request needs a look
+  (guide#requests-that-need-a-look).
 - **Requests that share a need are read together.** Before it works one,
   the agent reads every request that waits on it and the same askers'
   other open requests. Where several come from one need, they are a set
@@ -12659,6 +12669,24 @@ The triage job works each request sent to the space: duplicates, a question for 
   it and neither sorted it, it goes back to `new` with a note. When a
   run is held back, as at the job's budget, what waits goes back to
   `new` at once, with why.
+
+### Requests that need a look {#requests-that-need-a-look}
+
+A request filed with no type that has one now, with a label its type asks
+still blank, **needs a look** (VAN-3163): its words did not say, and a
+person fills it. It is a fact read from the labels each time, never a
+state and never stored, so nobody sets or clears it.
+
+- Its card says which labels are blank: `needs a look: blank: store,
+  light`. Its row in a list says the same, and `REQ#needs-look` or the
+  query `is: needs-look` lists every one.
+- Set a blank label and it is one fewer; the last one ends it:
+  `{"item": "REQ-12", "labels": {"store": "north"}}`. Set only what a
+  person told you or the request says.
+- An approver its words do not name stays blank too, and the accept waits
+  until someone names one (guide#approvers-of-a-request).
+- A request filed with its type never needs a look: whoever filled the
+  form saw each thing it asks.
 
 ### Requests that share a need
 

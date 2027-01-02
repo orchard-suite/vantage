@@ -34,6 +34,7 @@ A view is a list with its filters already set. Press one on the left.
 | **Bugs** | Items of the type Bug |
 | **No type yet** | Items nobody sorted |
 | **Requests** | What other people asked for, with [the one to answer first](view:work-the-desk#queue) at the top |
+| **Requests that need a look** | Requests from an email where [something is still blank](view:work-the-desk#needs-a-look) |
 | **Everything open** | All open work, newest first |
 | **Everything, with finished** | All of it, with finished work too |
 

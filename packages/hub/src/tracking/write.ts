@@ -351,9 +351,10 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (input.edits) throw badRequest('a new item has no body to edit; send its body');
   if (input.body !== undefined && !input.copied) await provable(ctx, p, `a new ${kind.address} item`, '', input.body);
   const given = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
-  // A mirror says only what its tracker says; work a person or an import copies in is filled.
-  const labels = input.copied ? withRequired(def, given) : given;
-  if (!ctx.loose && !p.mirror) needsLabels(def, labels, `a new ${kind.address} item`);
+  // A mirror says only what its tracker says; work a person or an import copies in is filled. A request by mail that names no type says only what its words do: what it lacks stays blank for triage (VAN-3163).
+  const bare = !!input.mailed && isRequest(def) && given['type'] === undefined;
+  const labels = input.copied && !bare ? withRequired(def, given) : given;
+  if (!ctx.loose && !p.mirror && !bare) needsLabels(def, labels, `a new ${kind.address} item`);
   goalLabels(def, `a new ${kind.address} item`, labels);
   if (!takesNew(def) && !input.copied) throw badRequest(def.closed ? `${def.name} is closed and takes no new item; file it in another list of the space` : NO_NEW_ORDER);
   checkDates(def, labels);
@@ -460,7 +461,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const after = mergeLabels(s.labels, set.labels ?? {});
     if (set.labels) {
       checkDates(def, after);
-      if (!input.copied && !p.mirror) await checkNamedApprovers(tx, p.orgId, def, after, s.askerId, set.labels);
+      if (!input.copied && !p.mirror) await checkNamedApprovers(tx, p.orgId, def, after, s.askerId, set.labels, s.id);
     }
     const placed = input.place && input.plan === undefined ? await placement(tx, f.kind, s, input.place) : undefined;
     if (placed) events.push(...placedEvents(s.id, placed));

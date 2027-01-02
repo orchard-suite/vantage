@@ -105,6 +105,8 @@ Sometimes the agent cannot sort a request. Then the request goes back to **New**
 
 A [job](view:agents-alone) is work an agent does by itself. The **triage** job reads each new request, sets its owner and its size, and marks the ones that repeat another. It also reads the ones that already waited when you turned it on.
 
+An email has no form, so the job fills one in. It picks the type, then fills each field that type asks with what the email says. It never guesses. A field the email says nothing about stays blank, and the request shows **Needs a look**. [Fill it in yourself](view:work-the-desk#needs-a-look).
+
 An admin adds the job to your space first. Then its owner turns it on:
 
 1. Open the space, then **Jobs**.
