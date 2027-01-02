@@ -67,7 +67,7 @@ The note moves to **Settled** and shows your line. The talk is kept under it. Pr
 
 ## Before you send comments to Sprout
 
-Your comments wait until you send them, and no one sees them. **Comments** at the top of the page shows how many are waiting, on every page.
+Your comments wait until you send them. **Comments** at the top of the page shows how many are waiting, on every page.
 
 - Press a comment to change it or take it out.
 - **A note for all of them** goes along with the whole set, such as "Keep it short, this is for new staff."
@@ -125,7 +125,7 @@ On pages, slides, diagrams, decision records, and items. Anyone who can open a t
   wrong:
     - 'After each comment'
     - 'At the end of the day'
-  why: 'Your comments wait until you send them, and no one sees them.'
+  why: 'Your comments wait until you send them.'
   part: 'Before you send comments to Sprout'
 - ask: 'A comment comes back with the word Work. What does it mean?'
   right: 'It takes more than a small change, so an item was made'

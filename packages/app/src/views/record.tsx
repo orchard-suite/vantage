@@ -330,7 +330,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
                     ))}
                     {m.said.exact && m.said.words.length ? (
                       <details className="dec-exact">
-                        <summary>Exact words. Only the people who decided this see them.</summary>
+                        <summary>Exact words</summary>
                         {m.said.exact.map((s, i) => (
                           <p key={i}>{s}</p>
                         ))}

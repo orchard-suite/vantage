@@ -132,15 +132,7 @@ export function BadgesView({ view: m }: { readonly view: ViewOf<'badges'> }) {
   const firsts = all.firsts.filter((s) => s.firsts.some(FITS_FIRST[show]));
   return (
     <div className="prof">
-      <div className="ab-tabs">
-        <ViewTabs label={m.name} tabs={m.tabs} />
-        <span className="pf-only">
-          <span>
-            <Icon name="eyeoff" size={14} />
-            Only you see your progress
-          </span>
-        </span>
-      </div>
+      <ViewTabs label={m.name} tabs={m.tabs} />
       <header className="ab-head">
         <PageTitle>
           {n(all.held)} of {n(all.of)} badges

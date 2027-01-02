@@ -92,11 +92,11 @@ Open **Notes** on the request and write your note. Then pick who it is for.
 
 ![The box for a note on a request, with a button for the team, one to reply, and one to ask a question](pictures/request-note.webp)
 
-- **Note for the team** is read only by your team.
+- **Note for the team** is read by your team. It is not on the asker's page, and not in their email.
 - **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
 - **Ask and wait for the answer** sends them a question. [The request waits until they answer](#ask-the-asker).
 
-Did you get an email about a note? Reply to it, and your words join that note's thread. A reply to a note for the team is read only by the team.
+Did you get an email about a note? Reply to it, and your words join that note's thread. A reply to a note for the team is for the team too.
 
 **Does a help page answer it?** The pages that fit are under the box. Press **Send to the asker** beside one. The person who asked gets a reply with a link to it. The other pages are under **Other help pages**.
 
@@ -104,7 +104,7 @@ Did you get an email about a note? Reply to it, and your words join that note's 
 
 You see this when your space has [help pages](view:set-up-a-desk#help-pages).
 
-A file you add is read by the same people as its note. Each note says **Only the team reads this** or **The asker reads this**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. If the asker could read it for a while, they may have.
+A file you add is read by the same people as its note. Each note says **The team reads this** or **The asker reads this**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. If the asker could read it for a while, they may have.
 
 ### Ask someone outside, such as a vendor {#send-by-email}
 
@@ -124,9 +124,9 @@ When they reply to the email, their words and files come into the same thread. Y
 
 1. Who the note went to. If an email did not go out, this line says so.
 2. What they answered, and the file they sent.
-3. What you can do next. **Reply by email** writes to them again. **Reply** is for your team only.
+3. What you can do next. **Reply by email** writes to them again. **Reply** writes to your team.
 
-Only your team reads this thread. The person who asked does not see it.
+This thread is a note for your team. It is not sent to the person who asked.
 
 Did you, or an agent, already write the note for the team? Press it, then **More**, then **Send by email**. You can change the words first.
 
@@ -230,13 +230,12 @@ Older requests may say less.
 
 ## Who can read a request {#who-reads}
 
-The team reads all of it. So do the person who owns it and the people who work on it. Everyone else reads a shorter page, or nothing.
+The team reads all of it. So do the person who owns it and the people who work on it. Others read a shorter page.
 
 | Who | What they read |
 |---|---|
 | The person who asked, people the team asked a question, and people who must approve it | The shorter page |
-| Others who can ask this team for things, and the space's [stakeholders](view:who-can-open#stakeholders) | The shorter page, if the request is open. If it is private, they do not find it at all |
-| Everyone else | Nothing |
+| Others who can ask this team for things, and the space's [stakeholders](view:who-can-open#stakeholders) | The shorter page, if the request is open |
 
 The shorter page shows:
 

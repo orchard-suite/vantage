@@ -108,7 +108,8 @@ export function shownText(file: string, source: string): Shown[] {
 /**
  * The shapes a page takes when it talks about itself (VAN-0006): it tells a
  * reader that admins can see a thing, that looking is logged, or what
- * Vantage keeps about them, swears who is not counted, or defends how Vantage is built. Each is a shape that was
+ * Vantage keeps about them, swears who is not counted or who alone sees a thing, or defends how Vantage
+ * is built. Who a thing is shared with is a fact a person acts on, and passes. Each is a shape that was
  * taken out once. An opinion in other words is the writer's to catch
  * (guide#the-apps-own-words).
  */
@@ -119,6 +120,9 @@ export const NARRATION: readonly { readonly shape: RegExp; readonly is: string }
   { shape: /\b(each|every|any) (look|opening|search|read|reading|view)\b[^.]*\b(logged|written down|recorded|goes in)\b|\beach time (you|one|an admin|somebody|someone) (do(es)?|look|read|open)\w*\b[^.]*\b(logged|recorded|written(?! down here))\b|\bin changes,? with your name\b/i, is: 'says that looking is logged' },
   { shape: /(?<!how long )\b(vantage|sprout|(this|your|the) (organization|hub)) (also )?(keeps?|saves?|stores?)\b[^.]*\b(conversations?|chats?|messages?|sentence|learned|style)\b|\bno (message|chat|conversation) is (ever )?kept\b|\b(chats?|conversations?) (tells?|says?|shows?) you (so|how)\b|\beach person (sees|gets|is shown) a (note|notice)\b|\bevery(one|body) (is told|sees a note)\b/i, is: 'announces what Vantage keeps about a person' },
   { shape: /\b(your|all|deleted) (chats?|conversations?) (are|is|stay) private\b|\bonly you can (read|see|open) your (own )?(chats?|conversations?)\b|\bnobody else (in the space )?(can )?reads? (them|the (chat|conversation)|your (chats?|conversations?))\b|\ba delete is final\b/i, is: 'swears that a chat is private, which an organization that keeps records makes false' },
+  { shape: /\bonly they (?:can )?(?:sees?|reads?|opens?)\b(?! \w+ again)|\bonly the person (?:themselves|whose [^.,]{1,30}) (?:can )?(?:sees?|reads?)\b|\bonly you(?:,? (?:and|or) [^.]{1,60}?)? (?:can |may |will |should |now )?(?:sees?|reads?|opens?|finds?) (?!only\b)|\bonly (?:(?:the|your|its|their|a) )?(?:own )?(?:team|manager|owner|person|people|asker|agent|members?)\b(?:(?!\bonly\b)[^.,;:]){0,40}?(?<!\b(?:who|that|whom) )(?<!\b(?:who|that|whom) (?:can|may) )\b(?:sees?|reads?) (?:it|them|this|these|that|your)\b/i, is: 'swears who sees a thing: say who it is shared with, or leave it out' },
+  { shape: /\b(?:nobody|no one) else (?:here |there )?(?:can |may |will |ever )?(?:sees?|reads?|opens?|finds?|joins?) (?:it|them|this|these|that|your|what)\b|\b(?:nobody|no one) (?:can |may |will |ever )?(?:sees?|reads?) (?:it|them|this|your \w+)(?=[.,;'’]|$)|\bsees?, and nobody else\b|\band nobody else (?:(?:can|may) )?(?:reads?|sees?|opens?)\b|\bread by [^.]{1,60}, and nobody else\b/i, is: 'swears that nobody else sees a thing: say who it is shared with, or leave it out' },
+  { shape: /\b(?:read|seen|visible|shown|shared|opens?) only (?:by|to|with)\b|\b(?:read|seen|visible|shown|shared|opens?)\b[^.]{0,30}\b(?:for|to|by|with) (?:you|them|(?:its|the) (?:owner|person)) alone\b|\b(?:they|others|people|other people|the asker) (?:do not|don't|never|cannot|can't) see who\b|\b(?:asker|person who asked) (?:never sees?\b|sees none of\b)|\bprivate to you\b/i, is: 'swears who a thing is closed to: say who it is shared with, or leave it out' },
   { shape: /\bnever\b[^.]{0,20}\bwho(se)?\b|\bwho \w+ is never\b|\byou (do not|don't|never) (see|get|learn) (who|what|the chats?)\b/i, is: 'swears who is not counted or seen' },
   { shape: /\b(VAN|ORC)-\d{4}\b/, is: 'cites the decision behind it' },
   { shape: /\bby design\b|\bwe (chose|believe|think|built|designed)\b|\bso (that )?(it|they|this|nobody|no one|no \w+|an? \w+) never\b|\bnobody types\b|\b(never|not) (typed|by a (click|status))\b|\bbecause it was sure\b|\byour eyes open\b/i, is: 'defends how Vantage is built' },

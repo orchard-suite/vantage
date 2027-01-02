@@ -93,7 +93,7 @@ export function OwnRequestActs({ own }: { readonly own: OwnRequest }) {
           <button type="button" className="switch" role="switch" aria-checked={!open} aria-label="Keep it private" disabled={w.busy} onClick={() => void w.run('PUT', '/api/v1/items', { item: own.key, private: open })} />
           <span>
             <b>Keep it private</b>
-            <span>{open ? 'Everyone who may file here can read it now.' : 'Only you and the people who work on it can read it.'}</span>
+            <span>{open ? 'Everyone who may file here can read it now.' : 'Shared with you and the people who work on it.'}</span>
           </span>
         </div>
       )}

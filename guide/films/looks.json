@@ -96,7 +96,7 @@
     "height": 640
   },
   "pictures/badge-all.webp": {
-    "look": "8200242404060606",
+    "look": "8000242404060606",
     "width": 1032,
     "height": 760
   },
@@ -507,9 +507,9 @@
     "height": 326
   },
   "pictures/desk-mail-box.webp": {
-    "look": "00d0a20682028042",
+    "look": "00d1a00682004242",
     "width": 642,
-    "height": 466
+    "height": 446
   },
   "pictures/desk-mail-thread.webp": {
     "look": "0382024a68626842",

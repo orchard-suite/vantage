@@ -113,7 +113,7 @@ Coming from Jira? [The words of a Jira service desk](view:from-jira#service-desk
   wrong:
     - 'A reply to the asker'
     - 'A private request'
-  why: 'Only your team reads it.'
+  why: 'Your team reads it. The asker does not get it.'
   part: 'same-job'
 - ask: 'Two tickets are about the same problem. What do you do with the second one?'
   right: 'Mark it as a duplicate of the first'

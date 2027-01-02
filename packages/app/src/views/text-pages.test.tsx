@@ -10,13 +10,16 @@ withDom();
 withWire();
 
 describe("a space's front door", () => {
+  // A slow machine outlasts the form's pause, so its look for what answers the words may be among the calls.
+  const near = { pages: [], requests: [], jobs: [] };
+  const filed = <T extends { readonly url: string }>(sent: readonly T[]): T[] => sent.filter((s) => s.url === '/api/v1/items');
   const v: ViewOf<'request'> = { kind: 'request', form: { asks: { address: 'harbor/requests', name: 'Harbor requests' }, workspace: 'harbor', scope: 'Harbor, a team', types: [
     { name: 'question', title: 'Question', hint: 'You want an answer.', asks: [] },
     { name: 'berth', title: 'A berth', asks: [{ name: 'boats', title: 'Boats', type: 'number' }, { name: 'dock', title: 'Dock', type: 'choice', choices: [{ value: 'north' }, { value: 'south' }] }] },
   ] } };
 
   test('files the type picked with the labels it asks and only those, then opens it', async () => {
-    const sent = wire(() => ({ key: 'REQ-4' }));
+    const sent = wire((url) => (url.endsWith('/answers') ? near : { key: 'REQ-4' }));
     const c = drawIn(<RequestView view={v} />).container;
     expect(c.querySelector('h1')?.textContent).toBe('Ask Harbor requests');
     expect(c.querySelector('.phead')?.textContent).toContain('It goes to Harbor, a team.');
@@ -28,14 +31,14 @@ describe("a space's front door", () => {
     fireEvent.change(c.querySelector('#rq-boats')!, { target: { value: '2' } });
     fireEvent.submit(c.querySelector('form')!);
     await settle();
-    expect(sent).toEqual([{ url: '/api/v1/items', method: 'PUT', body: { kind: 'harbor/requests', title: 'A berth for Friday', body: 'Two boats.', labels: { type: 'berth', boats: 2 } } }]);
+    expect(filed(sent)).toEqual([{ url: '/api/v1/items', method: 'PUT', body: { kind: 'harbor/requests', title: 'A berth for Friday', body: 'Two boats.', labels: { type: 'berth', boats: 2 } } }]);
     expect(location.pathname).toBe('/w/harbor/work/REQ-4');
   });
 
   test('opened with no space, it goes where the hub reads its words belong, until the asker picks another', async () => {
     const form = (slug: string, name: string) => ({ asks: { address: `${slug}/requests`, name: `${name} requests` }, workspace: slug, scope: null, types: [{ name: 'question', title: 'Question', asks: [] }] });
     let pick: object = { pick: { space: 'payments', name: 'Payments', kind: 'payments/requests', rule: 'topic', why: 'Payments looks after refunds.' } };
-    const sent = wire((url) => (url.endsWith('/requests/route') ? pick : url.endsWith('/answers') ? { pages: [], requests: [] } : url.endsWith('/requests/payments') ? form('payments', 'Payments') : url.endsWith('/requests/harbor') ? form('harbor', 'Harbor') : { key: 'HAR-1' }));
+    const sent = wire((url) => (url.endsWith('/requests/route') ? pick : url.endsWith('/answers') ? near : url.endsWith('/requests/payments') ? form('payments', 'Payments') : url.endsWith('/requests/harbor') ? form('harbor', 'Harbor') : { key: 'HAR-1' }));
     const c = drawIn(<RequestView view={{ kind: 'request', places: [{ slug: 'harbor', name: 'Harbor', href: '/request/harbor' }, { slug: 'payments', name: 'Payments', href: '/request/payments' }] }} />).container;
     const until = async (so: () => boolean) => {
       while (!so()) await act(() => Bun.sleep(20));
@@ -53,7 +56,7 @@ describe("a space's front door", () => {
     await settle();
     fireEvent.submit(c.querySelector('form')!);
     await settle();
-    expect(sent.at(-1)).toMatchObject({ url: '/api/v1/items', body: { kind: 'harbor/requests', title: 'A berth', labels: { type: 'question' } } });
+    expect(filed(sent).at(-1)).toMatchObject({ body: { kind: 'harbor/requests', title: 'A berth', labels: { type: 'question' } } });
     expect(location.pathname).toBe('/w/harbor/work/HAR-1');
   });
 });
