@@ -26,6 +26,7 @@ import { customerRef, wroteBack, wroteTo } from './known.ts';
 import { byNeed, keyOf, LATELY_DAYS, numberKey, type Customer, type CustomerRow, type How } from './shape.ts';
 import { customerKinds, customersOf } from './whose.ts';
 
+const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 /** The most tickets one look takes. */
 const MOST = 1_000;
@@ -48,15 +49,15 @@ export const ticketsSince = (ctx: AppContext, orgId: string, desks: readonly str
 export interface OpenNow {
   readonly rows: readonly (DeskRow & { readonly customer: Customer })[];
   readonly dayHours: number;
-  /** How long each has waited for the desk, in its working time; none for one that waits on someone else. */
-  readonly waited: ReadonlyMap<string, number>;
+  /** How long each has waited for the desk, in its working time and by the clock; none for one that waits on someone else. */
+  readonly waited: ReadonlyMap<string, { readonly work: number; readonly clock: number }>;
 }
 
 /** Everything open on these desks: tickets, calls nobody returned, and mail nobody answered. */
 export async function openNow(ctx: AppContext, p: Principal, desks: readonly MyDesk[], now: number): Promise<OpenNow> {
   const [queue, calls, mails, asked] = await Promise.all([namesFor(ctx.dbRead, p.orgId).then((name) => ticketsOf(ctx, p, desks, now, undefined, name)), callsOwed(ctx, p, desks, now), mailRows(ctx, p, desks, now), ticketsSince(ctx, p.orgId, desks.map((d) => d.id), now)]);
   const whose = await customersOf(ctx, p, asked.filter((t) => queue.tickets.has(t.id)));
-  const waited = new Map<string, number>();
+  const waited = new Map<string, { readonly work: number; readonly clock: number }>();
   const cal = [...queue.tickets.values()][0]?.way.calendar;
   const rows = [...queue.rows, ...calls, ...mails].flatMap((r) => {
     const t = queue.tickets.get(r.id);
@@ -64,9 +65,9 @@ export async function openNow(ctx: AppContext, p: Principal, desks: readonly MyD
     const customer = r.customer ?? (w ? { key: w.key, name: w.name } : undefined);
     if (!customer) return [];
     if (!r.waits) {
-      // Since whoever of the two spoke last: the customer, or the desk that owes the next word.
-      const since = t ? (t.step.what === 'first' ? t.created : t.step.what === 'reply' ? t.talk!.theirs!.at : (t.talk?.ours?.at ?? t.created)) : Date.parse(r.since);
-      waited.set(r.id, (t?.way.calendar ?? cal)?.between(since, now) ?? now - since);
+      // Since the first word of the customer's that nobody answered, or the last one of the desk, which owes the next.
+      const since = t ? (t.step.what === 'first' ? t.created : t.step.what === 'reply' ? t.talk!.theirs!.since : (t.talk?.ours?.at ?? t.created)) : Date.parse(r.since);
+      waited.set(r.id, { work: (t?.way.calendar ?? cal)?.between(since, now) ?? now - since, clock: now - since });
     }
     return [{ ...r, customer, ...(w?.contact ? { contact: w.contact } : {}) }];
   });
@@ -186,7 +187,9 @@ export async function deskCustomers(ctx: AppContext, p: Principal, desks: readon
     const [at, again] = [last.get(key), againSince(seen.missed.get(key), touched.get(key))];
     // A number nobody knows is a customer only while it waits.
     if (!rows.length && !again && keyOf(key)?.is === 'number') return [];
-    return [{ key, name, tickets: count('ticket'), calls: count('call'), mails: count('mail'), ...(waits.length ? { wait: Math.max(...waits) } : {}), ...(rows.some((r) => !r.waits && r.owed?.late !== undefined) ? { late: true as const } : {}), ...(at ? { last: at } : {}), ...(again ? { again } : {}) }];
+    const wait = waits.length ? Math.max(...waits.map((w) => w.work)) : undefined;
+    const closed = wait !== undefined && wait < MINUTE_MS && waits.some((w) => w.clock >= MINUTE_MS);
+    return [{ key, name, tickets: count('ticket'), calls: count('call'), mails: count('mail'), ...(wait === undefined ? {} : { wait }), ...(closed ? { closed: true as const } : {}), ...(rows.some((r) => !r.waits && r.owed?.late !== undefined) ? { late: true as const } : {}), ...(at ? { last: at } : {}), ...(again ? { again } : {}) }];
   });
   return { customers: customers.sort(byNeed), dayHours: open.dayHours };
 }

@@ -9,7 +9,7 @@ import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { dayOf, minuteText, nearDay, rowTime } from '../../../hub/src/day.ts';
 import { dialHref } from '../../../hub/src/day/phone.ts';
-import { customerHref, openText, type CustomerRow, type CustomerStory, type How, type Moment, type TicketCustomer } from '../../../hub/src/service-desk/customers/shape.ts';
+import { customerHref, keyOf, openText, type CustomerRow, type CustomerStory, type How, type Moment, type TicketCustomer } from '../../../hub/src/service-desk/customers/shape.ts';
 import { lengthText, whenSaid, type DeskRow } from '../../../hub/src/service-desk/rows.ts';
 import { capital, countWord } from '../../../hub/src/service-desk/team-shape.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -35,6 +35,16 @@ const firstOf = (who: string): string => nameOf(who).split(' ')[0]!;
 const lastText = (l: CustomerRow['last'], now: number): string => (l ? `${l.me ? 'You' : firstOf(l.who)}, ${HOW[l.how]}, ${whenSaid(Date.parse(l.at), now)}` : 'Nobody lately');
 
 const againText = (n: number): string => `Called ${n === 2 ? 'twice' : `${countWord(n)} times`}, no answer`;
+
+/** A number nobody knows has no page worth opening first: whoever reads the list calls it. */
+function number(key: string) {
+  const k = keyOf(key);
+  return k?.is === 'number' ? (
+    <a className="dcu-call" href={dialHref(k.id)} target="_blank" rel="noreferrer">
+      Call back
+    </a>
+  ) : null;
+}
 
 function Customers({ list, now }: { readonly list: { readonly customers: readonly CustomerRow[]; readonly dayHours: number }; readonly now: number }) {
   const [find, setFind] = useState('');
@@ -64,9 +74,12 @@ function Customers({ list, now }: { readonly list: { readonly customers: readonl
                     <a href={customerHref(c.key)}>{c.name}</a>
                     {c.again ? <span className="dcu-again">{againText(c.again)}</span> : null}
                   </th>
-                  <td data-of="Open:">{openText(c)}</td>
+                  <td data-of="Open:">
+                    {openText(c)}
+                    {number(c.key)}
+                  </td>
                   <td data-of="Waited:" className={c.late ? 'late' : undefined}>
-                    {c.wait === undefined ? (c.tickets ? 'Waits on them' : '') : lengthText(c.wait, list.dayHours)}
+                    {c.wait === undefined ? (c.tickets ? 'Waits on them' : '') : c.closed ? 'After hours' : lengthText(c.wait, list.dayHours)}
                   </td>
                   <td data-of="In touch:">{lastText(c.last, now)}</td>
                 </tr>

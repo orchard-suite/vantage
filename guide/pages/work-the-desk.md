@@ -43,6 +43,8 @@ A missed call to your desk is in the list too. It says who called, whether your 
 1. Press **Call back**. Your phone app opens with the number in it.
 2. When you have spoken, the call leaves the list by itself. That can take a few minutes.
 
+Did someone call more than once? [Customers](view:desk-customers#list) has them at the top.
+
 You see calls when your hub reads them, and when the owner of the space [named your phone queues](view:set-up-a-desk#phone-queues).
 
 ### Bring in mail a customer sent to you {#customer-mail}
@@ -107,7 +109,7 @@ Press **Take the next one**, or **Open** on a row. You see what was said, oldest
 2. What was said. Yours are blue.
 3. Who reads your words: the customer, or only your team.
 4. What happens next. Every answer ends with one of these.
-5. What to do about this kind of problem. Below it is what your desk does when the customer stops answering.
+5. What to do about this kind of problem. Below it is [the customer](view:desk-customers#beside), with what else is open for them.
 
 ### Follow the steps {#steps-on-a-ticket}
 
@@ -421,6 +423,7 @@ Sorting requests like this is called **triage**. Ask yourself:
 | You want to know | Where to look |
 |---|---|
 | What is late, or nearly late | **Desk**, then **Everyone** |
+| What one customer waits for, and what was said before | **Desk**, then [Customers](view:desk-customers) |
 | Who is there, and what each person has | **Desk**, then [Team](view:lead-a-desk) |
 | How many people hear back in time, and what is behind it | **Desk**, then [Numbers](view:desk-numbers) |
 | How I work the list myself | **Desk**, then **Team**, then [your name](view:desk-numbers#one-person) |

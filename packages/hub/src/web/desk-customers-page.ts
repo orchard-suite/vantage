@@ -81,6 +81,7 @@ export const DESK_CUSTOMERS_CSS = `
 .dcu-list tbody th a::after{content:"";position:absolute;inset:0}
 .dcu-list tbody td{color:var(--ink2);font-size:var(--fs-m)}
 .dcu-again{display:inline-block;margin-left:10px;padding:2px 9px;border-radius:var(--r-pill);background:var(--bad-bg);color:var(--bad-ink);font:var(--w-medium) var(--fs-s)/18px var(--font)}
+.dcu-call{position:relative;z-index:1;margin-left:10px}
 .dcu-list .late{color:var(--bad-ink);font-weight:var(--w-medium)}
 .dcu-none{margin:0;color:var(--ink2);font-size:var(--fs-m)}
 .dcu-story{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -101,7 +102,7 @@ section.dcu-story h3{margin:8px 0 -6px;font:590 var(--fs-s)/1.3 var(--font);colo
 .dcu-card{padding:0 14px}
 .dcu-list,.dcu-list tbody{display:block}
 .dcu-list thead{display:none}
-.dcu-list tbody tr{display:flex;flex-wrap:wrap;gap:2px 12px;padding:12px 0}
+.dcu-list tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;padding:12px 0}
 .dcu-list tbody tr:first-child{border-top:0}
 .dcu-list tbody :is(th,td){display:block;padding:0}
 .dcu-list tbody th{flex:1 1 100%}

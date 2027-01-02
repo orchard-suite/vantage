@@ -14,7 +14,7 @@ import { spanOf, type DeskRules } from './rules.ts';
 /** Who spoke last on a ticket, and when. */
 export interface Talk {
   /** The newest word from outside the team: whoever asked, or someone the team wrote to by mail. */
-  readonly theirs?: { readonly at: number; /** The address of someone outside the ticket, when it was theirs. */ readonly outside?: string };
+  readonly theirs?: { readonly at: number; /** The first they said since the team last wrote. */ readonly since: number; /** The address of someone outside the ticket, when it was theirs. */ readonly outside?: string };
   /** The newest word a person on the team said to whoever asked. */
   readonly ours?: { readonly at: number; readonly by: string };
   /** How many words the team said since the newest from outside it. */
@@ -98,7 +98,7 @@ export async function talkOn(db: Db, ids: readonly string[]): Promise<ReadonlyMa
   const out = new Map<string, Talk>();
   for (const r of rows) {
     const had = out.get(r.item_id) ?? { tries: 0 };
-    out.set(r.item_id, r.theirs ? { ...(had.ours ? { ours: had.ours } : {}), theirs: { at: +r.at, ...(r.outside ? { outside: r.outside } : {}) }, tries: 0 } : { ...had, ours: { at: +r.at, by: r.actor_id! }, tries: had.tries + 1 });
+    out.set(r.item_id, r.theirs ? { ...(had.ours ? { ours: had.ours } : {}), theirs: { at: +r.at, since: had.tries === 0 && had.theirs ? had.theirs.since : +r.at, ...(r.outside ? { outside: r.outside } : {}) }, tries: 0 } : { ...had, ours: { at: +r.at, by: r.actor_id! }, tries: had.tries + 1 });
   }
   return out;
 }

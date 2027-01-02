@@ -42,6 +42,8 @@ export interface CustomerRow extends Customer {
   readonly mails: number;
   /** The longest any of it has waited for the desk, in working milliseconds; none when nothing waits on the desk. */
   readonly wait?: number;
+  /** All of that wait fell while the desk was closed. */
+  readonly closed?: true;
   /** One of them is past its time. */
   readonly late?: true;
   /** Who of the desk last reached them, and how. */
