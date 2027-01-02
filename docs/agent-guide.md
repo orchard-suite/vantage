@@ -11348,7 +11348,9 @@ why: most people answer the first time
 - **Outline it before you change it.** The outline holds each question
   as it is asked, every choice and detail by its id, and a `*` on what
   holds now. There is no other choice: never describe a rule the desk
-  cannot pick.
+  cannot pick. Where the desk's phones say when they are open, the outline
+  says it under `hours`, as an answer you can write: offer it to your
+  person when it is not what holds.
 - **Patch the one answer** that changes, and add `new:`, one line that
   says what is new. Each person on the desk reads that line with their
   queue until they press Got it. `why:` is optional and finishes the

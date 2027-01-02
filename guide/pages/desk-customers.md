@@ -11,7 +11,9 @@ Open **Desk**, then press **Customers**. You see every customer with something o
 
 **Waits on them** means that you have nothing to do yet. The customer owes the next word.
 
-A number instead of a name is someone that nobody knows. They are in the list only while their call waits.
+Only the hours you are open count as waiting. Did it come in at night? Then it says **After hours** until you open.
+
+A number instead of a name is someone that nobody knows. Press **Call back** to call them. They are in the list only while their call waits.
 
 Is the list long? Type a name in **Find a customer**.
 
@@ -36,6 +38,8 @@ On a ticket, the card with the customer's name says what else they wait for.
 1. Press the name to open the customer.
 2. They also called, and nobody picked up. Write your answer on the ticket, and the missed call leaves the list too. Or press **Call back**.
 3. Their other open tickets and mail.
+
+Two tickets may have one cause. Then answer both at once.
 
 You see the calls and the mail when your hub reads them. Without them, the list shows each person who asked your desk for something, with their tickets.
 

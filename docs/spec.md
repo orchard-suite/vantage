@@ -5807,7 +5807,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   answer would change today (`facts.ts`); the team reads the same answers
   as sentences. A team space with no desk answers the parts that hold for
   any team. As text it is `playbook/<space>`, read and changed with the
-  five verbs.
+  five verbs. Where the catalog's phone queues say when they are open and
+  which days they are closed, the question of the desk's hours opens with
+  that filled in, and a holiday the desk does not keep stands on its
+  manager's Team page until it does (VAN-3224, `playbook/phone-hours.ts`).
 - **Steps for what comes back** (`playbook/plays.ts`). A Playbook keeps
   lists of steps, each for one thing that goes wrong and for the types
   of request it names. A ticket finds its list by its type and its words,

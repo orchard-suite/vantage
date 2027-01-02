@@ -15,6 +15,7 @@ import { dialled, playShort, stepNote, type Play, type PlayBody } from '../servi
 import { playsIn, timesUsed, typesIn } from '../service-desk/playbook/plays-store.ts';
 import { mayDecide, placeOf, type Place } from '../service-desk/playbook/decide.ts';
 import { factOf, type Fact } from '../service-desk/playbook/facts.ts';
+import { filledFor, type Filled } from '../service-desk/playbook/phone-hours.ts';
 import { recordOf } from '../service-desk/numbers/record.ts';
 import { agendaOf, keptOn, talkDay } from '../service-desk/playbook/kept.ts';
 import { someoneToTell, unread, whoKnows, type Known, type News } from '../service-desk/playbook/news.ts';
@@ -126,6 +127,8 @@ export interface PlaybookAsk extends Top {
   /** Who works the desk, for a question that names some of them. */
   readonly people: readonly { readonly id: string; readonly name: string }[];
   readonly answer: Answer;
+  /** The answer the page opens on where the desk's phones say more than it does, and what they say. */
+  readonly filled?: Filled;
   readonly usual: readonly string[];
   /** Others work the desk, so a change says what is new. */
   readonly tell: boolean;
@@ -243,7 +246,7 @@ async function askPage(ctx: AppContext, p: Principal, place: Place, top: Top, b:
   const { part, stands } = b.parts.find((x) => x.part.n === q.part)!;
   const before = all[all.indexOf(s) - 1];
   const then = stands.slice(stands.indexOf(s) + 1).find((x) => !x.decided);
-  const [fact, names, plays] = await Promise.all([factFor(ctx, p, place, b, id), people(ctx, s.by ? [s.by] : []), playsIn(ctx.dbRead, p.orgId, place.id)]);
+  const [fact, names, plays, filled] = await Promise.all([factFor(ctx, p, place, b, id), people(ctx, s.by ? [s.by] : []), playsIn(ctx.dbRead, p.orgId, place.id), place.desk && id === 'hours' ? filledFor(ctx, p, place.id, s) : undefined]);
   const by = s.by ? names.get(s.by) : undefined;
   return {
     ...top,
@@ -258,6 +261,7 @@ async function askPage(ctx: AppContext, p: Principal, place: Place, top: Top, b:
     details: q.details,
     people: q.details.some((d) => d.kind === 'people') ? b.people.map((h) => ({ id: h.id, name: h.name })) : [],
     answer: s.answer,
+    ...(filled ? { filled } : {}),
     usual: q.usual,
     tell: place.desk && b.people.some((h) => h.id !== p.userId),
     ...(s.own ? { own: s.own.each ? `Now each group has a time of its own. ${s.own.each}. An answer here gives every group the same time.` : `Now it is ${lengthText(s.answer.pick[0]!)}, as somebody set it in the space's settings.` } : {}),

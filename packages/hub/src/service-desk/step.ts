@@ -15,7 +15,7 @@ import { spanOf, type DeskRules } from './rules.ts';
 /** Who spoke last on a ticket, and when. */
 export interface Talk {
   /** The newest word from outside the team: whoever asked, or someone the team wrote to by mail. */
-  readonly theirs?: { readonly at: number; /** The address of someone outside the ticket, when it was theirs. */ readonly outside?: string };
+  readonly theirs?: { readonly at: number; /** The first they said since the team last wrote. */ readonly since: number; /** The address of someone outside the ticket, when it was theirs. */ readonly outside?: string };
   /** The newest word a person on the team said to whoever asked. */
   readonly ours?: { readonly at: number; readonly by: string };
   /** How many words the team said since the newest from outside it. */
@@ -153,7 +153,7 @@ function heard(r: Reading, e: ActRow): void {
   const wait = (w: Waits | undefined): void => void (r.talk = { ...rest, ...(w && (r.open.size || r.waiting) ? { waits: w } : {}) });
   if (e.act === null && e.theirs) {
     r.waiting = false;
-    r.talk = { ...(rest.ours ? { ours: rest.ours } : {}), theirs: { at, ...(e.outside ? { outside: e.outside } : {}) }, tries: 0 };
+    r.talk = { ...(rest.ours ? { ours: rest.ours } : {}), theirs: { at, since: rest.tries === 0 && rest.theirs ? rest.theirs.since : at, ...(e.outside ? { outside: e.outside } : {}) }, tries: 0 };
   } else if (e.act === null) {
     r.talk = { ...rest, ours: { at, by: e.actor_id! }, tries: rest.tries + 1, ...(waits ? { waits: { ...waits, from: at, again: waits.again + 1 } } : r.open.size ? { waits: { since: at, from: at, again: 0, more: 0 } } : {}) };
   } else if (e.act === 'question' || e.act === 'wait') {
