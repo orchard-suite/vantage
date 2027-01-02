@@ -84,6 +84,9 @@ describe('the people of a desk', () => {
     expect((await reply('bob', 'ASK-1')).status).toBeLessThan(300);
     expect(await mine()).toContainEqual(['Price labels print half', 'word', false, 'owned']);
 
+    // More words from a customer nobody answered yet are theirs, and the first answer is still owed.
+    await reply('bob', 'ASK-2');
+    expect(await mine()).toContainEqual(['Till 3 will not open', 'answer', false, 'nobody']);
     await reply('gus', 'ASK-2', { what: 'write', at: ahead(1) });
     expect((await queue(t, gus)).find((r) => r.key === 'ASK-2')?.says).toStartWith('You said you would write by');
     // A time that passed, and a next step from someone who works no desk, are refused.
