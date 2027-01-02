@@ -70,6 +70,7 @@ All of this is there as soon as your space exists. What needs a switch or a sett
 | Write to the person, or only to your team | [Write a note](view:work-the-desk#write-a-note) |
 | Ask a vendor or another team by email, and get the answer on the request | [Ask someone outside](view:work-the-desk#send-by-email) |
 | Read a reply an agent wrote, and send it | [Send a reply an agent wrote](view:work-the-desk#drafts) |
+| Ask again when someone does not answer | [Ask again](view:work-the-desk#follow-ups) |
 | Send a help page as the answer, in one press | [Write a note](view:work-the-desk#write-a-note) |
 | Turn a request into planned work, and have it close by itself | [What happens after you accept](view:work-the-desk#what-happens-after-you-accept) |
 | Send a request on to another team | [Send it on](view:work-the-desk#send-it-on) |
@@ -77,6 +78,7 @@ All of this is there as soon as your space exists. What needs a switch or a sett
 | Make your own types, each with its own form and owner | [Choose what people can ask for](view:set-up-a-desk#types) |
 | Have someone approve a request first | [Requests that need a yes first](view:set-up-a-desk#approvers) |
 | Have someone approve each reply before it goes out | [Replies that need a yes first](view:set-up-a-desk#reply-approvers) |
+| Say how long to wait for an answer, and how often to ask again | [Ask again when they do not answer](view:set-up-a-desk#follow-ups) |
 | Sort the people who ask into groups | [Groups](view:set-up-a-desk#who-asks) |
 | Decide how the desk works, one plain question at a time | [The Playbook](view:playbook#decide) |
 | Have the steps for a common problem on the ticket | [Follow the steps on a ticket](view:playbook#steps) |

@@ -54,7 +54,7 @@ function optional(l: KindLabel, over: Partial<KindLabel> = {}): KindLabel {
   return rest;
 }
 
-const typeBlock = (t: RequestType, asks: readonly string[]): RequestTypeBlock => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: [...asks], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: [...t.approvers] } : {}), ...(t.replyApprovers ? { reply_approvers: [...t.replyApprovers] } : {}), ...(t.open ? { open: true } : {}), ...(t.answers ? { answers: true } : {}), ...(t.fulfilledBy ? { fulfilled_by: t.fulfilledBy } : {}) });
+const typeBlock = (t: RequestType, asks: readonly string[]): RequestTypeBlock => ({ name: t.name, ...(t.title ? { title: t.title } : {}), ...(t.hint ? { hint: t.hint } : {}), nature: t.nature, asks: [...asks], ...(t.owner ? { owner: t.owner } : {}), ...(t.approvers ? { approvers: [...t.approvers] } : {}), ...(t.replyApprovers ? { reply_approvers: [...t.replyApprovers] } : {}), ...(t.followUp ? { follow_up: { ...t.followUp } } : {}), ...(t.open ? { open: true } : {}), ...(t.answers ? { answers: true } : {}), ...(t.fulfilledBy ? { fulfilled_by: t.fulfilledBy } : {}) });
 
 /** The labels a document names itself, by name. */
 const labelNodes = (block: YAMLMap): Map<string, YAMLMap> => {

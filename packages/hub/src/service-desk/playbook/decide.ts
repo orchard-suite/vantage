@@ -109,7 +109,7 @@ export async function decide(ctx: AppContext, p: Principal, by: string, place: P
     if (news) await tell(tx, p, place, id, saysOf(stood, book), news);
     await audit(tx, ctx.log, { orgId: p.orgId, who: by, what: 'workspace.playbook', surface: p.surface, target: `workspace:${place.id}`, details: { question: id, answer } });
   });
-  if (!place.desk) return;
   await queueTargets(ctx.db, p.orgId, place.id);
+  if (!place.desk) return;
   await queueQuiet(ctx.db, p.orgId);
 }

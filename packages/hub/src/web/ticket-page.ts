@@ -140,6 +140,7 @@ const TIMES: Readonly<Record<number, string>> = { 1: 'once', 2: 'twice' };
 /** What a desk does when whoever asked says nothing. */
 function quietWords(rules: DeskRules, after: string): string {
   if (rules.closes === 'never') return `We ask again every ${after.replace(/^1 /, '')}, until they answer.`;
+  if (rules.closes === 'owner') return `We write a follow-up after ${after}, ${TIMES[rules.tries] ?? `${rules.tries} times`}, and you send it. Then you say what becomes of it.`;
   return `We ask again after ${after}, ${TIMES[rules.tries] ?? `${rules.tries} times`}. ${rules.closes === 'called' ? 'Then you call. If nobody answers that either, the ticket closes.' : 'Then the ticket closes.'} It opens again when they write in the next ${rules.opens} days.`;
 }
 

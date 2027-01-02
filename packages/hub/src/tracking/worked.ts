@@ -31,6 +31,7 @@ import { maybe, type Db } from '../db/db.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import { classOf, rootOf, type KindDef, type KindRow } from './kinds.ts';
 import { syncApprovals } from './approvals.ts';
+import { syncFollowUps } from './follow-stand.ts';
 import { syncReplies } from './reply-approvals.ts';
 import { askSolved } from './solved.ts';
 import { membersOf, namedBy, namesWork } from './gate.ts';
@@ -296,7 +297,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     // Its parts meet or open its `(parts)` lines before its lines are read (VAN-3015), on every kind.
     s = await partsLines(tx, orgId, s, namer);
     s = await ticketLines(tx, orgId, s, namer);
-    if (!(await mirrorsLive(tx, s.workspaceId, mirrors))) s = await syncReplies(tx, orgId, def, await syncApprovals(tx, orgId, def, s, namer, told), namer, told);
+    if (!(await mirrorsLive(tx, s.workspaceId, mirrors))) s = await syncFollowUps(tx, orgId, def, await syncReplies(tx, orgId, def, await syncApprovals(tx, orgId, def, s, namer, told), namer, told), namer);
     // On a kind whose proof only shows, how far its code got is kept beside it and people move it (VAN-3170).
     if (showsProof(def)) {
       const proof = await readProof(tx, s, rootOf(def) === 'request');

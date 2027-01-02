@@ -24,7 +24,7 @@ const capital = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1).to
 type Namer = (raw: string) => string;
 
 /** What the desk does when a customer stays quiet, before its time. */
-const WILL: Readonly<Record<NonNullable<Step['then']>, (when: string) => string>> = { ask: (when) => `We ask again ${when}.`, call: (when) => `We call them ${when}.`, close: (when) => `It closes ${when} if they say nothing.` };
+const WILL: Readonly<Record<NonNullable<Step['then']>, (when: string) => string>> = { ask: (when) => `We ask again ${when}.`, call: (when) => `We call them ${when}.`, close: (when) => `It closes ${when} if they say nothing.`, owner: (when) => `We decide what becomes of it ${when} if they say nothing.` };
 
 /** Where a ticket stands, in one whole sentence. */
 function saysOf(step: Step, talk: Talk | undefined, about: { readonly who: string; readonly mine: boolean; /** Someone on the desk, as the sentence starts. */ readonly us: (by: string | null | undefined) => string; readonly first: Namer }, now: number): string {
@@ -41,6 +41,7 @@ function saysOf(step: Step, talk: Talk | undefined, about: { readonly who: strin
       return WILL[step.then ?? 'ask'](whenSaid(step.at, now));
     case 'chase':
       if (step.then === 'close') return `${who} never answered, so it closes by itself.`;
+      if (step.then === 'owner') return `${who} has not answered ${talk!.tries} messages. Say what becomes of it.`;
       return step.then === 'call' ? `${who} has not answered ${talk!.tries} messages. Call them.` : `${who} has not answered since ${mine ? 'you' : 'we'} wrote${since ? ` ${since}` : ''}.`;
   }
 }

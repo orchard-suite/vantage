@@ -10842,6 +10842,41 @@ team should know in a note of its own.
   written, sent changed, thrown away, and still waiting. Many sent changed
   means people fix the same thing each time: read what they changed.
 
+#### Follow-ups on a request
+
+A question to whoever asked can wait for ever. A type may say how long it
+waits, and how often the team asks again (`follow_up`,
+guide#types-of-request; VAN-3163 point 5):
+
+```yaml
+types:
+  - { name: how-to, nature: question, follow_up: { days: 2, tries: 3 } }
+```
+
+- `days` counts working days, 1 to 30, by the organization's working time:
+  a weekend, a night, and a day off count for nothing. `tries` is how many
+  follow-ups a person may send before the owner decides, 1 to 10.
+- A request waits while a question to its asker is open, or while its desk
+  said it waits for them. It gets no state of its own, and its clock
+  stands still as it does for any question.
+- When the days are up, the hub writes a follow-up as a draft
+  (guide#draft-replies). It says again what was asked, and rests on the
+  help pages of the space that fit, as the asker may read them. Only a
+  person sends it. Each one sent starts the days again. One thrown away
+  starts them again too, and is no try.
+- The asker's own word ends it, in an answer, a note, or a mail. A draft
+  nobody sent yet is taken back with it.
+- After the last one, the hub asks the request's owner what becomes of it:
+  ask them again, resolve it, or withdraw it for the asker. One that
+  nobody owns asks the space's owner.
+- You write no follow-up of your own on such a request, and set no timer
+  for one.
+- On a service desk, these numbers stand in for what its Playbook says of a
+  quiet customer, for that type alone. Such a request never closes by
+  itself.
+- `REQ#waiting-on-asker` counts the requests that wait on their asker, by
+  type and by how often each was followed up, and how many had their time.
+
 #### Send a note to someone outside
 
 The answer may sit with a vendor or another team. Send them one note of
@@ -11382,6 +11417,9 @@ views: []
 - `reply_approvers` names who must say yes to each public reply on a
   request of the type before it is sent, in the same three ways
   (guide#draft-replies). It holds the replies and never the request.
+- `follow_up: { days: 2, tries: 3 }` has the hub draft a follow-up when
+  whoever asked leaves a question open that many working days, up to that
+  many times (guide#follow-ups-on-a-request).
 - `open: true` lets everyone who may file in the space read its
   requests' public view (guide#who-reads-a-request). A type that does not
   say is private. The shipped `change` is open; `question` and `problem`
