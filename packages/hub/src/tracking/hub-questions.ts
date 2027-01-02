@@ -219,6 +219,40 @@ export function stopsIn(text: string): { readonly tries: number; readonly last?:
   return { tries: Number(n), ...(last ? { last: last.charAt(0).toLowerCase() + last.slice(1) } : {}) };
 }
 
+/** The header the hub asks a request's owner with, once its last follow-up brought no answer. */
+export const FOLLOW_HEAD = 'They did not answer';
+export const ASK_AGAIN = 'Ask them again';
+export const RESOLVE_IT = 'Resolve it';
+export const WITHDRAW_IT = 'Withdraw it';
+
+/** Whether a question is the hub's own of what becomes of a request nobody answered on. */
+export const isFollowAsk = (q: { readonly by?: string | null | undefined; readonly header?: string | undefined }): boolean => (q.by ?? null) === null && q.header === FOLLOW_HEAD;
+
+/**
+ * What becomes of a request whose asker never answered (VAN-3163 point 5),
+ * asked of its owner after the last follow-up. `sent` is how many they got,
+ * `days` how long each waited, and `asked` what the team waits to hear.
+ * `may` holds the ends its lifecycle draws from where it stands.
+ */
+export function followQuestion(key: string, title: string, o: { readonly sent: number; readonly days: number; readonly asked?: string | undefined; readonly may: readonly (typeof RESOLVE_IT | typeof WITHDRAW_IT)[] }): HubQuestion {
+  const times = o.sent === 1 ? 'once' : o.sent === 2 ? 'twice' : `${o.sent} times`;
+  const days = `${o.days} working day${o.days === 1 ? '' : 's'}`;
+  return {
+    text: [`**What becomes of ${key}: ${oneLine(title, 200)}?** Whoever asked for it has not answered.`, ...(o.asked ? [`You wait to hear this: "${oneLine(o.asked, WORDS_MAX)}"`] : [])].join('\n\n'),
+    shape: {
+      header: FOLLOW_HEAD,
+      why: 'Nobody writes to them again until you say, and the request cannot go on without their answer.',
+      before: `The team asked them something and followed up ${times}. They had ${days} to answer each time, and said nothing.`,
+      silent: `With no answer, ${key} stays open and nothing more is sent.`,
+      choices: [
+        { label: ASK_AGAIN, line: 'Give them one more chance to answer.', then: 'One more follow-up is written at once. It waits on the request for you to read and send.' },
+        ...(o.may.includes(RESOLVE_IT) ? [{ label: RESOLVE_IT, line: 'The work is done as far as you can tell.', then: 'It closes as resolved. They read that it closed because nobody answered, and that they can open it again.' }] : []),
+        ...(o.may.includes(WITHDRAW_IT) ? [{ label: WITHDRAW_IT, line: 'They no longer seem to need it.', then: 'It closes as withdrawn. They read that it closed because nobody answered, and that they can ask again.' }] : []),
+      ],
+    },
+  };
+}
+
 /** The header the hub asks for the yes a start waits on with. */
 export const MAY_START_HEAD = 'May a builder start?';
 /** The most items the question names before it counts the rest. */

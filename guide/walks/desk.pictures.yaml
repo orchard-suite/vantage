@@ -30,6 +30,7 @@ pictures:
     marks: [{after: 'css .tk-pills'}, {after: 'css .tk-by >> nth=0'}, {after: 'css .tk-to button >> nth=1'}, {after: 'css .tk-next'}, {after: 'css .tk-card h2 >> nth=0'}]
     headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
   - {name: desk-draft, at: /w/shop-support/work/SUP-5, size: {width: 1300, height: 900}, of: 'css .tk-said:has(.dr)', pad: 14, headers: {x-forwarded-user: fay, x-forwarded-email: fay@example.com, cookie: vt_pass=1}}
+  - {name: desk-follow, at: /w/shop-support/work/SUP-9, size: {width: 1300, height: 900}, of: 'css .tk-said:has(.dr)', pad: 14, headers: {x-forwarded-user: fay, x-forwarded-email: fay@example.com, cookie: vt_pass=1}}
   - {name: request-draft-waits, at: /w/shop-support/work/SUP-14, size: {width: 1300, height: 900}, of: 'css .tk-said:has(.dr)', pad: 14, headers: {x-forwarded-user: fay, x-forwarded-email: fay@example.com, cookie: vt_pass=1}}
   - name: desk-hand
     at: /w/shop-support/work/SUP-3

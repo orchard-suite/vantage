@@ -9,7 +9,8 @@ import { shared } from '../../shared/held.ts';
 import { timeSetting, WEEKDAYS, type TimeSetting, type Weekday } from '../../time/settings.ts';
 import { organizationDaysOff, WorkCalendar } from '../../time/working.ts';
 import { workspaceById } from '../../workspace-by-id.ts';
-import { isHigh, rulesFrom, spanOf, type Answers, type DeskRules } from '../rules.ts';
+import type { FollowUp } from '../../tracking/request-types.ts';
+import { followed, isHigh, rulesFrom, spanOf, type Answers, type DeskRules } from '../rules.ts';
 import { daysOf, questionOf, wholeAnswer, type Answer, type Week } from './questions.ts';
 import { LANE_QUESTIONS, ownTime, settledIn } from './settings.ts';
 
@@ -106,9 +107,9 @@ export async function waysOf(db: Db, orgId: string, workspaceIds: readonly strin
 
 export const wayOf = async (db: Db, orgId: string, workspaceId: string): Promise<DeskWay> => (await waysOf(db, orgId, [workspaceId])).get(workspaceId)!;
 
-/** When a desk asks whoever asked again, if they say nothing. */
-export async function chaseAt(db: Db, orgId: string, workspaceId: string, priority: unknown, now: number): Promise<number> {
+/** When a desk asks whoever asked again, if they say nothing: as its type says, else as its Playbook does. */
+export async function chaseAt(db: Db, orgId: string, workspaceId: string, priority: unknown, now: number, follow?: FollowUp): Promise<number> {
   const { rules, calendar } = await wayOf(db, orgId, workspaceId);
-  const ms = spanOf(rules.chase, isHigh(priority));
+  const ms = spanOf(followed(rules, follow, calendar.dayHours).chase, isHigh(priority));
   return calendar.after(now, ms) ?? now + ms;
 }
