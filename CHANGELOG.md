@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.206.0](https://github.com/orchard-suite/vantage/compare/v11.205.0...v11.206.0) (2027-01-02)
+
+### Features
+
+* **vantage:** start asked work now or on a day ([f349886](https://github.com/orchard-suite/vantage/commit/f349886e055d4a329b150f729a4ab2849c02b80b))
+
 ## [11.205.0](https://github.com/orchard-suite/vantage/compare/v11.204.0...v11.205.0) (2027-01-02)
 
 ### Features
