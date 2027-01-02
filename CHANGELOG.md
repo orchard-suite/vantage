@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.203.0](https://github.com/orchard-suite/vantage/compare/v11.202.0...v11.203.0) (2027-01-02)
+
+### Features
+
+* **vantage:** hold an agent's reply until a person sends it ([c0fb781](https://github.com/orchard-suite/vantage/commit/c0fb781cb6257e18c3e482e1f8bd72ac1fb95f1f))
+
 ## [11.202.0](https://github.com/orchard-suite/vantage/compare/v11.201.0...v11.202.0) (2027-01-02)
 
 ### Features
