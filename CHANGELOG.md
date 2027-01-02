@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.202.0](https://github.com/orchard-suite/vantage/compare/v11.201.0...v11.202.0) (2027-01-02)
+
+### Features
+
+* **vantage:** show who is on a desk and share the work ([cabcca3](https://github.com/orchard-suite/vantage/commit/cabcca391ff4b90a95a8b22e00f16609a65939a9))
+
 ## [11.201.0](https://github.com/orchard-suite/vantage/compare/v11.200.0...v11.201.0) (2027-01-02)
 
 ### Features

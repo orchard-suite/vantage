@@ -21,6 +21,7 @@ import { takesPart, type KindRow } from './kinds.ts';
 import { checkLabels, withRequired } from './labels.ts';
 import type { EventData, ItemState } from './state.ts';
 import { arrivesNew, firstState, freshThere, maySendTo, sendsOn, sentLine } from './request-send-on.ts';
+import { heldFor } from './reply-hold.ts';
 import { isRequest } from './risk.ts';
 import { spaceTags, tagEvent } from './tags.ts';
 import { commit, type WriteAnswer } from './write.ts';
@@ -106,6 +107,8 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
     const tagged = tagEvent(s.tags, s.tags.filter((t) => kept.has(t)));
     const serves = to.scope !== null && to.scope !== s.scope && (s.scope === null || s.scope === here.scope);
     const lost = [...stray, ...(tagged?.removed ?? []).map((t) => `tag ${t}`)];
+    // Why an agent sent it on is not for someone outside to read before a person says it.
+    const quiet = (await heldFor(tx, f.kind.definition, s, { p })) === 'outside';
     const events: EventData[] = [
       // What the new space has no place for comes off first, while the old kind still reads it; the history keeps each value.
       ...(stray.length ? [{ type: 'changed' as const, labels: Object.fromEntries(stray.map((l) => [l, null])) }] : []),
@@ -114,7 +117,7 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
       ...(s.rank !== null ? [{ type: 'placed' as const, rank: null }] : []),
       // One that served its old space's scope, or none, serves the scope of the space it goes to; a scope set by hand stands.
       ...(serves ? [{ type: 'scoped' as const, scope: to.scope }] : []),
-      ...(on ? [{ type: 'noted' as const, text: sentLine(here, to, m.key, why), audience: 'public' as const }] : []),
+      ...(on ? [{ type: 'noted' as const, text: sentLine(here, to, m.key, quiet ? undefined : why), audience: 'public' as const }] : []),
       // Nobody but the person and their manager reads a request to the person.
       ...(own && s.open ? [{ type: 'opened' as const, open: false }] : []),
       { type: 'rekinded', kindId: kind.id, from: f.kind.id, state: at.id, class: at.class, workspaceId: to.id },
@@ -123,7 +126,7 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
       ...(on ? await freshThere(tx, p.orgId, own ? { ...s, open: false } : s, f.kind, kind) : filled(kind, s.labels, stray)),
     ];
     return {
-      events: events.map((data) => ({ id: s.id, data })),
+      events: events.map((data) => ({ id: s.id, data, ...(data.type === 'noted' ? { fixed: true as const } : {}) })),
       line: `${s.key} ${on ? 'was sent on' : 'moved'} to ${listAddress(kind.address)} as ${m.key}, in ${at.id}; its old key still finds it${serves ? `; it serves ${to.scope} now` : ''}${lost.length ? `; ${to.slug} has no place for ${lost.join(', ')}, which its history keeps` : ''}`,
       key: m.key,
       named: (x) => namedBy(kind.definition, x, members),

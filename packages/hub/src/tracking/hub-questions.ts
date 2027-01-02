@@ -278,3 +278,27 @@ export function approveQuestion(key: string, title: string, type: string, asked:
     },
   };
 }
+
+/** The header the hub asks the approver of a reply with. */
+export const REPLY_HEAD = 'May this reply go out?';
+
+/**
+ * Whether an approver says yes to the words of a reply (VAN-3163 point 4).
+ * They may read nothing else of the space, so it holds the whole reply, the
+ * names of its files, and the request's own public words.
+ */
+export function replyQuestion(key: string, title: string, draft: { readonly text: string; readonly files: readonly string[] }, words = ''): HubQuestion {
+  return {
+    text: [`**May this reply to ${key}: ${oneLine(title, 200)} go out?**`, draft.text, ...(draft.files.length ? [`It goes with ${draft.files.length === 1 ? 'a file' : `${draft.files.length} files`}: ${draft.files.join(', ')}.`] : []), ...(words ? [`It answers this: "${oneLine(words, WORDS_MAX)}"`] : [])].join('\n\n'),
+    shape: {
+      header: REPLY_HEAD,
+      why: 'A reply like this goes out only after its approvers read it, and you are one of them.',
+      before: 'The team wrote a reply to a request. It is a draft, and whoever asked has not seen it.',
+      silent: `With no answer, the reply to ${key} stays a draft, and whoever asked hears nothing yet.`,
+      choices: [
+        { label: APPROVE, line: 'You are fine with these words.', then: 'Once every approver has said yes, someone on the team can send it.' },
+        { label: DECLINE, line: 'It may not go out as it reads. Say why in the box.', then: 'The team reads your reason and changes the reply. You are asked again about the new words.' },
+      ],
+    },
+  };
+}

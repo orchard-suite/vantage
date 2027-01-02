@@ -476,6 +476,11 @@
     "width": 956,
     "height": 260
   },
+  "pictures/desk-draft.webp": {
+    "look": "808181a4a1011180",
+    "width": 636,
+    "height": 173
+  },
   "pictures/desk-emails.webp": {
     "look": "0c01910ec6a4810c",
     "width": 686,
@@ -631,11 +636,11 @@
       },
       {
         "dot": [
-          0.4203,
+          0.4204,
           0.1955
         ],
         "of": {
-          "x": 0.2687,
+          "x": 0.2688,
           "y": 0.1773,
           "w": 0.1321,
           "h": 0.0363
@@ -2747,6 +2752,11 @@
     "width": 956,
     "height": 739
   },
+  "pictures/request-draft-waits.webp": {
+    "look": "0081e2a1a181a180",
+    "width": 636,
+    "height": 202
+  },
   "pictures/request-for.webp": {
     "look": "8000b60080080080",
     "width": 976,
@@ -3775,7 +3785,7 @@
     "height": 250
   },
   "pictures/team-give.webp": {
-    "look": "8086868606840600",
+    "look": "8086868606840400",
     "width": 918,
     "height": 331
   },

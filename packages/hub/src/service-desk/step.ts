@@ -79,9 +79,11 @@ export const wordsOn = (db: Db, ids: readonly string[]): Promise<readonly TalkRo
               e.type in ('noted', 'answered', 'moved') and (e.data ? 'mailed' or e.data ? 'outside'
                 or ((e.actor_id = i.asker_id or i.askers ? coalesce(e.actor_id, '')) and (i.owner_kind = 'user' and i.owner_id = e.actor_id) is not true)) as theirs
          from item_events e join item_rows i on i.id = e.item_id
-        where e.item_id = any($1::text[]) and e.type in ('noted', 'answered', 'moved', 'asked')) w
+        where e.item_id = any($1::text[]) and e.type in ('noted', 'answered', 'moved', 'asked', 'note-audience')) w
       where w.theirs or (w.actor_kind = 'person' and (
-          (w.type = 'noted' and coalesce(${AUDIENCE_NOW('w')}, w.data ->> 'audience') = 'public' and ${UNRETRACTED('w', '$1')})
+          -- A draft is said when a person sends it, and by them.
+          (w.type = 'note-audience' and w.data ? 'sent')
+          or (w.type = 'noted' and not w.data ? 'draft' and coalesce(${AUDIENCE_NOW('w')}, w.data ->> 'audience') = 'public' and ${UNRETRACTED('w', '$1')})
           or (w.type = 'moved' and (w.data ->> 'audience' = 'public' or w.data ->> 'class' = 'in-progress'))
           or (w.type = 'asked' and w.data -> 'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', w.asker_id)))))
       order by w.position`,

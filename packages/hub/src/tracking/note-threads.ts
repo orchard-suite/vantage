@@ -36,10 +36,14 @@ export interface Saying {
   readonly edited: boolean;
   readonly audience: Audience;
   readonly files: readonly NoteFile[];
+  /** A reply that waits for a person's Send. */
+  readonly draft?: true;
+  /** The Send that brought it to whoever asked. */
+  readonly sent?: TalkEvent;
 }
 
-/** Why a thread is open: a question with no answer, people it names who have not answered, an agent that has not read it, or that it was opened again. */
-export type Waits = { readonly on: 'answer'; readonly question: string; readonly to: readonly Owner[] } | { readonly on: 'people'; readonly ids: readonly string[] } | { readonly on: 'agent' } | { readonly on: 'again' };
+/** Why a thread is open: a question with no answer, people it names who have not answered, an agent that has not read it, that it was opened again, or a draft reply nobody sent or threw away. */
+export type Waits = { readonly on: 'answer'; readonly question: string; readonly to: readonly Owner[] } | { readonly on: 'people'; readonly ids: readonly string[] } | { readonly on: 'agent' } | { readonly on: 'again' } | { readonly on: 'send'; readonly note: number };
 
 export interface Thread {
   /** The event that began it, by position: what an answer, a settling, and a link to it name. */
@@ -74,7 +78,7 @@ interface Open {
 
 const saying = (event: TalkEvent, text: string): Saying => {
   const d = event.data;
-  return { event, text, edited: false, audience: ((d.type === 'noted' || d.type === 'moved') && d.audience) || 'team', files: d.type === 'noted' || d.type === 'answered' ? (d.files ?? []) : [] };
+  return { event, text, edited: false, audience: ((d.type === 'noted' || d.type === 'moved') && d.audience) || 'team', files: d.type === 'noted' || d.type === 'answered' ? (d.files ?? []) : [], ...((d.type === 'noted' || d.type === 'moved') && d.draft ? { draft: true as const } : {}) };
 };
 
 /** Words as they are compared, so an agent's report and its move to done, which say one thing twice, read once. */
@@ -93,7 +97,7 @@ const relayed = ({ said: [first, ...rest] }: Pick<Thread, 'said'>): boolean => !
 /** A note an agent left for whoever works the item next: no person is in its thread, and it names and asks none. */
 const forWork = (t: Pick<Open, 'said' | 'names' | 'ask'>): boolean => {
   const root = t.said[0]!.event;
-  return !t.ask && !t.names.size && root.data.type === 'noted' && !!root.agentId && !root.data.said && root.data.reader !== 'person' && t.said.every((s) => s.audience === 'team' && !!s.event.agentId);
+  return !t.ask && !t.names.size && root.data.type === 'noted' && !!root.agentId && !root.data.said && root.data.reader !== 'person' && t.said.every((s) => s.audience === 'team' && !s.draft && !s.sent && !!s.event.agentId);
 };
 
 /** The threads of an item's log, oldest first. */
@@ -145,7 +149,7 @@ export function threadsOf(events: readonly TalkEvent[], { ended = false, whole =
       case 'measured':
       case 'attested': {
         const text = noteText(d);
-        if ((e.hub && !whole) || !text) break;
+        if ((e.hub && !whole && !(d.type === 'moved' && d.draft)) || !text) break;
         // A report and the move that carries the same words are one: the move is the note, which its people may change.
         const twin = reports.get(same(text));
         if (twin !== undefined) threads.delete(twin);
@@ -164,7 +168,7 @@ export function threadsOf(events: readonly TalkEvent[], { ended = false, whole =
         for (const n of d.names ?? []) of(d.note)?.names.add(n);
         break;
       case 'note-audience':
-        reword(d.note, (s) => ({ ...s, audience: d.audience }));
+        reword(d.note, ({ draft, ...s }) => ({ ...s, audience: d.audience, ...(draft && d.audience === 'public' ? { sent: e } : draft ? { draft } : {}) }));
         break;
       case 'note-retracted': {
         const t = of(d.note);
@@ -174,6 +178,8 @@ export function threadsOf(events: readonly TalkEvent[], { ended = false, whole =
         break;
       }
       case 'asked':
+        // The draft an approver is asked about says itself whom it waits for.
+        if (d.approval?.draft !== undefined) break;
         begin(e, d.text, { id: d.id, to: d.to });
         asked.set(d.id, e.position);
         break;
@@ -225,7 +231,8 @@ export function threadsOf(events: readonly TalkEvent[], { ended = false, whole =
     .map((t): Thread => {
       const answered = t.ask && t.said.some((s) => s.event.data.type === 'answered');
       const names = [...t.names];
-      const waits: Waits | undefined = t.settled ? undefined : t.ask && !answered ? { on: 'answer', question: t.ask.id, to: t.ask.to } : t.again ? { on: 'again' } : names.length ? { on: 'people', ids: names } : t.unread && !ended ? { on: 'agent' } : undefined;
+      const draft = t.said.find((s) => s.draft);
+      const waits: Waits | undefined = draft ? { on: 'send', note: draft.event.position } : t.settled ? undefined : t.ask && !answered ? { on: 'answer', question: t.ask.id, to: t.ask.to } : t.again ? { on: 'again' } : names.length ? { on: 'people', ids: names } : t.unread && !ended ? { on: 'agent' } : undefined;
       const last = t.settled?.by ?? t.said.at(-1)!.event;
       return { root: t.root, ask: t.ask !== undefined, said: t.said, ...(waits ? { waits } : {}), ...(t.settled ? { settled: t.settled } : {}), replaced: t.replaced, last: last.at, ...(forWork(t) ? { work: true as const } : {}) };
     })

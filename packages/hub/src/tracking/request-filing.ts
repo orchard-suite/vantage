@@ -76,7 +76,7 @@ export async function checkNamedApprovers(db: Db, orgId: string, def: KindDef, l
 /** Refuses a kind one of whose types names an owner or an approver the organization does not have, as its file is saved. */
 export async function checkTypeOwners(db: Db, orgId: string, def: KindDef): Promise<void> {
   for (const t of def.types ?? []) {
-    const named = [...(t.owner ? [{ who: t.owner, as: 'its owner' }] : []), ...(t.approvers ?? []).filter((a) => !a.startsWith(APPROVER_LABEL)).map((who) => ({ who, as: 'an approver' }))];
+    const named = [...(t.owner ? [{ who: t.owner, as: 'its owner' }] : []), ...(t.approvers ?? []).filter((a) => !a.startsWith(APPROVER_LABEL)).map((who) => ({ who, as: 'an approver' })), ...(t.replyApprovers ?? []).filter((a) => !a.startsWith(APPROVER_LABEL)).map((who) => ({ who, as: 'an approver of its replies' }))];
     for (const { who, as } of named) if (!(await namedOwner(db, orgId, who))) throw badRequest(`type ${t.name} of kind ${def.name} names ${who} as ${as}, and this organization has no such ${who.startsWith('team:') ? 'team' : 'person'}`);
   }
 }
