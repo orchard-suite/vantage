@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.200.0](https://github.com/orchard-suite/vantage/compare/v11.199.0...v11.200.0) (2027-01-02)
+
+### Features
+
+* **vantage:** show customer mail on the desk ([7430b42](https://github.com/orchard-suite/vantage/commit/7430b4277f8249907f56b908b763995997999f0f))
+
 ## [11.199.0](https://github.com/orchard-suite/vantage/compare/v11.198.0...v11.199.0) (2027-01-02)
 
 ### Features
