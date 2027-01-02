@@ -225,6 +225,9 @@ const eventKind = (k: NotificationKind): string => ((ITEM_NOTICE_KINDS as readon
 const WARNING: readonly NotificationKind[] = ['drift', 'publication-failed', 'overdue', 'target', 'lapsed', 'tools', 'security'];
 const DISPATCH_TIMEOUT_MS = 10_000;
 
+/** Posts one event to the Dispatch the hub is joined to. */
+export const postEvent = (ctx: AppContext, event: Record<string, unknown>): Promise<Response> => ctx.fetch(`${ctx.config.DISPATCH_URL}/v1/events`, { method: 'POST', headers: { authorization: `Bearer ${ctx.config.DISPATCH_TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS) });
+
 /** One event to Dispatch; a refusal or failure is the delivery's outcome, never thrown. */
 async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notification, workspace: string, to: readonly Target[]): Promise<Delivery> {
   const { DISPATCH_URL: base, DISPATCH_TOKEN: token } = ctx.config;
@@ -245,15 +248,14 @@ async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notificatio
     labels: { ...(workspace ? { workspace } : {}), ...(n.item ? { item: n.item } : {}), ...(n.bundle ? { bundle: n.bundle } : {}) },
     ...(to.length > 0 ? { to } : {}),
   };
-  const post = (event: Record<string, unknown>): Promise<Response> => ctx.fetch(`${base}/v1/events`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS) });
   try {
     const reply = n.replies && takesAnswers(ctx.config) ? { reply: { token: await mintReply(ctx.db, id, n.replies) } } : {};
     const whole = { ...plain, ...(n.ask ? asEvent(n.title, n.ask, said) : {}), ...reply };
-    let res = await post(whole);
+    let res = await postEvent(ctx, whole);
     // A Dispatch that cannot draw the question, or take an answer, still brings its news: the link opens its card.
     if ((n.ask || 'reply' in whole) && res.status === 400) {
       log.warn('notify.dispatch.undrawn', { id, status: res.status });
-      res = await post(plain);
+      res = await postEvent(ctx, plain);
     }
     const answer = (await res.json().catch(() => ({}))) as DispatchAnswer & { error?: string };
     if (!res.ok) {

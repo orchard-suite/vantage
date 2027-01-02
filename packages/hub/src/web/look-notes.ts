@@ -28,6 +28,11 @@ export const NOTES_CSS = `
 .nt-files{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
 .nt .nt-files{margin-top:8px}
 .nt-files li{display:inline-flex;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}
+.nt-to{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;width:100%;margin-top:8px;font-size:13px;color:var(--muted)}
+.nt-settle .nt-to{margin-top:0}
+.nt-who{display:inline-flex;align-items:center;max-width:100%;padding-left:10px;border-radius:var(--r-m);background:var(--accent-soft);color:var(--ink);overflow-wrap:anywhere}
+.nt-to .field{flex:1 1 220px;min-width:0;min-height:0;height:32px;padding:0 10px;font-size:13px}
+.nt-to small{flex-basis:100%;font-size:13px}
 .nt-about{display:none;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--muted)}
 .nt-say:is(.on,:focus-within) .nt-about{display:flex}
 .nt .v-chip-x{min-width:24px;min-height:24px;margin-right:-8px}

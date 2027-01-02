@@ -95,6 +95,7 @@ async function audienceChange(tx: Db, f: Found, s: ItemState, n: Target, audienc
   if (n.data.type !== 'noted' && n.data.type !== 'moved') throw badRequest(`note ${n.position} on ${s.key} is a proof its team wrote, and stays with the team`);
   const last = await maybe<{ audience: Audience | null }>(tx, `select ${AUDIENCE_NOW('e')} as audience from item_events e where e.item_id = $1 and e.position = $2`, [s.id, n.position]);
   if ((last?.audience ?? n.data.audience ?? 'team') === audience) return undefined;
+  if (audience === 'public' && n.data.type === 'noted' && (n.data.sent || n.data.outside)) throw badRequest(`note ${n.position} on ${s.key} is between the team and people outside the request, and its asker never reads it; write them a public note in your own words`);
   if (audience === 'team' && n.data.audience === 'public' && (isAsker(s, n.actorId) || (n.data.type === 'moved' && answersAsker(f.kind.definition, n.data.from, n.data.to)))) throw badRequest(`note ${n.position} on ${s.key} stays public: it is an asker's own, or the answer they were given. Retract it to take it back`);
   return { type: 'note-audience', note: n.position, audience };
 }
@@ -124,6 +125,7 @@ export async function editNote(ctx: AppContext, p: Principal, ref: string, input
     if (n.retracted) throw new HttpError(409, `note ${n.position} on ${s.key} is retracted; write a new note instead`);
     requireStands(s, n);
     const words = t !== undefined && t !== n.text;
+    if (words && n.data.type === 'noted' && n.data.sent) throw new HttpError(409, `note ${n.position} on ${s.key} went out by mail, so its words stay as they were sent; answer it with what changed, and send that`);
     const who = input.audience ? await audienceChange(tx, f, s, n, input.audience) : undefined;
     if (!words && !who) return { events: [], line: `unchanged: note ${n.position} on ${s.key} already says that`, key: s.key, named };
     // Who it is for goes first where it turns to the team, and last where it turns public, so a feed between the two never shows the wrong words.

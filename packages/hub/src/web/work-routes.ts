@@ -18,6 +18,7 @@ import { startingOf } from '../tracking/starting.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
 import { isWorked } from '../tracking/worked.ts';
+import { maySendNotes } from '../tracking/note-mail.ts';
 import { owedBy } from '../tracking/messages.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { snoozedFor } from '../desk/snooze.ts';
@@ -360,7 +361,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       mover: card.moving?.kind === 'person' && card.moving.who !== p.userId ? { name: (await people(ctx, [card.moving.who])).get(card.moving.who) ?? 'Someone else', checks: def.moves.some((x) => x.from === f.item.state && x.step === 'check') } : undefined,
       talk,
       since,
-      write: author || notesAsAsker(f) ? { as: isRequest(def) ? (notesAsAsker(f) ? 'own' : 'asks') : 'note', ...(author && open ? { reach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}), ...(author && !isRequest(def) && working.runs.rounds.length ? { to: 'run' as const } : {}) } : undefined,
+      write: author || notesAsAsker(f) ? { as: isRequest(def) ? (notesAsAsker(f) ? 'own' : 'asks') : 'note', ...(author && open ? { reach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}), ...(author && !isRequest(def) && working.runs.rounds.length ? { to: 'run' as const } : {}), ...(maySendNotes(ctx, f) ? { mails: true as const } : {}) } : undefined,
       files,
       showcaseFile: f.item.showcase?.verdict === 'made' ? f.item.showcase.fileId : undefined,
       showcaseAsk: card.goal || card.proposal || f.item.class === 'parked' || !(f.caller.role === 'author' || f.item.showcase?.ask) ? undefined : { ...(f.item.showcase?.ask ? { asked: f.item.showcase.ask.audience ? { audience: f.item.showcase.ask.audience } : {} } : {}), may: f.caller.role === 'author' && !card.mirrored },

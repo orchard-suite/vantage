@@ -88,7 +88,7 @@ import { seedMirror } from './preview-seed-mirror.ts';
 import { seedClaims } from './preview-seed-claims.ts';
 import { seedLinks } from './preview-seed-links.ts';
 import { seedBoard } from './preview-seed-board.ts';
-import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
+import { MAIL_ENV, mailEndpoint, seedSentNote } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
 import { seedServiceDesk } from './preview-seed-service-desk.ts';
 import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
@@ -521,6 +521,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);
   await seedRequestList((h, m, path, b) => call(t, h, m, path, b), sam, bob, eve);
   await seedEveryone((h, m, path, b) => call(t, h, m, path, b), sam);
+  await seedSentNote(t, (m, path, b) => call(t, sam.headers, m, path, b), 'Count the stock without closing the store', 'lee@vendor.example');
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
   await seedLinks((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { item: 'BCN-10', record: 'BEA-3001', person: 'Sam Sample' });
