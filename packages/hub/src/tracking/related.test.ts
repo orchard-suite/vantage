@@ -21,7 +21,7 @@ const base = world(async (t) => {
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Ship the basket') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Cache the price list', 'parent: AUTH-1\n') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Draw the basket', 'parent: AUTH-1\n') }] });
-  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Warm the cache', 'parent: AUTH-2\n') }] });
+  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Warm the cache', 'parent: AUTH-2\nlabels: { type: task }\n') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Price the basket') }] });
   await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-3', link: { rel: 'waits-on', target: 'AUTH-2' } }, { item: 'AUTH-5', link: { rel: 'relates', target: 'AUTH-1' } }, { item: 'AUTH-2', move: 'doing' }] } });
   return { me };

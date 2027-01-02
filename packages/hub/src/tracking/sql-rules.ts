@@ -40,6 +40,9 @@ export const RECORD_UNRULED = `(l.target like 'record:%' and exists (select 1 fr
  */
 export const YES_OPEN = `(l.rel = 'waits-on' and (${RUN_NOT_ENDED} or ${RECORD_UNRULED}))`;
 
+/** SQL for whether a wait row (aliased `l`) is an epic's wait on other work that is still open: the epic is not finished before it (VAN-3211). */
+export const EPIC_WAITS = `(l.rel = 'waits-on' and exists (select 1 from items c where c.parent_id = l.item_id) and exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))`;
+
 /** SQL for whether the clash a held row (aliased `l`) names still waits (VAN-0025). */
 const CLASH_OPEN = `(l.target like 'conflict:%' and exists (select 1 from standard_conflicts c where c.number = substr(l.target, 10)::int and c.state = 'open' and c.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;
 

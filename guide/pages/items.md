@@ -20,7 +20,7 @@ The box at the top shows the work around this item. Each small square is one pie
 ![An item that waits: what it waits on, its epic, the feature it changes, and how the work went](pictures/item-crossing.webp)
 
 1. **Waits on** names the work that must finish first, and says if it is being built now. The next line says what waits on this item in turn.
-2. **Part of the epic** names the bigger work this item belongs to. The line under the squares counts them. When that work is itself a part of something bigger, the line calls it by its own type, such as **Part of the feature**. Press the three dots beside it to see what it is part of.
+2. **Part of the epic** names the bigger work this item belongs to. The line under the squares counts them. A small task can sit under a feature instead, and then the line says **Part of the feature**. Press the three dots beside it to see the epic that feature is in.
 3. **Changes this part** names the feature the item changes, with every other item on that feature. Press its name to go to the feature. **Read its guide** tells you how it works.
 4. **How it went** shows how an agent's work went so far. Press it to see [each part with its time](view:start-work#pulse).
 

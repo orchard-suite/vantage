@@ -40,7 +40,7 @@ async function world() {
   await put(t.ctx, a, { kind: 'PLAN', title: 'Shoppers pay in one step', owner: 'me', scope: 'checkout' }, 'p1');
   await put(t.ctx, a, { kind: 'PLAN', title: 'Saved cards', owner: 'me', parent: 'PLAN-1', scope: 'checkout' }, 'p2');
   await put(t.ctx, a, { kind: 'PLAN', title: 'One-tap pay', owner: 'me', parent: 'PLAN-1', scope: 'checkout' }, 'p3');
-  await put(t.ctx, a, { kind: 'SW', title: 'Store the card token', owner: 'me', parent: 'PLAN-2', scope: 'checkout' }, 's1');
+  await put(t.ctx, a, { kind: 'SW', title: 'Store the card token', labels: { type: 'task' }, owner: 'me', parent: 'PLAN-2', scope: 'checkout' }, 's1');
   const rate = async (hour: number) => {
     const s = await timeSetting(t.ctx.db, a.orgId);
     await writeTime(t.ctx, a, `${timeText(s)}rate: { hour: ${hour}, currency: USD }\n`, 'api');
