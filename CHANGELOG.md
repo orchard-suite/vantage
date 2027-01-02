@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.211.0](https://github.com/orchard-suite/vantage/compare/v11.210.0...v11.211.0) (2027-01-02)
+
+### Features
+
+* **vantage:** draft a follow-up when an asker goes quiet ([64a199d](https://github.com/orchard-suite/vantage/commit/64a199d80d2d88736e080c56c396f0cc9138d012))
+
+## [11.210.0](https://github.com/orchard-suite/vantage/compare/v11.209.0...v11.210.0) (2027-01-02)
+
+### Features
+
+* **vantage:** show how tools did, day by day ([2244aae](https://github.com/orchard-suite/vantage/commit/2244aae0636f0e6b4f71863ed187bc1e92e5e6dc))
+* **vantage:** let people tell an admin of a problem ([3af4cad](https://github.com/orchard-suite/vantage/commit/3af4cad771a11192239a4992f9f7848e77e19e4f))
+
+### Bug Fixes
+
+* **vantage:** start an admin on today, not the desk ([cff763f](https://github.com/orchard-suite/vantage/commit/cff763ff2100cfda5f1d631232aa0bf1b3578b63))
+* **vantage:** let a desk with no tickets rest ([6c51e4b](https://github.com/orchard-suite/vantage/commit/6c51e4b39601ce3c707908347d017587d0c5821c))
+
 ## [11.209.0](https://github.com/orchard-suite/vantage/compare/v11.208.0...v11.209.0) (2027-01-02)
 
 ### Features

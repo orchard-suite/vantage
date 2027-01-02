@@ -8,6 +8,7 @@ import { inService } from '../in-service.ts';
 import { commitPrefix } from './commit-target.ts';
 import { itemTransaction } from './feed.ts';
 import type { Appended } from './notify-items.ts';
+import { queueFollowUps } from './target-queue.ts';
 import { boxDependents, rework, tellReworked } from './worked.ts';
 
 /**
@@ -44,6 +45,8 @@ export async function reworkDocument(ctx: AppContext, orgId: string, documentId:
 /** After a kind's lifecycle changed: every open item of the kind, worked out again under the moves it draws now. */
 export async function reworkKind(ctx: AppContext, orgId: string, kindId: string): Promise<string[]> {
   const moved = await reworkEach(ctx, orgId, (await ctx.db.query<{ id: string }>("select id from items where kind_id = $1 and class in ('in-progress', 'not-started')", [kindId])).map((r) => r.id));
+  // How its types follow up may have changed with it.
+  await queueFollowUps(ctx.db, orgId);
   ctx.log.info('tracking.kind-reworked', { kind: kindId, moved: moved.length });
   return moved;
 }

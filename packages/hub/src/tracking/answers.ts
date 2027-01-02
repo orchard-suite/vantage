@@ -37,7 +37,8 @@ export async function applyAnswers(ctx: AppContext, source: Pick<SourceRow, 'id'
   const live = answers.filter((a) => a.class !== 'parked');
   const keys = [...new Set(live.flatMap((a) => a.requests))];
   if (!keys.length) return out;
-  const found = await ctx.db.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and workspace_id = $2 and key = any($3::text[])', [source.org_id, source.workspace_id, keys]);
+  // The work there names the key its request had then; one that came here from another space still answers to it.
+  const found = await ctx.db.query<{ id: string; key: string }>('select i.id, k.key from item_keys k join items i on i.id = k.item_id where k.org_id = $1 and i.workspace_id = $2 and k.key = any($3::text[])', [source.org_id, source.workspace_id, keys]);
   const byKey = new Map(found.map((r) => [r.key, r.id]));
   for (const a of live) {
     const target = keptTicket(source.id, a.key);

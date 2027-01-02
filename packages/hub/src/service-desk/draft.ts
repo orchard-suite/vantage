@@ -21,8 +21,16 @@ import { findItem, type Found } from '../tracking/access.ts';
 import { wordFaults } from '../tracking/explain-words.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { itemTalk } from '../web/item-notes.ts';
-import { timelineOf } from '../web/item-timeline.ts';
+import { timelineOf, type Timeline } from '../web/item-timeline.ts';
 import { namesFor } from '../web/people.ts';
+import { allowance, refusal } from '../revise/limits.ts';
+import { personPrincipal } from '../models/desk.ts';
+import { publicBody } from '../tracking/audience.ts';
+import { nextTry } from '../tracking/follow-stand.ts';
+import { teamPeople } from '../tracking/notify-items.ts';
+import { stateById } from '../tracking/state-read.ts';
+import { workspaceById } from '../workspace-by-id.ts';
+import { landFollow, pagesFor, plainFollow, writeFollow, type FollowHeld } from './follow-words.ts';
 import { stepNote } from './playbook/plays.ts';
 import { ticketsOf, worked } from './queue.ts';
 import { stepsOf, type Steps } from './steps.ts';
@@ -76,19 +84,20 @@ function faultsOf(reply: string, facts: string): { readonly never: readonly stri
   };
 }
 
-const DRAFTS: Shelf<string, null> = {
+const DRAFTS: Shelf<string, FollowHeld | null> = {
   table: 'reply_drafts',
   subject: 'item_id',
   held: 'names',
   open: 'item_id, print',
   failed: 'ticket.draft.failed',
-  write: (ctx, w, o) =>
+  // A row that is held to something is a follow-up, which the hub leaves on its request (VAN-3163 point 5).
+  write: (ctx, { held, ...w }, o) => (held ? writeFollow(ctx, { ...w, held }, o) :
     writePlain<string>(ctx, { orgId: w.org_id, userId: w.user_id }, o, DRAFT_JOB, w.facts, (text) => {
       const got = Said.safeParse(jsonIn(text, '{'));
       if (!got.success) return { faults: ['it is not the JSON asked for'] };
       const { never, plain } = faultsOf(got.data.reply, w.facts);
       return never.length ? { faults: [...never, ...plain] } : { value: got.data.reply, faults: plain };
-    }, 'reply'),
+    }, 'reply')),
 };
 
 const flat = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, SAID_MAX);
@@ -107,6 +116,14 @@ function stepLines({ play, steps, next }: Steps): string[] {
   ];
 }
 
+/** What was said between a team and whoever asked, as its writer reads it: nothing the team kept for itself. */
+async function saidOn(ctx: AppContext, p: Principal, f: Found, tl: Timeline, who: string): Promise<string[]> {
+  return talkedOn(f.item, await itemTalk(ctx, p, f, tl), tl)
+    .filter((s) => s.theirs || s.to === 'public')
+    .map((s) => `- ${s.theirs ? who : 'We'}: ${flat(wordsOf(s.word))}`)
+    .slice(-LAST);
+}
+
 async function asked(ctx: AppContext, p: Principal, f: Found): Promise<AskedOf<null>> {
   const { item } = f;
   const t = (await ticketsOf(ctx, p, await worked(ctx, p), Date.now(), [item.id])).tickets.get(item.id);
@@ -116,16 +133,13 @@ async function asked(ctx: AppContext, p: Principal, f: Found): Promise<AskedOf<n
   const why = t ? draftFor(ctx, p, t, on) : undefined;
   if (!why) throw new HttpError(404, `Sprout has no reply to write on ${item.key} now.`);
   const who = first((item.askerId && names.get(item.askerId)) || 'The one who asked');
-  const said = talkedOn(item, await itemTalk(ctx, p, f, tl), tl)
-    .filter((s) => s.theirs || s.to === 'public')
-    .map((s) => `- ${s.theirs ? who : 'We'}: ${flat(wordsOf(s.word))}`);
   const facts = [
     `What it is about: ${item.title}`,
     `Who asked: ${who}`,
     `Who sends the reply: ${first(names.get(p.userId) ?? 'someone on the desk')}`,
     'What was said, the oldest first:',
     `- ${who}: ${flat(body || item.title)}`,
-    ...said.slice(-LAST),
+    ...(await saidOn(ctx, p, f, tl, who)),
     ...(on?.next !== undefined ? stepLines(on) : []),
     ...(why.why === 'again' ? [`What this reply is for: to ask again. ${who} has not answered since we last wrote.`] : []),
   ].join('\n');
@@ -148,3 +162,46 @@ export async function draftOn(ctx: AppContext, p: Principal, ticket: string, ask
 
 /** Writes the drafts that wait. */
 export const draftPass = (ctx: AppContext, o: ExplainRun): Promise<number> => wordsPass(ctx, DRAFTS, o);
+
+/** How much of a help page a follow-up is written from. */
+const PAGE_MAX = 2_000;
+
+/** The person a follow-up is written for: whoever owns the request, the first of the team that does, or its space's owner. */
+async function leadOf(ctx: AppContext, t: Ticket): Promise<Principal | undefined> {
+  const first = t.owner?.kind === 'team' ? (await teamPeople(ctx.db, [t.owner.id])).get(t.owner.id)?.[0] : t.owner?.id;
+  const id = first ?? (await workspaceById(ctx.db, t.workspaceId))?.owner_user_id;
+  return id ? personPrincipal(ctx.db, id) : undefined;
+}
+
+/**
+ * Has the next follow-up written for a request whose asker did not answer
+ * (VAN-3163 point 5): by Sprout where this hub runs it and the person it is
+ * written for may use it, else at once in the hub's own words.
+ */
+export async function askFollow(ctx: AppContext, orgId: string, t: Ticket, now: number): Promise<void> {
+  const item = await stateById(ctx.db, t.id);
+  if (!item) return;
+  const body = (await bodyOf(ctx, item)) ?? '';
+  const pages = await pagesFor(ctx, item, t.asked, body);
+  const held: FollowHeld = { ...(t.asked ? { asked: t.asked } : {}), pages: pages.map(({ title, href }) => ({ title, href })) };
+  const lead = sproutConfigured(ctx.config) ? await leadOf(ctx, t) : undefined;
+  const f = lead && !refusal(await allowance(ctx.db, ctx.config, orgId, lead.userId)) ? await findItem(ctx, lead, item.key).catch(() => undefined) : undefined;
+  if (!lead || !f) return void (await landFollow(ctx, orgId, t.id, plainFollow(held), now));
+  const [tl, called] = await Promise.all([timelineOf(ctx, f), namesFor(ctx.dbRead, orgId)]);
+  const names = await people(ctx, item.askerId ? [item.askerId] : []);
+  const who = called((item.askerId && names.get(item.askerId)) || 'The one who asked').split(' ')[0]!;
+  const n = nextTry(t);
+  const facts = [
+    `What it is about: ${item.title}`,
+    `Who asked: ${who}`,
+    'What was said, the oldest first:',
+    `- ${who}: ${flat(publicBody(body) || item.title)}`,
+    ...(await saidOn(ctx, lead, f, tl, who)),
+    ...(t.asked ? [`What the team still waits to hear: ${flat(t.asked)}`] : []),
+    `Which follow-up this is: number ${n}.`,
+    ...pages.flatMap((x) => [`The help page "${x.title}" says:`, x.text.trim().slice(0, PAGE_MAX)]),
+  ].join('\n');
+  // One wait has one of each, so a look that comes twice writes it once.
+  const words = await pressWords(ctx, DRAFTS, lead, { subject: t.id, print: `follow:${t.talk?.waits?.from ?? t.step.at}:${n}`, facts, held });
+  if (words.said) await landFollow(ctx, orgId, t.id, words.said, now);
+}

@@ -424,8 +424,8 @@ export async function chooseProof(tx: Db, kind: Pick<KindRow, 'id'>, act: ProofA
   return true;
 }
 
-/** Whether a change to a kind may move its open items, or ask someone about them: how proof is read, the moves it draws, and who approves its types of request. */
-const worksAgain = (was: KindDef, now: KindDef): boolean => proofChanged(was, now) || JSON.stringify([was.moves, was.types?.map((t) => [t.name, t.asks, t.approvers, t.replyApprovers])]) !== JSON.stringify([now.moves, now.types?.map((t) => [t.name, t.asks, t.approvers, t.replyApprovers])]);
+/** Whether a change to a kind may move its open items, or ask someone about them: how proof is read, the moves it draws, who approves its types of request, and how those follow up. */
+const worksAgain = (was: KindDef, now: KindDef): boolean => proofChanged(was, now) || JSON.stringify([was.moves, was.types?.map((t) => [t.name, t.asks, t.approvers, t.replyApprovers, t.followUp])]) !== JSON.stringify([now.moves, now.types?.map((t) => [t.name, t.asks, t.approvers, t.replyApprovers, t.followUp])]);
 
 /** Queues the kind's open items to be worked out again once the save commits: moves it draws now may put them elsewhere (VAN-3136). */
 async function reworkLater(tx: Db, orgId: string, kindId: string): Promise<void> {
