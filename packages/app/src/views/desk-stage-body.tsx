@@ -5,6 +5,7 @@
  * move the item and the move that waits; a check the finished item and
  * what proves it.
  */
+import { StartsRows } from './desk-starts.tsx';
 import { Alert } from '../kit/alert.tsx';
 import { WebLink } from '../kit/web-link.tsx';
 import { LeftOut } from './item-proposal.tsx';
@@ -283,6 +284,7 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
       // The stage draws it with the chat's question card (VAN-3142).
       return null;
     case 'proposal': {
+      if (s.starts) return <StartsRows c={s.starts} ticks={ticks} />;
       const tick = s.acts.some((a) => a.ticks);
       return (
         <>

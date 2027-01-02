@@ -7,10 +7,10 @@ import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { appPrincipal } from '../packages/hub/src/auth/principal.ts';
 import { MAIL_EVENT, takeAnswer } from '../packages/hub/src/events/answers.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
+import { SUPPORT_MAIL } from './preview-seed-calls.ts';
 import { MAIL_ENV } from './preview-seed-mail.ts';
 
 const CATALOG = 'https://catalog.example.com';
-const ADDRESS = 'desk+support@example.com';
 const STORES: Record<string, { readonly title: string; readonly contacts: string[] }> = {
   acme: { title: 'Acme', contacts: ['pat@acme.example'] },
   globex: { title: 'Globex', contacts: ['lee@globex.example'] },
@@ -75,12 +75,10 @@ const MAILS = [
   { from: 'offers@lamps.example', subject: 'Lamps for your store, this week only', text: 'Every lamp at half the price until Sunday.' },
 ] as const;
 
-export async function seedContacts(t: TestApp, call: (method: string, path: string, body?: unknown) => Promise<unknown>, slug: string): Promise<void> {
-  const lanes = [
-    { name: 'Stores', holders: [], catalog: LIST, gate: { weigh: false }, targets: { answer: 4 } },
-    { name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } },
-  ];
-  await call('PATCH', `/workspaces/${slug}`, { settings: { lanes, mail: ADDRESS } });
+/** The group of Shop Support's askers the stores hold, which stands before everyone else. */
+export const STORE_LANE = { name: 'Stores', holders: [], catalog: LIST, gate: { weigh: false }, targets: { answer: 4 } };
+
+export async function seedContacts(t: TestApp): Promise<void> {
   const client = MAIL_ENV.DISPATCH_CLIENT_ID;
-  for (const [i, m] of MAILS.entries()) await takeAnswer(t.ctx, appPrincipal(DEFAULT_ORG, client), client, { id: `outside-${i}`, source: `app:${client}`, type: MAIL_EVENT, data: { ...m, address: ADDRESS, medium: 'email', vouched: true, files: [] } });
+  for (const [i, m] of MAILS.entries()) await takeAnswer(t.ctx, appPrincipal(DEFAULT_ORG, client), client, { id: `outside-${i}`, source: `app:${client}`, type: MAIL_EVENT, data: { ...m, address: SUPPORT_MAIL, medium: 'email', vouched: true, files: [] } });
 }

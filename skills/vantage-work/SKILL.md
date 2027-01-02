@@ -152,7 +152,8 @@ a computer can do: a rule keeps their choice, never their labor.
 - **Their yes** to an act a machine can do: ask for the run of the
   Orrery action that does it, and its approval goes to them, who press
   Approve once. With no action for it, ask a question with
-  `asks: "yes"` and two choices, and do it yourself on their yes.
+  `asks: "yes"`, the act as its one choice, and `stuck` for what goes
+  on until they say yes, and do it yourself on their yes.
 - **A fact** only they hold: a question with `asks: "yours"`. When you
   will write the values somewhere, send `fields`: their send is the
   yes, and you write the values.

@@ -16,7 +16,7 @@ import type { AppContext } from '../context.ts';
 import { placeUnplaced } from '../tracking/spend-place.ts';
 import { dueDropOrgs } from '../tracking/step-secret.ts';
 import { cronMatches, cronProblem, minuteKey, parseCron } from './cron.ts';
-import { heldOrgs, queueHeld } from '../events/held-store.ts';
+import { HELD_ORGS, queueHeld } from '../events/held-store.ts';
 import { enqueue } from './jobs.ts';
 import { blockedReason, scheduledPublications } from '../publishing/repo.ts';
 import { scheduledConnectors } from '../sources/repo.ts';
@@ -44,6 +44,7 @@ import { askWholePush } from '../catalog/push.ts';
 import { gatewayOrgs } from '../money/gateway-spend.ts';
 import { moveOrgs } from '../toolshed/moves.ts';
 import { uncountedOrgs } from '../sprout/own-words.ts';
+import { MORNING_ORGS, morningDay } from '../sprout/plan-morning.ts';
 import { orgsToLook } from '../graph/again.ts';
 import { monthlyOrgs } from '../service-desk/numbers/monthly.ts';
 import { HOMES, noProving, provingHomes } from '../proving/org.ts';
@@ -71,8 +72,8 @@ export interface ScheduleOutcome {
   readonly invalid: number;
 }
 
-/** The organizations that keep a service desk, and those with a routine an item event starts: one statement, since a hub at rest asks it all day. */
-const NET_ORGS = "select distinct org_id, true as desk from desk_people union all select distinct org_id, false from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'";
+/** The organizations that keep a service desk, those with a routine an item event starts, those with a plan whose day is here, and those with mail that waits on the catalog: one statement, since a hub at rest asks it all day. */
+const NET_ORGS = `select distinct org_id, 'desk' as net from desk_people union all select distinct org_id, 'routines' from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule' union all ${MORNING_ORGS} union all ${HELD_ORGS}`;
 
 /** Enqueues everything due in the minute containing `at`. Safe to call more than once per minute. */
 export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOutcome> {
@@ -156,13 +157,15 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   for (const r of await dueRoutines(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'routines', payload: { routine: r.id, minute }, scheduleKey: `routine:${r.id}:${minute}` });
   // With it, a ticket whose customer stayed quiet past its desk's last wait is closed, and one who wrote since has it open again (VAN-3223).
   if (cronMatches(NET_CRON, at)) {
-    for (const o of await ctx.db.query<{ org_id: string; desk: boolean }>(NET_ORGS)) {
-      if (o.desk) await queueQuiet(ctx.db, o.org_id);
+    for (const o of await ctx.db.query<{ org_id: string; net: 'desk' | 'routines' | 'morning' | 'held' }>(NET_ORGS, [morningDay(at)])) {
+      if (o.net === 'desk') await queueQuiet(ctx.db, o.org_id);
+      // A plan that starts by itself takes its next step on its morning, every few minutes until it runs (VAN-3211).
+      else if (o.net === 'morning') await enqueue(ctx.db, { orgId: o.org_id, kind: 'plan-morning', payload: {}, dedupeKey: `plan-morning:${o.org_id}` });
+      // Mail that waits on the catalog is tried again (VAN-3163 point 2).
+      else if (o.net === 'held') await queueHeld(ctx.db, o.org_id);
       else await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });
     }
   }
-  // Mail that waits on the catalog is tried again (VAN-3163 point 2).
-  if (cronMatches(NET_CRON, at)) for (const orgId of await heldOrgs(ctx.db)) await queueHeld(ctx.db, orgId);
   // A kind's rule on a time runs once in its minute (VAN-3176); the net reads any item events a pass missed.
   for (const r of await dueRules(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'rules', payload: { kind: r.kind, rule: r.rule, minute }, scheduleKey: `rule:${r.kind}:${r.rule}:${minute}` });
   if (cronMatches(NET_CRON, at)) for (const orgId of await ruleOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'rules', payload: {}, dedupeKey: rulesKey(orgId) });

@@ -119,7 +119,7 @@ Sprout writes down what you would get and shows it on a card.
 
 If it cannot start at once, the card says why before you press. You can still press **Start**. It waits its turn and starts by itself. This work never uses up your own limit for conversations.
 
-If you do not want it, press **Not now**.
+If you do not want it, press the small cross at the top of the card. It goes away, and nothing starts.
 
 When you tell Sprout to do the work ("build it"), it starts at once. The card then shows what began.
 

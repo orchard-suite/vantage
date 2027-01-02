@@ -38,8 +38,9 @@ export type Asks = (typeof ASKS)[number];
  * A Start card (VAN-3201): the work an item waits on, which belongs to
  * another job, as the agent stuck on it would file it. The card files
  * nothing. Its person's press on Start files the item from these lines,
- * makes the item the card sits on wait on it, and starts it, in one act;
- * Not now leaves nothing behind.
+ * makes the item the card sits on wait on it, and starts it, in one act,
+ * now or on a day they pick. It has no second answer: what goes on until
+ * they start is said on the card, and never a button (VAN-3201).
  */
 export interface StartAsk {
   /** The new item's title. */
@@ -50,9 +51,33 @@ export interface StartAsk {
   readonly template?: string;
 }
 
-/** A Start card's two choices. */
+/** A Start card's one choice. */
 export const START = 'Start';
+/** A person's no to another person who waits to hear it (VAN-2045). */
 export const NOT_NOW = 'Not now';
+
+/** A choice's words that only say nothing happens. */
+const IDLE_LABEL = /^(no,? (thanks|thank you|leave it)|no change|not (right )?(now|yet|today)|(maybe |decide )?later|wait|hold( (it|this|that|them|things|everything|off|on))?|skip( (it|this))?|do nothing|nothing|leave (it|this|that|them|things|everything)( (alone|be|off|open|as (it|they|things) (is|are)|as is))?|keep (it|this|them|things|everything) (as (is|(it|they) (is|are))|for now)|(keep|leave) (it|this|that|them|things|everything) (paused|planned|parked|waiting|on hold|(for )?later))( for now)?[.!]?$/i;
+
+/**
+ * Whether a choice only says that nothing happens: doing nothing is what no
+ * answer does, so the card says what that means and never makes it a button.
+ * To a question that wants a yes, a plain no is that too. In a ruling and in
+ * a fact only the person holds, the same words are an answer.
+ */
+export const isIdle = (c: Pick<Choice, 'label' | 'says'>, asks?: Asks): boolean => {
+  const said = (c.says ?? c.label).trim();
+  return asks !== 'ruling' && asks !== 'yours' && (IDLE_LABEL.test(said) || (asks === 'yes' && /^no\b/i.test(said)));
+};
+
+/** A question without the choices that only say nothing happens; what such a choice said becomes what the card says of no answer. An approver's answer and a yes another person waits for keep theirs. */
+export function withoutIdle(q: QuestionShape): QuestionShape {
+  if (q.gate || q.approval || q.step || q.helped || q.rate) return q;
+  const idle = q.choices?.filter((c, i) => (q.start ? i > 0 : isIdle(c, q.asks))) ?? [];
+  const left = q.choices?.filter((c) => !idle.includes(c)) ?? [];
+  if (!idle.length || !left.length) return q;
+  return { ...q, choices: left, silent: q.silent ?? idle[0]!.line };
+}
 
 /** A question's shape beside its words (VAN-3142, VAN-3147): its header, why it is asked now, and its choices, or `words` for a fact only the person holds. */
 export interface QuestionShape {

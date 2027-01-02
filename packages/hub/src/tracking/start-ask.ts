@@ -4,8 +4,8 @@
  * "done when" lines, and the template that makes it. The card is a
  * question (VAN-3137), so the item waits on its person and keeps the run
  * that asked as its waiter (ORC-1021); it files nothing. Its asker says in
- * plain words what starting does and what leaving it means; the two answers
- * behind those words are the same on every Start card.
+ * plain words what starting does, and what stays broken or blocked until
+ * its person starts it. Starting is its one answer.
  */
 import { CHOICE_LINE_MAX } from '@vantage/mcp';
 import { tooLong, WRITTEN_TITLE_MAX } from '@vantage/model/too-long';
@@ -13,8 +13,8 @@ import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest } from '../http.ts';
 import { keepTitles } from '../writing/title.ts';
-import { NOT_NOW, START, type Choice, type QuestionShape, type StartAsk } from './question-shape.ts';
-import { openingOf, OPTION_MAX, type AskShape, type ChoiceInput } from './ask-shape.ts';
+import { START, type Choice, type QuestionShape, type StartAsk } from './question-shape.ts';
+import { openingOf, OPTION_MAX, type AskShape } from './ask-shape.ts';
 
 /** The most "done when" lines a Start card carries, and the longest title. */
 export const START_DONE_MAX = 12;
@@ -29,7 +29,7 @@ export interface StartInput {
 }
 
 /** The shape of a Start card, as the refusals name it. */
-export const START_SHAPE = `work: {title, done, template?}: the new item's title in one line of at most ${START_TITLE_MAX} characters, 1 to ${START_DONE_MAX} "done when" lines of at most ${LINE_MAX} characters each, and the agent template that makes it by name; with header, why, and ask as on any question, stuck and detail when they help, and choices, when you send them, two: the first starts the work, your pick with its because, and the second leaves it (guide#start-cards)`;
+export const START_SHAPE = `work: {title, done, template?}: the new item's title in one line of at most ${START_TITLE_MAX} characters, 1 to ${START_DONE_MAX} "done when" lines of at most ${LINE_MAX} characters each, and the agent template that makes it by name; with header, why, and ask as on any question, stuck: one line that says what stays broken or blocked until it starts, which the card shows and is never a choice; detail when it helps; and choices, when you send them, one: what starting does, your pick with its because (guide#start-cards)`;
 
 const line = (what: string, v: string | undefined, max: number): string => {
   const t = v?.trim() ?? '';
@@ -48,23 +48,20 @@ export function startAskOf(w: StartInput): StartAsk {
   return { title, done, ...(template ? { template } : {}) };
 }
 
-/** A Start card's two choices when its asker sends none: what starting does, and what leaving it means. */
-export const PLAIN_CHOICES: readonly [Choice, Choice] = [
-  { label: START, line: 'An agent does the other work first. Then this work goes on by itself.', pick: true, because: 'this work cannot be finished without it.' },
-  { label: NOT_NOW, line: 'Nothing new starts, and this work goes on without it.' },
-];
+/** A Start card's choice when its asker sends none: what starting does. */
+export const PLAIN_CHOICES: readonly Choice[] = [{ label: START, line: 'An agent does the other work first. Then this work goes on by itself.', pick: true, because: 'this work cannot be finished without it.' }];
 
-/** A Start card's choices: the asker's words for starting and for leaving it, on the two answers every Start card takes. */
+/** A Start card's choice: the asker's words for starting. */
 function startChoices(sent: AskShape['choices']): readonly Choice[] {
   if (!sent) return PLAIN_CHOICES;
-  const [go, leave] = sent;
-  if (sent.length !== 2 || !go!.pick || leave!.pick) throw badRequest(`a Start card's choices are two: the first starts the work and is your pick, the second leaves it. ${START_SHAPE}`);
-  const said = (c: ChoiceInput, label: string): Choice => ({ label, says: line('choice', c.label, OPTION_MAX), line: line('choice line', c.line, CHOICE_LINE_MAX) });
-  return [{ ...said(go!, START), pick: true, because: line('because', go!.because, CHOICE_LINE_MAX) }, said(leave!, NOT_NOW)];
+  const [go] = sent;
+  if (sent.length !== 1 || !go!.pick) throw badRequest(`a Start card has one choice, starting the work, and it is your pick. Leaving it is never a choice: its person snoozes the card, or drops the item, and stuck says what goes on meanwhile. ${START_SHAPE}`);
+  return [{ label: START, says: line('choice', go!.label, OPTION_MAX), line: line('choice line', go!.line, CHOICE_LINE_MAX), pick: true, because: line('because', go!.because, CHOICE_LINE_MAX) }];
 }
 
 /** A Start card's shape: the asker's own title, what led here, and the work. It asks for a step only the person can do: start work (VAN-3200). */
 export function startShapeOf(s: AskShape, w: StartInput): QuestionShape {
+  if (!s.stuck?.trim()) throw badRequest(`a Start card says what stays broken or blocked until its person starts it (stuck), in one line. ${START_SHAPE}`);
   return { ...openingOf(s), choices: startChoices(s.choices), asks: 'yours', start: startAskOf(w) };
 }
 

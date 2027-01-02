@@ -48,6 +48,8 @@ To take an item out, press the cross at the end of its row. The item stays. It g
 
 Each item starts by itself as soon as nothing is in its way. You do not have to start them one at a time.
 
+To have a plan begin on a day without you, see [Put work off to a day](#start-on-a-day).
+
 ### When it needs work from outside the plan {#comes-along}
 
 Sometimes an item waits for work that is not in the plan, and that nobody started. The plan would stop there. So it tells you before you start.
@@ -104,6 +106,44 @@ A **sprint** is a plan with a first and a last day.
 When a repeating sprint ends, Vantage makes the next one with the same goal and puts the unfinished work first in it. Those items say "carried once" or "carried twice", so you can see what keeps slipping. An item that was carried twice is often too large, or no longer needed.
 
 To see your work sprint by sprint, open a space's **Work**, press **Board**, and choose **Plan** under **Lanes**. Each sprint gets its own row.
+
+## Put work off to a day {#start-on-a-day}
+
+Sometimes you want work done, but not today. Pick a day, and it starts by itself that morning. You do not have to come back and press anything.
+
+A card that asks you to start work has the button.
+
+![A card that asks to start work, with Start on a day marked](pictures/start-day-card.webp)
+
+To put the work off:
+
+1. Press **Start on a day**.
+2. Pick the day. Vantage fills in the next working day.
+3. Press **Start on Thursday**, or the day you picked.
+
+![The day to start on, and the plan the work goes in](pictures/start-day-pick.webp)
+
+The card leaves your Inbox. The work goes in a plan with the name of the day, such as **Thursday, Dec 17**. Everything you put off to that day goes in the same plan. You find it in **Plans**, under **Ready to start**.
+
+**Goes in** shows only when another plan starts that day too. To put the work in that plan, press it there. If the work unblocks something in that plan, Vantage picks it for you.
+
+To start the work early, open the item or the plan and press **Start now**. To move it, press **Change day**.
+
+### What happens that morning {#the-morning-check}
+
+At 6:00 an agent reads the plan again, as [Refresh](#refresh) does. Things may have changed since you picked the day.
+
+| The agent finds | What happens |
+|---|---|
+| Nothing to change | All of it starts. Your Inbox says so once |
+| Something to change | The rest starts. You get one card with the changes |
+| It could not finish the check | Nothing starts. You get a card that asks what to do |
+
+![A card with two changes to approve before the rest starts](pictures/start-day-changes.webp)
+
+On the card with the changes, take the tick off a change you do not want, then press **Approve and start**. Or press **Start without the changes** to start the work as it was.
+
+A plan that only has dates, such as a sprint, does not start by itself. It asks you when its first day comes.
 
 ## See if a sprint is on track {#burndown}
 

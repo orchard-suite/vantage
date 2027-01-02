@@ -23,6 +23,8 @@ import { itemTransaction } from '../tracking/feed.ts';
 import { isPlan, planName } from '../tracking/plans.ts';
 import { openRefresh } from '../tracking/plan-refresh.ts';
 import { standing, withdraw } from '../tracking/proposal-settle.ts';
+import { selfStartDay } from '../tracking/plan-auto.ts';
+import type { ItemState } from '../tracking/state.ts';
 import { ownSaved } from '../tracking/saved-query.ts';
 import { mapPlaces } from '../tracking/scope-map.ts';
 import { viewOf } from '../web/orchestrate-page-model.ts';
@@ -39,11 +41,15 @@ import { enqueue, type Owner } from './store.ts';
 /** The hub's own message that starts the read: the person pressed Refresh. */
 export const PLAN_REFRESHED = 'Read this plan again.';
 
+/** Why a plan that starts by itself is read: its day came, and its work sat since its person put it off. */
+const cameDue = (key: string, days: number): string =>
+  `The day ${key} starts came, and it starts by itself once it is read. Nobody pressed anything. Its work was put off ${days < 1 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`} and has sat since, so what it says may be out of date: look first at what changed in that time.`;
+
 /** What opening the conversation did, and where its answer goes: facts, never how the read is done, which is the guide's. */
-const facts = (key: string, proposals: string): string =>
+const facts = (key: string, proposals: string, waited: number | undefined): string =>
   [
     '## Where the answer goes',
-    `The person pressed Refresh on ${key}. Nothing moved. The plan and its work are locked until this conversation ends. The plan's page counts the items you are through with, by the line you say on each that starts with its key, and then draws the changes of the open proposal in ${proposals} whose block says \`refresh: { plan: ${key}, read: [...], causes: [...] }\`, each with a box to tick. They apply when the person presses Apply there. A plan that needs no change is marked checked today instead: its \`checked\` label, set to today.`,
+    `${waited === undefined ? `The person pressed Refresh on ${key}.` : cameDue(key, waited)} Nothing moved. The plan and its work are locked until this conversation ends. The plan's page counts the items you are through with, by the line you say on each that starts with its key, and then draws the changes of the open proposal in ${proposals} whose block says \`refresh: { plan: ${key}, read: [...], causes: [...] }\`, each with a box to tick. They apply when the person presses Apply there. A plan that needs no change is marked checked today instead: its \`checked\` label, set to today.${waited === undefined ? '' : ' Then its work starts by itself, with nobody asked. With changes, what they touch waits for the person, and the rest starts.'}`,
     "The guide's topic on how a plan is read again: guide#refreshing-a-plan.",
   ].join('\n');
 
@@ -102,7 +108,7 @@ export async function aboutPlan(ctx: AppContext, p: Principal, key: string): Pro
     ...(around.lines.length ? around.lines : ['None is linked to it, under the same item, or on the same feature.']),
     ...(around.more > 0 ? [`and ${around.more} more, each with fewer ties to the plan.`] : []),
     '',
-    facts(s.key, `\`${slug}/work/proposals\``),
+    facts(s.key, `\`${slug}/work/proposals\``, s.auto && selfStartDay(s) ? Math.max(0, Math.round((Date.now() - Date.parse(s.auto.at)) / 86_400_000)) : undefined),
   ];
   return { about: { href, title: `${s.key}: ${s.title}`, text: lines.join('\n') }, itemId: s.id };
 }
@@ -165,10 +171,27 @@ async function readable(ctx: AppContext, p: Principal, key: string) {
   return f;
 }
 
-/** Puts the caller's reading of a plan away, stopping it first. */
-async function putAway(ctx: AppContext, chats: SproutChats, o: Owner, id: string): Promise<void> {
-  await chats.control(id, { kind: 'stop' });
-  await changePlace(ctx.db, o, id, { settled: true });
+/** Withdraws the changes the last read of a plan left unanswered, which a read that starts over takes the place of. */
+async function dropOld(ctx: AppContext, orgId: string, planKey: string): Promise<void> {
+  const old = await openRefresh(ctx.db, orgId, planKey);
+  if (!old) return;
+  await itemTransaction(ctx.db, async (tx) => {
+    const at = await standing(tx, old.id, true);
+    if (at) await withdraw(tx, at, `${planKey} is read again`);
+  });
+}
+
+/**
+ * Has a plan whose day came read again, for the person on whose word it
+ * starts by itself (plan-auto.ts). Their last read of it, which is at rest,
+ * is put away, and what it proposed with it.
+ */
+export async function readForItsDay(ctx: AppContext, p: Principal, plan: Pick<ItemState, 'id' | 'key'>, says: string | undefined): Promise<void> {
+  const o: Owner = { orgId: p.orgId, userId: p.userId };
+  const held = await mine(ctx.db, o, plan.id);
+  if (held && !held.away) await changePlace(ctx.db, o, held.id, { settled: true });
+  await dropOld(ctx, p.orgId, plan.key);
+  await startConversation(ctx, p, o, { about: { item: plan.key, refresh: true }, ...(says ? { says } : {}) });
 }
 
 /**
@@ -186,17 +209,12 @@ export async function refreshPlan(ctx: AppContext, chats: SproutChats, p: Princi
     return { conversation: held.id };
   }
   if (held?.state === 'working' && !says) return { conversation: held.id };
-  if (held && !held.away) await putAway(ctx, chats, o, held.id);
-  // A read that starts over takes the place of the changes the last one left unanswered; one told what to change keeps them until it writes its own.
-  if (!says) {
-    const old = await openRefresh(ctx.db, p.orgId, f.item.key);
-    if (old) {
-      await itemTransaction(ctx.db, async (tx) => {
-        const at = await standing(tx, old.id, true);
-        if (at) await withdraw(tx, at, `${f.item.key} is read again`);
-      });
-    }
+  if (held && !held.away) {
+    await chats.control(held.id, { kind: 'stop' });
+    await changePlace(ctx.db, o, held.id, { settled: true });
   }
+  // One told what to change keeps the last one's changes until it writes its own.
+  if (!says) await dropOld(ctx, p.orgId, f.item.key);
   const { row } = await startConversation(ctx, p, o, { about: { item: f.item.key, refresh: true }, ...(says ? { says } : {}) });
   return { conversation: row.id };
 }

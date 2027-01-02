@@ -21,6 +21,7 @@ import { attach, hold, link, move, note, put, release, repeat, watch, type Write
 import { abort } from '../tracking/abort.ts';
 import { join } from '../tracking/asker-join.ts';
 import { startItem } from '../tracking/start.ts';
+import { putOff, type DayPick } from '../tracking/plan-day.ts';
 import { workOutAgain } from '../tracking/plan-graph.ts';
 import { attachmentType } from '../sprout/contract.ts';
 import { showcase } from '../tracking/showcase.ts';
@@ -117,7 +118,7 @@ export interface Action {
   readonly task?: StepInput | undefined;
   readonly work?: { readonly title: string; readonly done: readonly string[]; readonly template?: string | undefined } | undefined;
   readonly delegate?: boolean | string | undefined;
-  readonly start?: true | 'anyway' | undefined;
+  readonly start?: true | 'anyway' | DayPick | undefined;
   readonly workout?: true | undefined;
   readonly area?: string | false | undefined;
   readonly as?: string | undefined;
@@ -259,7 +260,7 @@ async function act(ctx: AppContext, p: Principal, a: Action & { readonly key: st
     case 'delegate':
       return typeof a.delegate === 'string' ? delegateTo(ctx, p, a.item, a.delegate, key) : put(ctx, p, { item: a.item, delegate: a.delegate! }, key);
     case 'start':
-      return startItem(ctx, p, a.item, a.start === 'anyway', key, a.note);
+      return typeof a.start === 'object' ? putOff(ctx, p, a.item, a.start, key) : startItem(ctx, p, a.item, a.start === 'anyway', key, a.note);
     case 'workout':
       return workOutAgain(ctx, p, a.item, key);
     case 'area':

@@ -41,6 +41,7 @@ import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 import { seedAgents } from './preview-seed-agents.ts';
 import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
 import { dayEndpoint, seedDay } from './preview-seed-day.ts';
+import { seedDays } from './preview-seed-days.ts';
 import { CALLS_ENV, callsEndpoint } from './preview-seed-calls.ts';
 import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
@@ -320,7 +321,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/hold`, { claim: 60 });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { to: 'doing' });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/notes`, { text: 'Read the newest message. Saving the draft failed: the mail service answered 502.' });
-  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { ask: 'The mail tools failed, so I could not save the draft. Should I try again once they work, or leave it?', header: 'Try the draft again?', why: 'The reply waits on it.', asks: 'choice', choices: [{ label: 'Try again', line: 'Save the draft once the mail tools work.', pick: true, because: 'The reply is still wanted.' }, { label: 'Leave it', line: 'Drop the draft; no reply goes out.' }] });
+  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { ask: 'The mail tools failed, so I could not save the draft. Should I try again once they work, or leave it?', header: 'Try the draft again?', why: 'The reply waits on it.', asks: 'choice', choices: [{ label: 'Try again', line: 'Save the draft once the mail tools work.', pick: true, because: 'The reply is still wanted.' }, { label: 'Drop the draft', line: 'No reply goes out.' }] });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/release`, {});
   // The days the Agents page draws: each run started hours ago and held its item for part of it, one waits on Ada, one ran overnight into today, one ran three days ago.
   await call(t, comets('run-away'), 'POST', '/runs/run-away/turn', { turn: 'person' });
@@ -547,7 +548,8 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedCrossing(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedEpicPlan(t, (h, m, path, b) => call(t, h, m, path, b), ada, epics);
   await seedHelpAnswer((h, m, path, b) => call(t, h, m, path, b), dee, triage('run-help'));
-  await seedContacts(t, (m, path, b) => call(t, ada.headers, m, path, b), 'shop-support');
+  await seedContacts(t);
+  await seedDays(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-days'), beacon.slug);
   return stage;
 }
 

@@ -291,7 +291,7 @@ views:
   - id: plans
     kind: doc
     title: 'Plans and sprints'
-    line: 'A plan is a set of items you chose, in an order. A sprint is a plan with dates. This page explains how to make one, check it, start it, and finish it.'
+    line: 'A plan is a set of items you chose, in an order. A sprint is a plan with dates. This page explains how to make one, check it, start it, put work off to a day, and finish it.'
     file: pages/plans.md
     features: [plans]
     teaches: [sprint, backlog]

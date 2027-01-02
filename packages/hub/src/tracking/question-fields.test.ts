@@ -82,10 +82,14 @@ describe('a question with fields', () => {
 });
 
 describe('a yes', () => {
-  test('asks yes for a one-off act with no action behind it, and sends its two choices', async () => {
+  test('a yes has one choice, the act, and says what goes on without it; a choice that only says nothing happens is refused', async () => {
     const { t, session, item } = await seeded();
-    expect((await refusal(ask(t.ctx, session, 'ADA-1', 'Turn the flag on?', 'y0', { header: 'Turn the flag on?', why: 'The release waits on it.', asks: 'yes', words: true }))).message).toContain('a yes sends two choices');
-    await ask(t.ctx, session, 'ADA-1', 'Turn the checkout flag on in production?', 'y1', { header: 'Turn the flag on?', why: 'The release waits on it.', asks: 'yes', choices: [{ label: 'Turn it on', line: 'I turn it on now.', pick: true, because: 'The tests pass.' }, { label: 'Leave it off', line: 'It stays off.' }] });
-    expect((await item()).questions.map((q) => [q.asks, q.choices?.map((c) => c.label)])).toEqual([['yes', ['Turn it on', 'Leave it off']]]);
+    expect((await refusal(ask(t.ctx, session, 'ADA-1', 'Turn the flag on?', 'y0', { header: 'Turn the flag on?', why: 'The release waits on it.', asks: 'yes', words: true }))).message).toContain('a yes sends the act as its choice');
+    const yes = { header: 'Turn the flag on?', why: 'The release waits on it.', asks: 'yes' as const, stuck: 'The new checkout stays hidden.' };
+    const on = { label: 'Turn it on', line: 'I turn it on now.', pick: true, because: 'The tests pass.' };
+    expect((await refusal(ask(t.ctx, session, 'ADA-1', 'Turn the checkout flag on in production?', 'y1', { ...yes, choices: [on, { label: 'Leave it off', line: 'It stays off.' }] }))).message).toContain('"Leave it off" only says that nothing happens');
+    expect((await refusal(ask(t.ctx, session, 'ADA-1', 'Turn the checkout flag on in production?', 'y3', { ...yes, choices: [on, { label: 'Keep it paused', line: 'Nothing runs.' }] }))).message).toContain('"Keep it paused" only says that nothing happens');
+    await ask(t.ctx, session, 'ADA-1', 'Turn the checkout flag on in production?', 'y2', { ...yes, choices: [on] });
+    expect((await item()).questions.map((q) => [q.asks, q.choices?.map((c) => c.label), q.silent])).toEqual([['yes', ['Turn it on'], 'The new checkout stays hidden.']]);
   });
 });

@@ -142,6 +142,10 @@ export interface ProposalAsk {
   readonly changes: number;
   readonly adds: number;
   readonly holds?: string;
+  /** The plan a refresh read. */
+  readonly plan?: string;
+  /** That plan by name, where it started by itself and the rest of it waits for the answer. */
+  readonly starts?: string;
 }
 
 /** The changes a body holds; undefined for one that holds none, or whose block does not parse. */
@@ -158,7 +162,7 @@ export function blockIn(body: string): Block | undefined {
 /** A proposal's ask, read from its body; undefined for a body whose block does not parse, which its card explains when opened. */
 export function proposalAsk(body: string): ProposalAsk | undefined {
   const b = blockIn(body);
-  return b && { changes: b.changes.length, adds: b.changes.filter((c) => c.do === 'create').length, ...(b.holds ? { holds: b.holds } : {}) };
+  return b && { changes: b.changes.length, adds: b.changes.filter((c) => c.do === 'create').length, ...(b.holds ? { holds: b.holds } : {}), ...(b.refresh ? { plan: b.refresh.plan.trim().toUpperCase() } : {}) };
 }
 
 /** One change resolved against the plan now: the item it changes, or the kind a new item goes to. */

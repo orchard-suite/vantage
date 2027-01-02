@@ -757,10 +757,11 @@ features:
   surfaces:
     api:
     - POST /api/v1/items/:item/abort
+    - GET /api/v1/items/:item/day
     - POST /api/v1/items/:item/start
     - GET /api/v1/items/:item/templates
     - PUT /api/v1/workspaces/:workspace/starters
-    jobs: [go-pass]
+    jobs: [go-pass, plan-morning]
 - id: runs
   title: Agent runs
   domain: orchestrate

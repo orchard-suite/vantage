@@ -183,6 +183,8 @@ export interface Told {
   readonly outcome: string;
   readonly line: string;
   readonly at: string;
+  /** The plan the news is about, where a plan started by itself. */
+  readonly plan?: string;
 }
 
 /** An item of the reader's that shipped lately (VAN-3135): to look at, never to act on. */

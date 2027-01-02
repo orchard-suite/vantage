@@ -53,7 +53,8 @@ export async function keepLane(db: Db, workspaceId: string, userId: string, lane
 /** SQL for a held mail the hub itself tries again: the catalog did not answer, or a team member tied its sender and the catalog has yet to add them. */
 export const TRIED = "(why = 'unanswered' or run is not null)";
 
-export const heldOrgs = async (db: Db): Promise<string[]> => (await db.query<{ org_id: string }>(`select distinct org_id from held_mails where ${TRIED}`)).map((r) => r.org_id);
+/** SQL for the organizations with mail to try again, an arm of the schedule's one net (`NET_ORGS`). */
+export const HELD_ORGS = `select distinct org_id, 'held' from held_mails where ${TRIED}`;
 
 export async function queueHeld(db: Db, orgId: string): Promise<void> {
   await enqueue(db, { orgId, kind: 'held-mail', payload: {}, dedupeKey: `held-mail:${orgId}` });

@@ -35,6 +35,7 @@ import { BuilderNow } from '../chat/timeline/builder-now.tsx';
 import { WatchCtx } from '../chat/timeline/watch-context.ts';
 import { useMoveForm } from '../widgets/move-form.tsx';
 import { PinDialog } from '../widgets/pin.tsx';
+import { DayPick } from './day-pick.tsx';
 import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { useChain } from './item-run.tsx';
 import { useCardStart, useStart } from './start-ask.tsx';
@@ -327,6 +328,8 @@ export function ItemCard({ m, title, foot }: { readonly m: ItemModel; readonly t
             {b.label}
           </button>
         );
+      case 'day':
+        return <DayPick key="day" at={m.api} on={b.on} label={b.label} className="btn sm" disabled={w.busy || held} take={(d) => void w.run('PUT', '/api/v1/items', { item: m.key, start: { on: d.on, plan: d.plan } })} />;
       case 'elsewhere':
         return (
           <details key="elsewhere" className="item-more item-hand nw-else">
@@ -429,7 +432,7 @@ export function ItemCard({ m, title, foot }: { readonly m: ItemModel; readonly t
   const marks = m.code || m.showcaseAsk?.asked;
   const rows = line && !all ? [] : c.rows;
   // All it says fits beside its one button.
-  const slim = !!line && (foot ? bar.length > 0 : line.dot === 'ready' && bar.length === 1) && !line.under.length && !c.note && !c.ends.length && !marks && !m.charting && !panel && !starts.ask && !ask.form && !own && !rows.length;
+  const slim = !!line && (c.at === 'put-off' || (foot ? bar.length > 0 : line.dot === 'ready' && bar.length === 1)) && !line.under.length && !c.note && !c.ends.length && !marks && !m.charting && !panel && !starts.ask && !ask.form && !own && !rows.length;
   const head = (
     <>
       {line ? (
@@ -556,6 +559,11 @@ export function ItemCard({ m, title, foot }: { readonly m: ItemModel; readonly t
           {ends}
         </div>
       )}
+      {m.draftPlan?.stuck && (c.at === 'put-off' || c.at === 'in-plan') ? (
+        <p className="until">
+          <b>Until then:</b> {m.draftPlan.stuck}
+        </p>
+      ) : null}
       {c.last ? <EpicLast rows={c.last} /> : null}
       {foot}
       {c.row && !over && stretches.length ? <HowItWent all={stretches} /> : null}
