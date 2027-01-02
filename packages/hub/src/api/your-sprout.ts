@@ -13,6 +13,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import type { Principal } from '../auth/principal.ts';
 import { body, principal } from './common.ts';
+import { ADDED_MAX, tellAdmins, TOOL_ID } from '../admin-desk/report.ts';
 import { AnswersSchema, PersonSchema } from '../cards/schema.ts';
 import { saveCard, signedInPerson, undoCard } from '../cards/cards.ts';
 import { sproutForm, writeSproutForm } from '../cards/form.ts';
@@ -30,6 +31,13 @@ function mine(p: Principal): Principal {
   return p;
 }
 
+/** A report carries the person's name to the admins, so only the person sends one: never an agent, and never an admin who looks at the hub as them. */
+function tells(p: Principal): Principal {
+  if (p.viewAs || !signedInPerson(p)) throw forbidden('only the person, signed in, tells the admins of a problem');
+  return p;
+}
+const ProblemSchema = z.object({ tool: z.string().regex(TOOL_ID).optional(), text: z.string().max(ADDED_MAX).optional() }).strict();
+
 const wholeNumber = (raw: string): number => {
   const v = Number(raw);
   if (!Number.isInteger(v) || v < 1) throw badRequest('a version is a whole number from 1');
@@ -45,6 +53,9 @@ const studied = (whose: string): string => (whose === "The caller's" ? 'how the 
 
 export function yourSproutRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
+
+  reg.add({ method: 'post', path: '/me/sprout/problems', summary: "Tell the admins that a tool of the caller's, or something else about Vantage, may have a problem (VAN-3225): it becomes the caller's own request in the space the admins picked. A second report of a tool answers the request that still waits. Only the person, signed in", tag: 'auth', body: { tool: "the tool's id", text: 'what is wrong, in their own words' }, responses: { '200': '{ key, href, to, already? }', '400': 'nothing said, or no space here takes reports', '403': 'not the person, signed in' } });
+  app.post('/me/sprout/problems', async (c) => c.json(await tellAdmins(ctx, tells(principal(c)), await body(c, ProblemSchema))));
 
   reg.add({ method: 'put', path: '/me/sprout/cards/:card', summary: "Save one of the caller's Sprout cards (about, talk, mail, work, week). A blank answer writes nothing. Only the person, signed in", tag: 'auth', body: { answers: 'each field of the card by its id' }, responses: { '200': '{ cards, version? }', '400': 'an answer the card does not ask, or one past the room their agents read', '403': 'not the person, signed in', '404': 'no such card' } });
   app.put('/me/sprout/cards/:card', async (c) => c.json(await saveCard(ctx, mine(principal(c)), c.req.param('card'), (await body(c, CardSchema)).answers)));

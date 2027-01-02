@@ -94,7 +94,7 @@ interface GrantRow {
   readonly role: Role;
   readonly subject_kind: 'user' | 'team' | 'org';
   readonly subject_id: string;
-  readonly origin: 'hand' | 'tree';
+  readonly origin: 'hand' | 'tree' | 'role';
   readonly via: string | null;
 }
 
@@ -130,7 +130,7 @@ export async function syncAccess(ctx: Pick<AppContext, 'db' | 'log'>, orgId: str
       for (const w of want) {
         const subjectId = w.subject.kind === 'org' ? orgId : await teamForGroup(tx, orgId, w.subject.group, ctx.log);
         const at = held.find((g) => g.subject_kind === w.subject.kind && g.subject_id === subjectId);
-        if (at?.origin === 'hand' || staked.has(`${ws.id} ${w.subject.kind} ${subjectId}`)) {
+        if ((at && at.origin !== 'tree') || staked.has(`${ws.id} ${w.subject.kind} ${subjectId}`)) {
           counts.handSet++;
           continue;
         }
@@ -162,7 +162,7 @@ export async function syncAccess(ctx: Pick<AppContext, 'db' | 'log'>, orgId: str
 
 /** A workspace's grants as its profile names them, its stakeholders (VAN-3155) and its filers (VAN-2027) last: each role, who, and where it came from. */
 export async function audienceLines(db: Db, workspaceId: string): Promise<string[]> {
-  const rows = await db.query<{ role: Role | FilerRole; starts: boolean; kind: string; name: string | null; origin: 'hand' | 'tree'; via: string | null }>(
+  const rows = await db.query<{ role: Role | FilerRole; starts: boolean; kind: string; name: string | null; origin: 'hand' | 'tree' | 'role'; via: string | null }>(
     `select g.role, g.starts, g.subject_kind as kind, coalesce(u.email, u.display_name, t.name, o.name) as name, g.origin, g.via
        from (select subject_kind, subject_id, role, starts, origin, via, workspace_id from grants
              union all select subject_kind, subject_id, role, false, 'hand', null, workspace_id from filers) g
@@ -176,7 +176,7 @@ export async function audienceLines(db: Db, workspaceId: string): Promise<string
   const at = await maybe<{ org_id: string }>(db, 'select org_id from workspaces where id = $1', [workspaceId]);
   const managers = at ? (await stakeholdersIn(db, at.org_id, workspaceId)).filter((s) => s.manages).map((s) => s.id) : [];
   const names = managers.length ? await db.query<{ name: string }>('select coalesce(email, display_name, subject) as name from users where id = any($1::text[]) order by 1', [managers]) : [];
-  const lines = rows.map((r) => `${r.role} ${r.kind === 'org' ? 'the whole organization' : `${r.kind} ${r.name ?? '(unknown)'}`} (${r.origin === 'hand' ? 'set by hand' : `from the tree: ${r.via ?? 'tree'}`}${r.starts ? ', may start builders' : ''})`);
+  const lines = rows.map((r) => `${r.role} ${r.kind === 'org' ? 'the whole organization' : `${r.kind} ${r.name ?? '(unknown)'}`} (${r.origin === 'hand' ? 'set by hand' : r.origin === 'role' ? `through their role: ${r.via ?? 'role'}` : `from the tree: ${r.via ?? 'tree'}`}${r.starts ? ', may start builders' : ''})`);
   // Nobody named these, and they read the space's queue and roadmap all the same, so they are listed with those it names.
   return [...lines, ...names.map((n) => `stakeholder user ${n.name} (manages its owner)`)];
 }

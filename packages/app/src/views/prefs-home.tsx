@@ -94,7 +94,7 @@ function HomeCard({ pic, label, small, on, pick }: { readonly pic: ReactNode; re
 /** Where you start: the page Vantage opens on from a bookmark or a typed address, on every device. */
 export function Start({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
   // Someone who works a desk starts on it until they, or the organization, picked a page.
-  const start = m.worksDesk && m.sources['start.page'] === 'default' ? 'desk' : m.prefs['start.page'];
+  const start = m.deskFirst && m.sources['start.page'] === 'default' ? 'desk' : m.prefs['start.page'];
   const space = start.startsWith('space:') ? m.spaces.find((x) => `space:${x.slug}` === start) : undefined;
   const first = m.spaces[0];
   return (

@@ -22,6 +22,7 @@ import { sum, used } from './facts.ts';
 import { NO_TEAM } from './paths.ts';
 import type { Apart, Cut, CutId, Everybody, PaneModel, PanePerson, Sheet } from './shape.ts';
 import type { PersonUse } from '../sprout-console/facts.ts';
+import { together as asOne, type Trend } from './trend.ts';
 import { waysInto } from './ways.ts';
 
 /** The fewest people a total stands for, where the reader may not see each one's own number. */
@@ -75,7 +76,7 @@ export async function teamOf(ctx: AppContext, p: Principal): Promise<Team | unde
 
 /** A person as the team's reader sees them: only the team's departments and spaces, and no number of theirs that is not the reader's to see. */
 function personIn(t: Team, names: ReadonlySet<string>, x: PanePerson): PanePerson {
-  const { spend, rep, seen, sent, said, asked, quiet, last, hold, counted, limit, cuts, ...who } = x;
+  const { spend, rep, seen, sent, said, asked, quiet, last, hold, trend, counted, limit, cuts, ...who } = x;
   const at = { ...who, depts: x.depts.filter((d) => t.scopes.has(d)), spaces: Object.fromEntries(Object.entries(x.spaces).filter(([id]) => t.spaces.has(id))) };
   if (!t.open.has(x.id)) return { ...at, hidden: true, last: null, hold: Object.fromEntries(Object.keys(hold).map((id) => [id, [null, 0] as const])), spend: [], rep: [], seen: [], asked: [], limit: null, counted: 0, cuts: { space: {}, model: {}, job: {} } };
   const space: Record<string, number> = {};
@@ -83,7 +84,7 @@ function personIn(t: Team, names: ReadonlySet<string>, x: PanePerson): PanePerso
     const k = names.has(name) || NOWHERE.has(name) ? name : ELSEWHERE;
     space[k] = (space[k] ?? 0) + usd;
   }
-  return { ...at, last, hold, spend, rep, seen, ...(sent === undefined ? {} : { sent, said: said ?? 0 }), asked, ...(quiet ? { quiet } : {}), limit, counted, cuts: { ...cuts, space } };
+  return { ...at, last, hold, ...(trend ? { trend } : {}), spend, rep, seen, ...(sent === undefined ? {} : { sent, said: said ?? 0 }), asked, ...(quiet ? { quiet } : {}), limit, counted, cuts: { ...cuts, space } };
 }
 
 /** Each day added up over some people; nothing at all where they have none. */
@@ -105,7 +106,7 @@ export function teamPane(m: PaneModel, t: Team, sprout: readonly PersonUse[], fi
   const together = enough(closed);
   const counted = together ? here : here.filter((x) => t.open.has(x.id));
   const has = new Set(folk.flatMap((x) => [...Object.keys(x.hold), ...x.gaps]));
-  const tools = m.tools.filter((x) => has.has(x.id)).map(({ id, name, on }) => ({ id, name, on }));
+  const tools = m.tools.filter((x) => has.has(x.id)).map(({ id, name, on, app }) => ({ id, name, on, app }));
   const departments = m.departments.filter((d) => t.scopes.has(d.id) && folk.some((x) => x.depts.includes(d.id))).map((d) => ({ id: d.id, name: d.name, ...(d.parent !== undefined && t.scopes.has(d.parent) ? { parent: d.parent } : {}) }));
   const teams = m.teams.filter((g) => here.some((x) => (g.id === NO_TEAM ? !x.teams.length : x.teams.includes(g.id))));
   const says = [...m.says, ...(folk.length ? [] : [`The hub was not told who works in ${t.name} yet, so nobody shows here.`])];
@@ -113,19 +114,18 @@ export function teamPane(m: PaneModel, t: Team, sprout: readonly PersonUse[], fi
 
   let everybody: Everybody | undefined;
   if (closed.length) {
-    const counts: Record<string, readonly [number, number]> = {};
+    const trend: Record<string, Trend> = {};
     let left = false;
     for (const x of tools) {
       const shut = closed.filter((p) => p.hold[x.id]);
       const some = enough(shut);
       left ||= together && shut.length > 0 && !some;
-      const uses = here.flatMap((p) => (p.hold[x.id] && (some || t.open.has(p.id)) ? [p.hold[x.id]!] : []));
-      counts[x.id] = [sum(uses.map(([n]) => n ?? 0)), sum(uses.map(([, n]) => n))];
+      trend[x.id] = asOne(here.flatMap((p) => (p.hold[x.id] && (some || t.open.has(p.id)) ? [p.trend?.[x.id] ?? []] : [])));
     }
     if (left) says.push('The calls of a tool that only one or two of them have are left out too.');
     const ids = new Set(counted.map((x) => x.id));
     const mine = sprout.filter((u) => u.has && ids.has(u.id));
-    everybody = { asked: m.days.map((_, i) => sum(counted.map((x) => x.asked[i] ?? 0))), active: mine.filter((u) => u.last !== null && u.last >= first).length, week: mine.filter((u) => u.days > 0).length, ...(together ? {} : { few: true as const }), tools: counts };
+    everybody = { asked: m.days.map((_, i) => sum(counted.map((x) => x.asked[i] ?? 0))), active: mine.filter((u) => u.last !== null && u.last >= first).length, week: mine.filter((u) => u.days > 0).length, ...(together ? {} : { few: true as const }), trend };
   }
   const spend = together ? daily(closed.map((x) => x.spend), m.days.length) : [];
   const all: Cut = { [REST]: sum(spend) };
@@ -136,6 +136,7 @@ export function teamPane(m: PaneModel, t: Team, sprout: readonly PersonUse[], fi
     team: t.name,
     months: m.months,
     days: m.days,
+    lately: m.lately,
     departments,
     teams,
     tools,

@@ -76,8 +76,9 @@ export function membersModel(ws: AccessibleWorkspace, members: readonly Member[]
   const rows: MemberLine[] = members.map((x) => {
     // A grant the tree keeps comes back on its next sync, so only a hand-set one is removed here; a role set here makes it hand-set, and the tree leaves it be.
     const tree = x.origin?.from === 'tree' ? x.origin.via : undefined;
-    const how: MemberLine['how'] = x.owner ? { owner: true } : tree !== undefined ? { tree } : { text: x.manages ? "Manages the space's owner" : x.grant ? 'Named here' : 'Owns it' };
-    const removable = !x.owner && x.grant && tree === undefined && !(x.kind === 'user' && x.subject === me);
+    const role = x.origin?.from === 'role' ? x.origin.via : undefined;
+    const how: MemberLine['how'] = x.owner ? { owner: true } : tree !== undefined ? { tree } : role !== undefined ? { text: `Through their role: ${role}` } : { text: x.manages ? "Manages the space's owner" : x.grant ? 'Named here' : 'Owns it' };
+    const removable = !x.owner && x.grant && tree === undefined && role === undefined && !(x.kind === 'user' && x.subject === me);
     const target = x.who ? { who: x.who } : x.kind === 'org' && x.subject ? { org: x.subject } : undefined;
     return {
       key: x.grant ?? `${x.manages ? 'manager' : 'owner'}:${x.subject ?? x.name}`,

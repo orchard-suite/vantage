@@ -5,6 +5,7 @@
  */
 import type { Act, Roster } from '../sprout-console/blocks.ts';
 import type { PaneReads } from './reads-shape.ts';
+import type { Trend } from './trend.ts';
 
 /** Where a tool runs for its people. */
 export type RunsIn = 'both' | 'sprout' | 'computer';
@@ -13,6 +14,10 @@ export interface PaneTool {
   readonly id: string;
   readonly name: string;
   readonly on: RunsIn;
+  /** The app whose logo it wears. */
+  readonly app: string;
+  /** What it does for whoever holds it, in one plain sentence. */
+  readonly about?: string;
   /** The Toolshed gives and takes it. */
   readonly gives?: true;
   /** Nobody holds it: it stands where somebody can be given it, and is no column. */
@@ -63,6 +68,8 @@ export interface PanePerson {
   readonly last: number | null;
   /** Each tool they hold: its uses in the last 30 days, null where nothing counted them, and how many failed. */
   readonly hold: Readonly<Record<string, readonly [number | null, number]>>;
+  /** How each tool they used in their chats did, a day at a time; none where the reader may not see it. */
+  readonly trend?: Readonly<Record<string, Trend>>;
   /** Tools most of their department holds, and they do not; most of a team of theirs, on a hub that knows no departments. */
   readonly gaps: readonly string[];
   /** Each tool that waits for a second yes for them, and where it is decided: empty where the Toolshed names no place. */
@@ -143,8 +150,8 @@ export interface Everybody {
   readonly week: number;
   /** The counts leave out whoever's own numbers the reader may not see: too few of them for a total not to say whose it is. */
   readonly few?: true;
-  /** Each tool's calls and failures in the last 30 days. */
-  readonly tools: Readonly<Record<string, readonly [number, number]>>;
+  /** How each tool did in chats, a day at a time. */
+  readonly trend: Readonly<Record<string, Trend>>;
 }
 
 /** The panels of the page that have more behind them. */
@@ -165,6 +172,8 @@ export interface PaneModel {
   readonly months: readonly { readonly key: string; readonly label: string }[];
   /** The month's days up to today, each as people say it: Dec 1. */
   readonly days: readonly string[];
+  /** The days a trend covers, up to today, whatever month the page shows. */
+  readonly lately: readonly string[];
   /** Each department somebody works in and those over it, as the tree reads, each under the one it is part of. Empty where the hub knows nobody's. */
   readonly departments: readonly PaneDepartment[];
   readonly teams: readonly PaneTeam[];

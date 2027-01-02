@@ -20,6 +20,7 @@ import { forbidden, notFound, unauthorized } from '../http.ts';
 import { adminFootprint, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
 import { adminWorkspacesModel } from './admin.ts';
 import { adminHubModel, HUB_SETTINGS_TABS, hubSettingsHref, hubSettingsTabs } from './hub-settings-room.ts';
+import { reportsTo } from '../admin-desk/desk.ts';
 import { noticesSetting } from '../notify/reach.ts';
 import { readOrgPrefs } from '../prefs/repo.ts';
 import { defaultPrefs } from '../prefs/model.ts';
@@ -162,17 +163,18 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/settings', async (c) => {
     const p = reads(c, 'hub');
     const tab = HUB_SETTINGS_TABS.find((t) => t === c.req.query('tab')) ?? 'policy';
-    const [footprint, favorites, policy, follows, notices, orgPrefs, writing, empty] = await Promise.all([
+    const [footprint, favorites, policy, follows, notices, reports, orgPrefs, writing, empty] = await Promise.all([
       adminFootprint(ctx.dbRead, p.orgId),
       favoritesSetting(ctx.db, p.orgId),
       hubPolicy(ctx, p.orgId),
       followsDeployment(ctx.db, p.orgId),
       noticesSetting(ctx.db, p.orgId),
+      reportsTo(ctx.db, p.orgId),
       readOrgPrefs(ctx.db, p.orgId),
       writingSetting(ctx.dbRead, p.orgId),
       emptyChanges(ctx.dbRead, p.orgId),
     ]);
-    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, orgPrefs, hubPrefs: defaultPrefs(), sprout: chatsOn(await sproutSettings(ctx.db, p.orgId)), writing, custom: !isDefault(writing), empty, ...(tab === 'writing' ? { voice: await orgVoiceModel(ctx, p) } : {}) });
+    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, reports, orgPrefs, hubPrefs: defaultPrefs(), sprout: chatsOn(await sproutSettings(ctx.db, p.orgId)), writing, custom: !isDefault(writing), empty, ...(tab === 'writing' ? { voice: await orgVoiceModel(ctx, p) } : {}) });
     return sendAdmin(ctx, c, p, 'hub', 'Hub settings', { kind: 'admin-hub', ...model });
   });
 

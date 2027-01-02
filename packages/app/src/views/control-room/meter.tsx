@@ -1,8 +1,8 @@
 /** How full a person's instructions are, whose words fill them, and a tool as a small tag: what the Instructions columns, a person's page, and a source's sheet all draw. */
-import type { ReactNode } from 'react';
 import type { Pill, PillMark } from '../../../../hub/src/web/admin-pane/person-facts.ts';
 import { piecesSay, type Hue, type Piece } from '../../../../hub/src/web/admin-pane/reads-facts.ts';
-import { NO, YES } from './cells.tsx';
+import { ToolLogo } from '../../kit/tool-logo.tsx';
+import { Bars } from './trend.tsx';
 
 export const n = (v: number): string => v.toLocaleString('en-US');
 
@@ -20,24 +20,34 @@ export const Dot = ({ hue }: { readonly hue: Hue }) => <i className={`sw ${hue}`
 const CLASS: Readonly<Record<PillMark, string>> = { use: 'tl', idle: 'tl o', held: 'tl o', fail: 'tl f', taken: 'tl g' };
 const SAYS: Readonly<Record<PillMark, string>> = { use: 'used', idle: 'not used in 30 days', held: 'use not counted', fail: 'fails', taken: 'taken away' };
 
-/** A tool as it stands for one person. */
-export function ToolTag({ t, says = true }: { readonly t: Pick<Pill, 'name' | 'mark' | 'says'>; readonly says?: boolean }) {
+/** A tool as it stands for one person: its app's logo, its name, and how many times, or its two weeks where some of it failed. */
+export function ToolTag({ t, says = true, days }: { readonly t: Pick<Pill, 'name' | 'mark' | 'says' | 'app' | 'trend'>; readonly says?: boolean; /** What each day of its trend is called; none draws no days. */ readonly days?: readonly string[] }) {
   return (
-    <span className={CLASS[t.mark]} title={`${t.name}: ${SAYS[t.mark]}`}>
-      {t.mark === 'taken' ? <i>+</i> : t.mark === 'fail' ? NO : YES}
+    <span className={CLASS[t.mark]} title={`${t.name}: ${SAYS[t.mark]}${t.mark === 'fail' && t.says ? `, ${t.says}` : ''}`}>
+      {t.mark === 'taken' ? <i>+</i> : null}
+      <ToolLogo app={t.app} bad={t.mark === 'fail'} />
       {t.name}
-      {says && t.says !== undefined ? <small>{t.says}</small> : null}
+      {says && t.trend && days ? <Bars t={t.trend} days={days} size="tag" /> : says && t.says !== undefined ? <small>{t.says}</small> : null}
     </span>
   );
 }
-export const PlainTag = ({ name }: { readonly name: string }) => <span className="tl p">{name}</span>;
+export const PlainTag = ({ name, app }: { readonly name: string; readonly app: string }) => (
+  <span className="tl p">
+    <ToolLogo app={app} />
+    {name}
+  </span>
+);
 
-const KEY: Readonly<Record<PillMark, ReactNode>> = {
-  use: <span key="use">{YES}<small>23</small> used, times in 30 days</span>,
-  idle: <span key="idle" className="o">{YES}<small>0</small> holds it, not used</span>,
-  held: <span key="held" className="o">{YES} use not counted</span>,
-  fail: <span key="fail" className="f">{NO} fails</span>,
-  taken: <span key="taken" className="g">+ taken away</span>,
-};
-/** What the marks on the tags say, only those that are there. */
-export const TagKey = ({ marks }: { readonly marks: ReadonlySet<PillMark> }) => <p className="tkey">{(Object.keys(KEY) as PillMark[]).filter((k) => marks.has(k)).map((k) => KEY[k])}</p>;
+/** What the tags say, only the ways that are there. */
+export function TagKey({ tags }: { readonly tags: readonly Pick<Pill, 'mark' | 'trend'>[] }) {
+  const has = (m: PillMark): boolean => tags.some((t) => t.mark === m);
+  return (
+    <p className="tkey">
+      {has('use') ? <span><small>23</small> used, times in 30 days</span> : null}
+      {has('idle') ? <span className="o"><small>0</small> holds it, not used</span> : null}
+      {has('held') ? <span className="o">No number: use not counted</span> : null}
+      {tags.some((t) => t.trend) ? <span>Bars: the last two weeks, red for what failed</span> : null}
+      {has('taken') ? <span className="g">+ taken away</span> : null}
+    </p>
+  );
+}

@@ -14,6 +14,8 @@ import { reachOf } from '../../governance/access.ts';
 import { people } from '../../shared/facts.ts';
 import { WEB_APP } from '../../sprout/watch/act-name.ts';
 import { everybodyHolds, givable } from '../../toolshed/holdings.ts';
+import { reportsTo } from '../../admin-desk/desk.ts';
+import { toldOf } from '../../admin-desk/report.ts';
 import { adminFootprint } from '../admin-data.ts';
 import type { AdminCall } from '../admin-flows.ts';
 import { adminPersonModel } from '../admin-person.ts';
@@ -26,7 +28,7 @@ import { link, when, type Act, type Field } from '../sprout-console/blocks.ts';
 import { askActs } from '../sprout-console/limits.ts';
 import { API, at, roster, toggle } from '../sprout-console/page-kit.ts';
 import { CONNECT } from './needs.ts';
-import type { Sheet, SheetAct } from './shape.ts';
+import type { Sheet, SheetAct, SheetRow } from './shape.ts';
 import { waysInto } from './ways.ts';
 
 /** Gives and takes tools. */
@@ -135,7 +137,7 @@ const KIND: Readonly<Record<string, string>> = { plugin: 'Plugin', skill: 'Skill
 export async function toolSheet(ctx: AppContext, p: Principal, id: string): Promise<Sheet> {
   const a = await at(ctx, p);
   const folk = await people(ctx.dbRead, p.orgId);
-  const [rows, { shed }] = await Promise.all([appRows(a), everybodyHolds(ctx, p.orgId, folk)]);
+  const [rows, { shed }, reports, told] = await Promise.all([appRows(a), everybodyHolds(ctx, p.orgId, folk), reportsTo(ctx.dbRead, p.orgId), toldOf(ctx.dbRead, p.orgId, id)]);
   const app = rows.find((r) => r.id.toLowerCase() === id);
   const tool = shed.state === 'read' ? shed.holds.tools.get(id) : undefined;
   if (!app && !tool) throw notFound('that tool');
@@ -151,10 +153,11 @@ export async function toolSheet(ctx: AppContext, p: Principal, id: string): Prom
     ...(app ? { says: app.on ? `In Sprout: ${app.may.replace(/\.$/, '')}. For ${app.who.charAt(0).toLowerCase()}${app.who.slice(1)}.` : 'Held back in Sprout for everyone.' } : {}),
     acts: [
       ...when<SheetAct>(gives, { kind: 'form', label: 'Give it to a team or person', main: true, form: { method: 'POST', url: TOOLS_URL, base: { give: [id] }, fields: [{ kind: 'who', id: 'who', label: 'Who gets it', value: [], from: ['team', 'person'], none: 'Nobody yet' }], save: 'Give it' } }),
+      ...when<SheetAct>(a.acts && reports.to, { kind: 'form', label: `Send it to ${reports.to?.name}`, form: { says: 'It becomes a request of yours there, with a link to this tool.', method: 'POST', url: `/api/v1/admin/pane/tool/${encodeURIComponent(id)}/send`, fields: [{ kind: 'text', id: 'text', label: 'What is wrong', value: '' }], save: 'Send', done: `Sent to ${reports.to?.name}.` } }),
       ...menu('Hold it back', [...flip, ...when<Act>(app, link('Who may use it, and what it may do', sproutHref('apps', { app: app?.id ?? id })))]),
       ...(tool?.versions.length ? [{ kind: 'details' as const, label: 'Versions', rows: tool.versions.map((v) => ({ label: KIND[v.kind] ?? v.kind, now: v.version })) }] : []),
     ],
-    groups: [],
+    groups: told.length ? [{ title: 'Told to the admins', rows: told.map((x): SheetRow => ({ mark: '', name: x.title, line: x.key, act: link('Open', x.href) })) }] : [],
     ...(gives ? await roster({ ...a, acts: true }, 'team', 'person') : {}),
   };
 }

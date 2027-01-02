@@ -10,7 +10,8 @@ import { BUILDER } from './paths.ts';
 import type { PersonFixes, PersonPage, PersonStack } from './person-shape.ts';
 import { hueOf, isFull, missedBy, readsOf, type Hue } from './reads-facts.ts';
 import type { PaneSource } from './reads-shape.ts';
-import type { PaneModel, PanePerson } from './shape.ts';
+import type { PaneModel, PanePerson, PaneTool } from './shape.ts';
+import { callsIn, failedIn, standSays, type Trend } from './trend.ts';
 
 const ORG = 'org';
 const HAND = 'hand';
@@ -19,6 +20,9 @@ const n = (v: number): string => v.toLocaleString('en-US');
 export const firstOf = (p: Pick<PanePerson, 'name'>): string => p.name.split(' ')[0] ?? p.name;
 export const both = (list: readonly string[]): string => (list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 export const toolName = (m: PaneModel, id: string): string => m.tools.find((t) => t.id === id)?.name ?? titled(id);
+
+/** The app whose logo a tool wears. */
+export const appOf = (m: PaneModel, id: string): string => m.tools.find((t) => t.id === id)?.app ?? id;
 
 /** The line under a person's name: Engineer. Technology › Platform. Member. Used AI today. */
 export function factsLine(m: PaneModel, p: PanePerson): string {
@@ -44,9 +48,9 @@ export function flagsOf(m: PaneModel, p: PanePerson, page: PersonPage | undefine
   const spaces = Object.keys(p.spaces).length;
   if (p.left) return held || spaces ? [{ is: 'left', tone: 'bad', text: `${first} left and still holds ${both([...(held ? [pl(held, 'tool')] : []), ...(spaces ? [pl(spaces, 'space')] : [])])}.`, ...(m.gives && held ? { fix: { take: 'all' as const, label: 'Take them all' } } : {}) }] : [];
   const fails = m.tools.filter((t) => markOf(p, t.id) === 'fail').map((t): Flag => {
-    const [uses, failed] = p.hold[t.id]!;
+    const days = p.trend![t.id]!;
     const why = page?.why[t.id.toLowerCase()];
-    return { is: 'fails', tone: 'bad', text: `${t.name} fails: ${n(failed)} of ${pl(Math.max(uses ?? 0, failed), 'call')} in 30 days.${why ? ` ${why}` : ''}`, ...(why && page?.fixes.signin ? { fix: { act: 'signin' as const } } : {}) };
+    return { is: 'fails', tone: 'bad', text: `${t.name} ${standSays(days, m.lately).toLowerCase()}: ${n(failedIn(days))} of ${pl(callsIn(days), 'call')} failed in two weeks.${why ? ` ${why}` : ''}`, ...(why && page?.fixes.signin ? { fix: { act: 'signin' as const } } : {}) };
   });
   // What a source hands out, or somebody took, says so itself.
   const said = new Set([...(r?.taken.map((x) => x.tool) ?? []), ...missedBy(m, p).flatMap((s) => s.tools)]);
@@ -93,9 +97,13 @@ export type PillMark = 'use' | 'idle' | 'fail' | 'taken' | 'held';
 export interface Pill {
   readonly id: string;
   readonly name: string;
+  /** The app whose logo it wears. */
+  readonly app: string;
   readonly mark: PillMark;
   /** What stands beside the name: 23, or 5 of 5 fail. */
   readonly says?: string;
+  /** How it did a day at a time, where some of it failed. */
+  readonly trend?: Trend;
 }
 
 export interface SourceRow {
@@ -118,11 +126,13 @@ export interface SourceRow {
 
 const isBuilder = (agent: string | undefined): boolean => !!agent?.startsWith(BUILDER);
 const pillOf = (m: PaneModel, p: PanePerson, id: string): Pill => {
-  const [uses, failed] = p.hold[id] ?? [null, 0];
+  const [uses] = p.hold[id] ?? [null];
+  const days = p.trend?.[id] ?? [];
+  const trend = failedIn(days) ? { trend: days } : {};
   const mark = markOf(p, id);
-  const own = { id, name: toolName(m, id) };
-  if (mark === 'fail') return { ...own, mark: 'fail', says: `${n(failed)} of ${n(Math.max(uses ?? 0, failed))} fail` };
-  return uses === null ? { ...own, mark: 'held' } : { ...own, mark: uses ? 'use' : 'idle', says: n(uses) };
+  const own = { id, name: toolName(m, id), app: appOf(m, id) };
+  if (mark === 'fail') return { ...own, mark: 'fail', says: `${n(failedIn(days))} of ${n(callsIn(days))} fail`, ...trend };
+  return uses === null ? { ...own, mark: 'held' } : { ...own, mark: uses ? 'use' : 'idle', says: n(uses), ...trend };
 };
 
 /** Where each tool they hold comes from: the broadest source that brings it, and nothing where the hub was not told. */
@@ -155,11 +165,11 @@ export function sourceRows(m: PaneModel, p: PanePerson, stack: PersonStack, page
   const placed = new Set<string>();
   const toolsOf = (id: string): readonly Pill[] => {
     const s = of(id);
-    if (builder) return builderTools(s).filter((t) => !placed.has(t) && (placed.add(t), true)).map((t) => ({ id: t, name: toolName(m, t), mark: 'held' as const }));
+    if (builder) return builderTools(s).filter((t) => !placed.has(t) && (placed.add(t), true)).map((t) => ({ id: t, name: toolName(m, t), app: appOf(m, t), mark: 'held' as const }));
     // A tool the hub was not told the source of stands with the organization's.
     const held = Object.keys(p.hold).filter((t) => !skill.has(t) && (from.get(t) ?? ORG) === id);
     const taken = r.taken.filter((x) => s?.tools.includes(x.tool) && !placed.has(x.tool) && (placed.add(x.tool), true));
-    return [...held.map((t) => pillOf(m, p, t)), ...taken.map((x): Pill => ({ id: x.tool, name: toolName(m, x.tool), mark: 'taken' }))].sort((a, b) => place(s, a.id) - place(s, b.id) || a.name.localeCompare(b.name));
+    return [...held.map((t) => pillOf(m, p, t)), ...taken.map((x): Pill => ({ id: x.tool, name: toolName(m, x.tool), app: appOf(m, x.tool), mark: 'taken' }))].sort((a, b) => place(s, a.id) - place(s, b.id) || a.name.localeCompare(b.name));
   };
   const subOf = (s: PaneSource): string => {
     const old = r.old.filter((o) => o.source === s.id);
@@ -200,13 +210,16 @@ const titledName = (name: string): string => (name.includes('-') ? name : name.c
 export interface ToolRow {
   readonly id: string;
   readonly name: string;
+  /** The app whose logo it wears. */
+  readonly app: string;
   readonly from: string;
   /** Taken away Dec 4 by Ada Example. */
   readonly sub?: string;
   readonly mark: PillMark;
   /** Its uses in 30 days; none where nothing counts them. */
   readonly uses?: number;
-  readonly failed?: number;
+  /** How it did in their chats, a day at a time; none where the reader may not see it. */
+  readonly trend?: Trend;
   readonly where: string;
   readonly act?: { readonly give: string } | { readonly take: string } | { readonly signin: true };
 }
@@ -221,7 +234,7 @@ export function toolRows(m: PaneModel, p: PanePerson, page: PersonPage | undefin
   const gives = (id: string): boolean => m.gives && !p.left && !!m.tools.find((t) => t.id === id)?.gives;
   if (isBuilder(agent)) {
     const seen = new Set<string>();
-    return (stack?.from ?? []).flatMap((id) => builderTools(m.reads?.sources.find((s) => s.id === id)).flatMap((t): ToolRow[] => (seen.has(t) ? [] : (seen.add(t), [{ id: t, name: toolName(m, t), from: named(id), mark: 'held', where: 'Where the builder runs' }]))));
+    return (stack?.from ?? []).flatMap((id) => builderTools(m.reads?.sources.find((s) => s.id === id)).flatMap((t): ToolRow[] => (seen.has(t) ? [] : (seen.add(t), [{ id: t, name: toolName(m, t), app: appOf(m, t), from: named(id), mark: 'held', where: 'Where the builder runs' }]))));
   }
   const from = toolFrom(m, p);
   const given = new Map((r?.given ?? []).map((x) => [x.tool, x]));
@@ -234,11 +247,11 @@ export function toolRows(m: PaneModel, p: PanePerson, page: PersonPage | undefin
   return [
     ...m.tools.filter((t) => p.hold[t.id]).map((t): ToolRow => {
       const pill = pillOf(m, p, t.id);
-      const [uses, failed] = p.hold[t.id]!;
+      const [uses] = p.hold[t.id]!;
       const hand = given.get(t.id);
-      return { id: t.id, name: t.name, from: named(from.get(t.id)), ...(hand ? { sub: `Given${press(hand)}` } : skills.has(t.id) ? { sub: 'A skill' } : m.reads?.sources.some((s) => s.live?.includes(t.id)) ? { sub: 'Turned on for chats, at Tools' } : {}), mark: pill.mark, ...(uses === null ? {} : { uses, failed }), where: on(t.id), ...(page?.why[t.id.toLowerCase()] && page.fixes.signin ? { act: { signin: true as const } } : gives(t.id) ? { act: { take: t.id } } : {}) };
+      return { id: t.id, name: t.name, app: t.app, from: named(from.get(t.id)), ...(hand ? { sub: `Given${press(hand)}` } : skills.has(t.id) ? { sub: 'A skill' } : m.reads?.sources.some((s) => s.live?.includes(t.id)) ? { sub: 'Turned on for chats, at Tools' } : {}), mark: pill.mark, ...(uses === null ? {} : { uses, trend: p.trend?.[t.id] ?? [] }), where: on(t.id), ...(page?.why[t.id.toLowerCase()] && page.fixes.signin ? { act: { signin: true as const } } : gives(t.id) ? { act: { take: t.id } } : {}) };
     }),
-    ...(r?.taken ?? []).map((x): ToolRow => ({ id: x.tool, name: toolName(m, x.tool), from: named(m.reads?.sources.find((s) => s.tools.includes(x.tool) && (r!.from.includes(s.id) || s.kind === 'domain'))?.id), sub: `Taken away${press(x)}`, mark: 'taken', where: on(x.tool), ...(gives(x.tool) ? { act: { give: x.tool } } : {}) })),
+    ...(r?.taken ?? []).map((x): ToolRow => ({ id: x.tool, name: toolName(m, x.tool), app: appOf(m, x.tool), from: named(m.reads?.sources.find((s) => s.tools.includes(x.tool) && (r!.from.includes(s.id) || s.kind === 'domain'))?.id), sub: `Taken away${press(x)}`, mark: 'taken', where: on(x.tool), ...(gives(x.tool) ? { act: { give: x.tool } } : {}) })),
   ].sort((a, b) => rank(a.mark) - rank(b.mark) || at(a.id)[0] - at(b.id)[0] || at(a.id)[1] - at(b.id)[1] || a.name.localeCompare(b.name));
 }
 

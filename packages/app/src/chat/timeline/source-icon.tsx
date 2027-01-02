@@ -7,30 +7,22 @@
  * and Orrery wear their marks. One that has none, or does not load, wears a
  * plain one of this app's.
  */
-import { useState, type ComponentType, type ReactNode } from 'react';
-import { homeIcon } from '../../../../hub/src/files/icons.ts';
-import { siteIconPath } from '../../../../hub/src/sites/paths.ts';
-import { siteOfApp, type SourceApp } from '../../../../hub/src/sprout/apps.ts';
+import { useState, type ReactNode } from 'react';
+import type { SourceApp } from '../../../../hub/src/sprout/apps.ts';
 import { FileMark } from '../../kit/file-marks.tsx';
-import { CodeIcon, FileIcon, GlobeIcon, HammerIcon, MailIcon, PeopleIcon, ShieldIcon, WrenchIcon, type GlyphProps } from '../ui/icons.tsx';
+import { Icon } from '../../kit/icon.tsx';
+import { logoOf } from '../../kit/tool-logo.tsx';
 import { cn } from '../ui/cn.ts';
 import type { ShownSource } from './sources.ts';
-
-const MARKS: Readonly<Record<string, string>> = { vantage: '/assets/brand/vantage-mark-color.svg', orrery: '/assets/brand/orrery-mark.svg' };
-/** The glyph of an app that has no logo to show, by what it is for. */
-const PLAIN: Readonly<Record<string, ComponentType<GlyphProps>>> = { web: GlobeIcon, defender: ShieldIcon, directory: PeopleIcon, infra: HammerIcon, mail: MailIcon, files: FileIcon, forge: CodeIcon };
-const isHome = (app: string): app is Parameters<typeof homeIcon>[0] => app === 'outlook' || app === 'teams' || app === 'sharepoint' || app === 'onedrive';
 
 /** The app or the site a source or a step is in. */
 export function AppIcon({ of, size = 16 }: { readonly of: Pick<SourceApp, 'app' | 'site'>; readonly size?: 16 | 20 }) {
   const [missing, setMissing] = useState<string>();
   const box = size === 16 ? 'size-4' : 'size-5';
-  const site = of.site ?? siteOfApp(of.app);
-  const src = isHome(of.app) ? homeIcon(of.app) : site ? siteIconPath(site) : MARKS[of.app];
-  const Plain = PLAIN[of.app] ?? (of.site ? GlobeIcon : WrenchIcon);
+  const { src, plain } = logoOf(of);
   return (
     <span className={cn('grid shrink-0 place-items-center text-muted', box)} aria-hidden="true">
-      {src && src !== missing ? <img src={src} alt="" width={size} height={size} decoding="async" className={cn('block object-contain', box)} onError={() => setMissing(src)} /> : <Plain className={box} />}
+      {src && src !== missing ? <img src={src} alt="" width={size} height={size} decoding="async" className={cn('block object-contain', box)} onError={() => setMissing(src)} /> : <Icon name={plain} className={box} />}
     </span>
   );
 }

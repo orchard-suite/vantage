@@ -1078,9 +1078,10 @@ features:
   status: released
   surfaces:
     api:
+    - POST /api/v1/me/sprout/problems
     - PUT /api/v1/me/sprout/cards/:card
     - POST /api/v1/me/sprout/cards/:card/undo
-    pages: [/settings/sprout, /settings/sprout/reads, /settings/sprout/talk, /settings/sprout/words, /settings/sprout/engine, /settings/sprout/:card]
+    pages: [/settings/sprout, /settings/sprout/reads, /settings/sprout/tools, /settings/sprout/talk, /settings/sprout/words, /settings/sprout/engine, /settings/sprout/:card]
 - id: voice
   title: Writing voices
   domain: sprout
@@ -1742,6 +1743,14 @@ features:
   status: released
   surfaces:
     pages: [/admin/organization]
+- id: admin-desk
+  title: Vantage's own service desk
+  domain: administration
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/admin/pane/tool/:tool/send
+    - PUT /api/v1/admin/reports
 - id: hub-settings
   title: Hub settings
   domain: administration

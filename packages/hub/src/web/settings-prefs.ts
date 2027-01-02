@@ -62,6 +62,8 @@ export interface PrefsModel {
   readonly spaces: readonly { readonly slug: string; readonly name: string }[];
   /** The reader works a service desk, so Vantage opens on the Desk until they pick another page. */
   readonly worksDesk?: true;
+  /** The Desk is their start page until they pick one. */
+  readonly deskFirst?: true;
   /** Up to two of the reader's items, the density sample. */
   readonly sample: readonly PrefsSample[];
   /** The instant the date samples read: the first sample's last change, or now. */
@@ -109,6 +111,7 @@ export function prefsModel(o: {
   readonly theme: ReaderTheme;
   readonly spaces: PrefsModel['spaces'];
   readonly worksDesk?: boolean;
+  readonly deskFirst?: boolean;
   readonly rows: readonly Row[];
   readonly deputies: readonly MyDeputy[];
   readonly today: string;
@@ -137,6 +140,7 @@ export function prefsModel(o: {
     sources: o.sources,
     hubZone: o.hubZone,
     ...(o.worksDesk ? { worksDesk: true as const } : {}),
+    ...(o.deskFirst ? { deskFirst: true as const } : {}),
     zones: [...new Set([...ZONES, ...(z === 'hub' || z === 'device' ? [] : [z])])],
     theme: o.theme,
     spaces: o.spaces,

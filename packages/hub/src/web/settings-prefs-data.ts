@@ -4,6 +4,7 @@
  * Your Sprout's own pages (your-sprout-routes.ts) draw the parts that are
  * Sprout's.
  */
+import { startsAtDesk } from '../service-desk/roster.ts';
 import { worked } from '../service-desk/queue.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -50,8 +51,10 @@ export async function prefsData(ctx: AppContext, p: Principal, org: boolean): Pr
   const sprout = await sproutSettings(ctx.db, p.orgId);
   const email = org ? undefined : (await ctx.dbRead.query<{ email: string | null }>('select email from users where id = $1', [p.userId]))[0]?.email?.toLowerCase();
   const set = email ? sprout.people.get(email) : undefined;
-  const packs = email ? await holding(ctx.config, email) : undefined;
+  // Where the hub runs Sprout, a page of its own says what a person's agent can do (your-tools.ts).
+  const packs = email && !chatsOn(sprout) ? await holding(ctx.config, email) : undefined;
   const machines = org ? [] : (await hostsOf(ctx.db, { orgId: p.orgId, userId: p.userId })).map((h) => h.machine);
-  const view = prefsModel({ worksDesk: !org && (await worked(ctx, p)).length > 0, machines, model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: chatsOn(sprout), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
+  const desks = org ? [] : await worked(ctx, p);
+  const view = prefsModel({ worksDesk: desks.length > 0, deskFirst: startsAtDesk(desks), machines, model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: chatsOn(sprout), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
   return { view, sprout: chatsOn(sprout), desk };
 }

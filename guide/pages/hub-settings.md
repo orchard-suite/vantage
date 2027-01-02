@@ -124,6 +124,16 @@ You see its words, the tools and skills that come with it, who gets it, and who 
 
 You can also ask Sprout: "What does Bob's agent start with?" It answers from the same page, for an admin only.
 
+## Look after what people report {#reports}
+
+When a tool gives somebody trouble, they can press **Tell an admin** on [their own page](view:your-sprout). It becomes a request in a space of its own, **Vantage Administration**. Every Platform admin works there, as on any [service desk](view:service-desk): a new one joins by itself, and leaves when the role ends. You can add others by hand.
+
+![The sheet of one tool, with what was told about it](pictures/one-tool.webp)
+
+- Open a tool in the control room to see what people told you about it, and how its calls went each day.
+- A problem that the control room finds stays there. When somebody should work on it, open the tool and press **Send it to Vantage Administration**.
+- To use another space, open **Hub settings**, then **Notices**, and pick it under **Where problems go**. It must be a shared space with a request list that everyone may ask in.
+
 ## Do what needs an admin
 
 **Needs you** has the worst first. Press the word at the end of a line. It opens the place where you can fix it.
