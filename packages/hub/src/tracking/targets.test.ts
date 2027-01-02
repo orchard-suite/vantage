@@ -86,6 +86,12 @@ describe('working time', () => {
     expect([waits.onAsker, waits.targets[0]!.state, waits.targets[0]!.left / HOUR_MS, waits.targets[0]!.due]).toEqual([true, 'waiting', 3, undefined]);
     expect(on(log([filed, ask, told]), '2026-10-14T10:00').targets[0]).toMatchObject({ state: 'running', left: 2 * HOUR_MS, due: t('2026-10-14T12:00') });
 
+    // The team said it waits for the asker: the clock stands still until the time it set, then runs again with nobody's press, and the asker's word starts it sooner.
+    const hold = ['2026-10-09T16:00', { type: 'next', step: { what: 'wait', at: '2026-10-13T10:00:00Z' } }, bob] as const;
+    expect(on(log([filed, hold]), '2026-10-13T09:30')).toMatchObject({ onAsker: true, targets: [{ state: 'waiting', left: 3 * HOUR_MS }, {}] });
+    expect(on(log([filed, hold]), '2026-10-13T12:00')).toMatchObject({ onAsker: false, targets: [{ state: 'running', left: HOUR_MS }, {}] });
+    expect(on(log([filed, hold, ['2026-10-13T09:00', { type: 'noted', text: 'The blue one' }, asker]]), '2026-10-13T10:00')).toMatchObject({ onAsker: false, targets: [{ state: 'running', left: 2 * HOUR_MS }, {}] });
+
     // A person's private note, an agent's public one, and a public one taken back answer nobody; a person's public word does.
     const note = (at: string, who: string | null, kind: ActorKind, audience?: string) => [at, { type: 'noted', text: 'It ships today', ...(audience ? { audience } : {}) }, who, kind] as const;
     const quiet = [filed, note('2026-10-09T15:10', bob, 'person'), note('2026-10-09T15:20', bob, 'agent', 'public'), note('2026-10-09T15:30', bob, 'person', 'public'), ['2026-10-09T15:31', { type: 'note-retracted', note: 4 }, bob]] as const;

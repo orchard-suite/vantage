@@ -8,6 +8,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
+import { replied, type Then } from '../service-desk/reply.ts';
 import { dayNames } from '../journal/goal-notes.ts';
 import { findReadable, requireAuthorOrAsker, requireMayReply, type Found } from './access.ts';
 import type { Audience, NoteFile } from './audience.ts';
@@ -42,6 +43,8 @@ export interface NoteInput {
   readonly reader?: 'person' | 'agent' | undefined;
   /** People outside the request it is sent to by mail, each by address or by their id here (VAN-3155 point 10): it stays a note for the team. */
   readonly sendTo?: readonly string[] | undefined;
+  /** On a service desk's ticket: what the desk does next, and by when. */
+  readonly then?: Then | undefined;
   /** The journal wrote it from a day that names the item by key. */
   readonly dayOwn?: boolean | undefined;
 }
@@ -90,6 +93,7 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   if (mails.length && files.length) throw badRequest('a note sent by mail carries words alone; leave its files out, or say where they are');
   const names = await namedOthers(ctx.db, p, f.item.workspaceId, t);
   if (input.replyTo !== undefined && input.replaces !== undefined) throw badRequest('a note answers a thread, or takes the place of a note, never both');
+  const beside = await replied(ctx, p, f, { then: input.then, toAsker: audience === 'public' });
   return commit({ ctx, p, key, ...(f.publicly ? { plain: true as const } : {}) }, f.item.id, async (tx, before) => {
     const re = input.replyTo === undefined ? undefined : (await threadOf(tx, f, before!, input.replyTo)).root;
     const old = input.replaces === undefined ? undefined : await replaceable(ctx, tx, p, f, before!, input.replaces);
@@ -99,6 +103,7 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
     const sent = await keepMails(tx, p.orgId, before!.id, mails);
     const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
     const who = audience === undefined ? '' : audience === 'public' ? ', public: whoever reads it in public reads this too' : `, for the team${sent.length ? `, by mail to ${mails.join(', ')}` : ''}`;
-    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(input.reader ? { reader: input.reader } : {}), ...(audience === 'public' ? { audience } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    const after = beside(before!);
+    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}), ...(input.reader ? { reader: input.reader } : {}), ...(audience === 'public' ? { audience } : {}), ...(files.length ? { files } : {}), ...(re !== undefined ? { re } : {}), ...(old !== undefined ? { replaces: old } : {}), ...(names.length ? { names } : {}), ...(sent.length ? { sent } : {}) } }, ...after.events], line: `${re !== undefined ? `answered note ${re}` : 'noted'} on ${before!.key}${old !== undefined ? `, in place of note ${old}` : ''}${said}${from ? `, from ${from}` : ''}${who}${after.said}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }

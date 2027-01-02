@@ -16,6 +16,7 @@ import type { AnswerFor, Waiter } from './wake-shape.ts';
 import type { Grade } from './grade.ts';
 import type { Footing } from './footing.ts';
 import type { Tick } from './criteria.ts';
+import type { StandingStep } from './next-step.ts';
 
 export interface ItemRow {
   readonly id: string;
@@ -31,6 +32,7 @@ export interface ItemRow {
   readonly class: ItemState['class'];
   readonly asker_id: string | null;
   readonly askers: string[];
+  readonly next: StandingStep | null;
   readonly asker_agent: string | null;
   readonly submitted: Submitted | null;
   readonly entered_from: string | null;
@@ -148,6 +150,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     class: row.class,
     askerId: row.asker_id,
     askers: row.askers ?? [],
+    next: row.next ?? null,
     askerAgent: row.asker_agent,
     submitted: row.submitted,
     enteredFrom: row.entered_from,

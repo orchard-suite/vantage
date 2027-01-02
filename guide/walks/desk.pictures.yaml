@@ -15,6 +15,19 @@ pictures:
     size: {width: 390, height: 780}
     of: css body
     headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: desk-ticket
+    at: /w/shop-support/work/SUP-3
+    size: {width: 1300, height: 900}
+    crop: {height: 780}
+    steps: [{type: 'Thank you, Eve. A red light means the lock has failed, so I am sending a new drawer today. Can you use till 4 until it comes?', into: 'css .tk-box textarea'}]
+    marks: [{after: 'css .tk-pills'}, {after: 'css .tk-by >> nth=0'}, {after: 'css .tk-to button >> nth=1'}, {after: 'css .tk-next'}, {after: 'css .tk-card h2 >> nth=0'}]
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: desk-hand
+    at: /w/shop-support/work/SUP-3
+    size: {width: 1300, height: 900}
+    crop: {height: 330}
+    steps: [{press: 'button "Hand it on"'}, {pick: Fay, from: 'css .tk-hand select'}, {type: 'You fixed this till last month', into: 'css .tk-hand input'}]
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
   - name: space-desk
     at: /settings/spaces/shop-support
     size: {width: 1100, height: 2400}

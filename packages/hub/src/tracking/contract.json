@@ -848,6 +848,7 @@
       "sendTo",
       "from",
       "to",
+      "then",
       "replyTo",
       "replaces"
     ]

@@ -25,14 +25,16 @@ You never have to choose. The list is in the right order already, and two people
 
 ### What comes first {#queue}
 
-The ticket that is the longest past its time is at the top. Next is the one that runs out first. The times come from [what your team promised](view:set-up-a-desk#promises), and only working hours count.
+The ticket that is the longest past its time is at the top. Next is the one that runs out first. The times come from [what your team promised](view:set-up-a-desk#promises), and only working hours count. A customer who did not answer you comes after those who wait for you in the next hour.
 
 | It says | What it means |
 |---|---|
 | **First reply in 40 min** | Nobody has answered this person yet. Write to them in this time |
-| **Solve by Tuesday** | You answered. Now it has to be solved by then |
+| **Next word in 2 h** | You owe them a message by then. You said so, or they wrote last |
+| **Ask again now** | You waited for them, and they did not answer. Write again, or call |
+| **Solve by Tuesday** | It has to be solved by then |
 | **Late 2 h** | The time is over by two working hours |
-| **Since Monday** | Nothing is promised, or it waits on the customer |
+| **Since Monday** | A missed call with no time on it |
 
 ### Call back someone you missed {#call-back}
 
@@ -54,6 +56,50 @@ The Desk works on a phone. The next ticket is a big card at the top, and the res
 Members of the space find the same requests in the space, under **Work**. **Incoming** has the new ones, and **Requests** has all of them, in two parts: **Waits on the team** and **Waits on the asker**.
 
 ![The queue of requests, with the time left on each](pictures/request-queue.webp)
+
+## Answer a ticket {#answer-a-ticket}
+
+Press **Take the next one**, or **Open** on a row. You see what was said, oldest first. The box for your answer is right under it.
+
+![A ticket, with its parts numbered](pictures/desk-ticket.webp)
+
+1. How urgent it is, and when you owe the next message.
+2. What was said. Yours are blue.
+3. Who reads your words: the customer, or only your team.
+4. What happens next. Every answer ends with one of these.
+5. What your desk does when the customer stops answering.
+
+### Say what happens next {#what-next}
+
+1. Write your answer.
+2. Beside **Then**, pick one.
+3. Press **Send**.
+
+| You pick | What happens |
+|---|---|
+| **I write again** and a time | The ticket stays yours, and stands in your list by that time. Press it again to pick another time |
+| **Wait for** and their name | The ticket leaves your list, and your clock stands still. It comes back when they write, or on the day it says |
+| **Solved** | The ticket closes, and your words tell them how |
+
+So no ticket is forgotten: each one says what comes next, who does it, and when. If you answer some other way, such as by email, the ticket takes your desk's usual time.
+
+Did nobody have the ticket? It is yours once you answer it.
+
+A **Note for the team** changes nothing, unless you pick what happens next.
+
+### Hand it on {#hand-it-on}
+
+Is it better with someone else, or with another desk?
+
+1. Press **Hand it on**.
+2. Pick the person or the desk.
+3. Say why, in one line. They read it first.
+
+![Handing a ticket to a colleague, with the reason](pictures/desk-hand.webp)
+
+### Everything else {#everything-else}
+
+The three dots open **Everything about this ticket**: its history, its owner, its links, and the choices below.
 
 ## Answer a request
 
