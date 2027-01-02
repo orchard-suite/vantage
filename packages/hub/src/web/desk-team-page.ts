@@ -111,7 +111,7 @@ export const DESK_TEAM_CSS = `
 .dt-has li>:first-child{flex:1 1 220px;min-width:0;color:var(--ink);font-size:var(--fs-m);font-weight:var(--w-medium);text-decoration:none;overflow-wrap:anywhere}
 .dt-has li>a:first-child:hover{text-decoration:underline;text-underline-offset:3px}
 .dt-has .field{width:auto;max-width:240px}
-.dt-panel form>.dt-acts{margin-top:8px}
+.dt-panel form>.dt-acts{margin:8px 0 4px}
 .dt-acts{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
 .dt-acts label{display:flex;flex-direction:column;gap:4px;color:var(--ink2);font-size:var(--fs-s)}
 .dt-acts .field{width:auto;min-width:180px}

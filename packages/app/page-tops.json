@@ -93,14 +93,30 @@
       "on": "gus",
       "view": "service-desk",
       "for": "the next ticket, and the ones after it",
-      "at": ".qd-list, .qd-first"
+      "at": ".qd-list, .qd-first",
+      "wide": {
+        "above": 3,
+        "starts": "missed call from"
+      },
+      "phone": {
+        "above": 0,
+        "starts": "late missed call"
+      }
     },
     {
       "path": "/desk/team",
       "on": "hal",
       "view": "desk-team",
       "for": "who is there, and what each has",
-      "at": ".dt-list, .dt-card"
+      "at": ".dt-list, .dt-card",
+      "wide": {
+        "above": 2,
+        "starts": "right now to"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "fa fay free"
+      }
     },
     {
       "path": "/playbook/shop-support",

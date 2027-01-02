@@ -66,10 +66,10 @@ const TICKETS: readonly Filed[] = [
   { by: 'dee', title: 'The gift card page is slow', body: 'It takes a minute to open.', type: 'problem', ago: DAY, has: 'gus', said: 'Which store are you in when it is slow?', then: { what: 'wait', hours: 30 } },
   { by: 'bob', title: 'Move the returns desk to the front till', body: 'People wait in two lines now.', type: 'change', ago: 2 * DAY, has: 'gus', said: 'Yes, we can move it.', asks: { header: 'Which till takes the returns?', why: 'Two tills stand at the front.', question: 'Which till should take the returns?' } },
   { by: 'dee', title: 'A clerk cannot see the stock page', body: 'It says the page is not for them.', type: 'question', ago: 2 * DAY + 60, has: 'fay', said: 'I can open it for them.', asks: { header: 'Who is the clerk?', why: 'I open the page for one person at a time.', question: 'What is the email address of the clerk?' } },
-  { by: 'bob', title: 'The stock count is one short', body: 'Every night it says one less than we have.', type: 'problem', ago: DAY + 200, has: 'sam', said: 'I see it too. I will look at what changed.', then: { what: 'write', hours: 5 } },
-  { by: 'eve', title: 'Our logo is missing on receipts', body: 'It left after the update.', type: 'problem', ago: 2 * DAY + 90, has: 'sam', said: 'Can you send me the logo you want?', then: { what: 'wait', hours: 28 } },
   { by: 'eve', title: 'The receipt printer is out of ink', body: 'The last receipts are too light to read.', type: 'problem', ago: 2 * DAY, has: 'gus', solved: { note: 'A new ribbon came this morning, and the receipts are dark again.', yes: true } },
   { by: 'dee', title: 'The back door scanner beeps all day', body: 'It beeps each time someone walks by.', type: 'problem', ago: 2 * DAY, has: 'fay', solved: { note: 'I turned it away from the hall, so it only sees the door.' } },
+  { by: 'bob', title: 'The stock count is one short', body: 'Every night it says one less than we have.', type: 'problem', ago: DAY + 200, has: 'sam', said: 'I see it too. I will look at what changed.', then: { what: 'write', hours: 5 } },
+  { by: 'eve', title: 'Our logo is missing on receipts', body: 'It left after the update.', type: 'problem', ago: 2 * DAY + 90, has: 'sam', said: 'Can you send me the logo you want?', then: { what: 'wait', hours: 28 } },
 ];
 
 /** How long ago the desk was set up. What changed since is still news. */

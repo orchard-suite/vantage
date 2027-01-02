@@ -41,7 +41,7 @@ pictures:
     of: 'css #sp-desk'
     pad: 8
   # Who works the desk now, as its manager sees it
-  - {name: team-page, at: /desk/team, size: {width: 1300, height: 1100}, crop: {height: 560}, steps: [{see: 'css .dt-bars', within: 20}], marks: [{after: 'css .dt-is >> nth=1'}, {before: 'css th.n >> nth=0'}, {before: 'css th.n >> nth=2'}, {after: 'css #team-nobody small'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
+  - {name: team-page, at: /desk/team, size: {width: 1300, height: 1100}, crop: {height: 560}, steps: [{see: 'css .dt-bars', within: 20}], marks: [{after: 'css .dt-is >> nth=1'}, {before: 'css th.n >> nth=0'}, {after: 'css th.n >> nth=4'}, {after: 'css #team-nobody small'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
   - {name: team-give, at: /desk/team, size: {width: 1300, height: 1300}, of: 'css .dt-open .dt-panel', pad: 14, steps: [{see: 'css .dt-bars', within: 20}, {press: 'css #team-nobody button'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
   - {name: team-cover, at: /desk/team, size: {width: 1300, height: 1300}, of: 'css .dt-open .dt-panel', pad: 14, steps: [{see: 'css .dt-bars', within: 20}, {press: 'css tr:has-text("Nobody covers") button'}, {pick: Gus, from: 'css select[name=cover]'}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
   - {name: team-calls, at: /desk/team, size: {width: 1300, height: 1300}, of: 'css .dt-card:has(.dt-bars)', pad: 14, steps: [{see: 'css .dt-bars', within: 20}], headers: {x-forwarded-user: hal, x-forwarded-email: hal@example.com, cookie: vt_pass=1}}
