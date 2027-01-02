@@ -36,6 +36,7 @@ import { beganOf, endedOf } from './began.ts';
 import { beatClaims } from './store.ts';
 import { meterFiled, meterRun, metered, sittingSince } from './meter.ts';
 import { bandOf, bandText } from './size-scale.ts';
+import { usualSizes, usualText } from './sizes.ts';
 import { handedText, handoutGos } from './go-handout.ts';
 import { giveWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
 
@@ -81,6 +82,8 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   }
   // The run that takes an item reads what the work it waited on left for it (VAN-3211); read before the write's transaction opens.
   const builtLines = await builtOn(ctx, p, f.item);
+  // An estimate is answered with what its size took before, so the next one is nearer (VAN-3174).
+  const usual = banded ? usualText(banded, await usualSizes(ctx, p, { id: f.kind.id, definition: f.kind.definition })) : '';
   const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
@@ -122,7 +125,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const card = mine ? '' : await resumeCard(tx, s.id, run);
     const built = mine ? '' : builtLines.map((b) => `\nBuilt on ${b}`).join('');
     const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
-    return { events, line: `${s.key} is claimed by you ${term}${resized ? `; sized ${bandText(banded)}, from your estimate` : ''}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its handout (runs/${actor.run})` : ''}${card}${built}`, key: s.key, named };
+    return { events, line: `${s.key} is claimed by you ${term}${resized ? `; sized ${bandText(banded)}, from your estimate` : ''}${usual ? `; ${usual}` : ''}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its handout (runs/${actor.run})` : ''}${card}${built}`, key: s.key, named };
   });
   if (answer.status === 'repeat' || !actor.run) return answer;
   if (walk.kind === 'open') {

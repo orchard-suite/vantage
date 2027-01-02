@@ -25,6 +25,7 @@ import { restsOnEvents } from '../sources/mirror-heard.ts';
 import { dayOf } from '../day.ts';
 import { waitingOutboxes } from '../events/outbox.ts';
 import { dueRoutines } from '../tracking/routine-fire.ts';
+import { timeOrgs, workTimesKey } from '../tracking/work-time.ts';
 import { dueRules, pruneRuns, ruleOrgs } from '../tracking/rule-pass.ts';
 import { rulesKey } from '../tracking/rules.ts';
 import { dueInstalls } from '../jobs/fire.ts';
@@ -137,6 +138,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (cronMatches(NET_CRON, at)) for (const orgId of await shipOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'ship-waits', payload: {}, dedupeKey: `ship-waits:${orgId}` });
   // What the AI gateway counted that no agent reported, kept beside what they did (VAN-3081).
   if (cronMatches(NET_CRON, at)) for (const orgId of await gatewayOrgs(ctx)) await enqueue(ctx.db, { orgId, kind: 'gateway-read', payload: {}, dedupeKey: `gateway-read:${orgId}` });
+  // How long agents worked on what was finished since the last look (VAN-3124).
+  if (cronMatches(NET_CRON, at)) for (const orgId of await timeOrgs(ctx)) await enqueue(ctx.db, { orgId, kind: 'work-times', payload: {}, dedupeKey: workTimesKey(orgId) });
   // How long a new person's own words are (VAN-2038), and everybody's on a hub that never counted them.
   if (cronMatches(NET_CRON, at)) for (const orgId of await uncountedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'own-words', payload: {}, dedupeKey: `own-words:org:${orgId}` });
   // Whose tools moved with a change of team in the directory (VAN-5048).

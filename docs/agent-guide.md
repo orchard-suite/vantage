@@ -14172,8 +14172,10 @@ anyone for an estimate.
   the items done in each week, empty weeks too. Both are measured over
   the last 90 days, or since the organization first tracked work when
   that is sooner, per type, per owner, and per agent (an item counts for
-  every agent that claimed it), with the 50th and 85th percentiles. Read a
-  type's flow, by owner and agent: `vantage_outline PLAN#flow`.
+  every agent that claimed it), with the 50th and 85th percentiles. An
+  item copied from another tracker counts from that tracker's own
+  history, when the work began and ended there, over the whole 90 days,
+  and never from the day it was copied. Read a type's flow, by owner and agent: `vantage_outline PLAN#flow`.
 - **Sizes are bands of agent time** (VAN-3174). Every type on the agent
   path sizes on one scale, the same on every hub: `XS` under 5 minutes,
   `S` 5 to 15, `M` 15 to 45, `L` 45 minutes to 2 hours, `XL` 2 to 6
@@ -14186,19 +14188,24 @@ anyone for an estimate.
   as their bands (`small` is `S`, `medium` `M`, `large` `L`), in a write
   and in a query alike. Work people do by hand keeps the sizes its type
   names, set by its owner.
-- **Sizes against runs.** Each run record (`finish`) counts on the item.
-  `vantage_outline SW#sizes` reads, for each size of the type, how many
-  items finished in the last 90 days with a run record, how many took
-  more than one run and the median, the agent time they took (the
-  median and 85th percentile of each item's runs' `seconds` summed,
-  over items whose every record gave seconds), their clock time apart
-  (the time from a claim to its record, where a record gave none, waits
-  included), and the open items already past one. Where the estate runs a
-  meter, the hub fills `seconds` from it as the run finishes: the
-  minutes the run used tokens since its work on the item began (its
-  last finish, its start, or the `began` its claim gave, whichever is
-  latest), so a test suite or a person awaited is not counted. Work filed
-  after it was done counts from its `began` to its `ended`. Read it before you size new work.
+- **Sizes against runs.** `vantage_outline SW#sizes` reads, for each
+  size of the type, how many items runs finished in the last 90 days,
+  how many took more than one run and the median, the agent time they
+  took (the median and 85th percentile), their clock time apart (from a
+  claim to its run record, waits included, where nothing says the agent
+  time), and the open items already past one. Where the estate runs a
+  meter, the hub works out each item's agent time some minutes after it
+  is done, however it closed: by a `finish`, by a commit, or from a chat.
+  A run's commits and finishes mark what it worked on: the minutes it
+  used tokens up to a commit go to the items that commit names, in equal
+  parts when it names several, so name the item in each commit. A test
+  suite or a person awaited is not counted, and an item one of whose runs
+  the meter does not know has no agent time rather than a short one. Work
+  filed after it was done counts from its `began` to its `ended`. You
+  need not go and read it: a type's outline, its `#labels`, and the
+  answer to a write or a claim that sets a size say what that size
+  usually took here, and when that falls in another band, which one.
+  Size by those, never by a guess.
   That agent time is the estimate (VAN-3124): when you size work, or
   someone asks how long it will take, quote the measured time for its
   size, in agent clock time. With no measure for a size, say so and
@@ -14207,7 +14214,7 @@ anyone for an estimate.
   When you told a person an estimate, send its agent work, without
   the waits, with your claim, in minutes (`"claim": true, "estimate":
   45`). The hub keeps it on the claim and scores it against the
-  minutes the agent worked, or the clock where no record gave them: `#sizes` reads,
+  minutes the agent worked, or the clock where they are not known: `#sizes` reads,
   per size, how many items were scored and the median of estimate over
   real time, and the insight `estimate-high` flags a type whose
   estimates ran more than twice the real time over 5 items or more.
@@ -14241,7 +14248,14 @@ anyone for an estimate.
   zero. An item under way
   draws only from the cycle times longer than its age. A parent finishes
   with its last part, each part at its own team's pace, and its
-  `#forecast` lists the teams with what each one's rests on. An open outside ticket it waits on has no known
+  `#forecast` lists the teams with what each one's rests on. Epics gain
+  parts while they are built, so each trial also grows the parent as a
+  past epic like it grew from the same age: by the same share of its
+  parts, over the same days. It learns from the team's own epics of that
+  type when five or more are known, else from the type's, else from all
+  the hub's own work, or for a copied epic all copied work. The forecast
+  says what it counted (`from its 7 open parts, and about 5 more
+  likely`). An epic's date is later for it, and holds. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`
   line says the range and where it came from; `vantage_read SW-12#forecast`
   says its lane and what it waits on. Every step before it, across
@@ -14251,8 +14265,8 @@ anyone for an estimate.
   toward the milestone began, from the events up to then, and judges it
   once its 85 percent day has passed. `#forecast` says `forecasts like
   this held their 85 percent day 17 of 20 times`, over the last 90 days,
-  for that scope and type, with work that has parts counted apart from
-  single pieces; the card's line says it short. Under 70 in 100 it says `too rarely` and names why where the events show it: work added
+  for that scope and type, with work that had parts when it was forecast
+  counted apart from single pieces; the card's line says it short. Under 70 in 100 it says `too rarely` and names why where the events show it: work added
   after the forecast, or a wait that ended later than its own forecast
   said. Before you promise a date that holds too rarely, say so. With
   fewer than five judged, it says there are too few.

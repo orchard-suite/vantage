@@ -8138,11 +8138,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
   over 90 days, or since the organization first tracked work when that
-  is sooner, with the 50th and 85th percentiles. Each open work item
+  is sooner, with the 50th and 85th percentiles; an item copied from
+  another tracker moves at that tracker's own times, from its kept history
+  (`forecast/moves.ts`). Each open work item
   and milestone gets a forecast range by Monte Carlo over those cycle
   times, its own team's first (VAN-3050): each part of a parent draws
   from the scope that owns it, a team with too little history counts on
   the hours a week it states, and the parent says which teams have none.
+  A parent also grows in each trial as a past epic like it grew from the
+  same age (`forecast/growth.ts`), since work is added while an epic is
+  built.
   It weighs `waits-on` chains, parts, and each lane (stated
   capacity where the estate gives it, else measured; a measured lane
   finishes no faster than its measured pace). A milestone whose
@@ -8154,7 +8159,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or read computes it while one from this release is kept. Forecasts
   never write an item's dates. Agents read them at
   `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`, and what
-  each size took in run records at `<KIND>#sizes` (VAN-0007). A part of a
+  each size took at `<KIND>#sizes` (VAN-0007). A worker job, `work-times`,
+  asks the estate's meter how long agents worked on each finished item
+  (VAN-3124), splits a run's time by its commits and finishes
+  (`tracking/work-time.ts`), and keeps it in `item_times`, which may be
+  thrown away and is worked out again for the last 90 days; a hosted
+  conversation is timed by its own events. A part of a
   stamped plan forecasts first from its step's earlier runs: its line of
   same-kind `came-from` copies, three or more finished in the last 365
   days; `<key>#steps` and a starter's page show each step's runs; the
@@ -8163,8 +8173,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   85 percent day held (VAN-3055): the job plays the forecast of each item
   and milestone again as of the moment work on it began, from the events
   up to then (`forecast/replay.ts`), and judges it the day after its 85
-  percent day, per scope and kind, with work that has parts apart from
-  single pieces, over 90 days (`forecast/holds.ts`).
+  percent day, per scope and kind, with work that had parts when it was
+  forecast apart from single pieces, over 90 days (`forecast/holds.ts`).
   One that holds under 70 times in 100 says so, and names how many misses
   had work added after or waited on late work. The played rows
   (`forecast_replays`) may be thrown away; the job makes them again.
