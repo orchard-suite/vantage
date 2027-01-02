@@ -460,7 +460,8 @@ function eventFits(o: Fields): boolean {
   }
 }
 
-const KNOWN: ReadonlySet<string> = new Set<HostEventKind>(['turn.started', 'text', 'thinking', 'tool.started', 'tool.ended', 'todos', 'asked', 'turn.ended', 'steered', 'session.ended', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits', 'pushed']);
+/** Every kind this hub knows, each once: the type refuses one left out. */
+const KNOWN: Readonly<Record<HostEventKind, true>> = { 'turn.started': true, text: true, thinking: true, 'tool.started': true, 'tool.ended': true, todos: true, asked: true, 'turn.grew': true, 'turn.ended': true, steered: true, 'session.ended': true, suggestion: true, 'task.started': true, 'task.ended': true, compacted: true, limits: true, pushed: true };
 
 function replyFits(o: Fields): boolean {
   if (!str(o, 're')) return false;
@@ -497,7 +498,7 @@ export function parseFromHost(line: string): FromHost | undefined {
   const e = o['event'];
   if (eventFits(e)) return o as unknown as EventFrame;
   // A kind this side does not know is a newer host's: its place is kept, and nothing else. A known kind that does not fit is no frame.
-  if (filled(e, 'kind') && !KNOWN.has(String(e['kind']))) return { conversation: String(o['conversation']), n: o['n'] as number, event: { kind: 'passed', was: String(e['kind']) } };
+  if (filled(e, 'kind') && !Object.hasOwn(KNOWN, String(e['kind']))) return { conversation: String(o['conversation']), n: o['n'] as number, event: { kind: 'passed', was: String(e['kind']) } };
   return undefined;
 }
 
