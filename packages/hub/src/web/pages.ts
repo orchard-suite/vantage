@@ -283,8 +283,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (!p) throw unauthorized();
     const ref = c.req.param('ref');
     const { row, workspace: wsSlug } = await requireDecision(ctx, p, ref, 'viewer');
-    // A record is read from the workspace that holds its registry; an old or hand-made link is sent there.
-    if (wsSlug !== c.req.param('workspace') || ref !== refOf(row)) return c.redirect(recordUrl(wsSlug, refOf(row)));
+    // A record is read from the workspace that holds its registry; an old or hand-made link is sent there, with the view and the search it asked for.
+    if (wsSlug !== c.req.param('workspace') || ref !== refOf(row)) return c.redirect(`${recordUrl(wsSlug, refOf(row))}${new URL(c.req.url).search}`);
     // Its owner may read it from a workspace they cannot open (VAN-3073); the page then frames it as that workspace, to read.
     const workspace = await requireWorkspace(ctx.db, p, wsSlug, 'viewer').catch(async (err: unknown) => {
       const ws = err instanceof HttpError && (err.status === 404 || err.status === 403) ? await workspaceBySlug(ctx.db, p.orgId, wsSlug) : undefined;
