@@ -104,7 +104,7 @@ export function moverOf(m: MoverInput): Mover {
     case 'holder':
       return workerOf(item, m.claimedAt) ?? (item.holders[0] ? { kind: 'person', who: item.holders[0], since } : ownerMover(item.owner, since));
     case 'agents':
-      return workerOf(item, m.claimedAt) ?? agentsMover(item.owner, since);
+      return workerOf(item, m.claimedAt) ?? (turn.job && !item.owner ? { kind: 'queue', who: HUB_QUEUE, since } : agentsMover(item.owner, since));
     case 'waits':
     case 'proof':
       return { kind: 'queue', who: HUB_QUEUE, since };

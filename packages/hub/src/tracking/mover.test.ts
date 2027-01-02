@@ -185,4 +185,10 @@ describe('who moves next', () => {
     expect(moverOf({ item, go, turn: { whose: 'waits', text: 'the steps it waits on', ruled: 'order-asks-nothing' } })).toMatchObject({ kind: 'queue', who: HUB_QUEUE });
     expect(moverOf({ item, go, turn: asked })).toMatchObject({ kind: 'person', who: 'u1' });
   });
+
+  test('a request on a service desk is nobody\'s, a fault, while the triage job reads it', () => {
+    const item = { owner: null, stateSince: '2026-12-01T00:00:00.000Z', questions: [], labels: {}, holders: [] } as unknown as ItemState;
+    expect(moverOf({ item, turn: { whose: 'agents', job: true, text: 'the triage agent' } })).toMatchObject({ kind: 'queue', who: HUB_QUEUE });
+    expect(moverOf({ item, turn: { whose: 'agents', text: 'the agents acting for nobody' } })).toMatchObject({ kind: 'nobody', fault: 'unowned' });
+  });
 });
