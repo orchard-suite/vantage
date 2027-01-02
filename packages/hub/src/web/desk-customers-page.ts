@@ -55,7 +55,7 @@ export function deskCustomersRoutes(ctx: AppContext): Hono<HubEnv> {
     if (k?.is === 'thing') return c.redirect(customerHref(key));
     if (!(await worked(ctx, p)).length) throw new HttpError(404, NO_DESK);
     const label = k?.is === 'person' ? (await ownerLabels(ctx.dbRead, [{ kind: 'user', id: k.id }])).get(`user:${k.id}`) : undefined;
-    const name = label ? nameOf(label) : k?.is === 'number' ? numberText(k.id) : undefined;
+    const name = label ? nameOf(label) : k?.is === 'number' ? numberText(k.id) : k?.is === 'address' ? k.id : undefined;
     if (!name) throw new HttpError(404, 'There is no such customer, or they never asked your desk for anything.');
     const { tabs } = await deskTabs(ctx, p, 'customers');
     return sendPage(ctx, c, { title: name, place: { kind: 'service-desk' }, crumbs: [{ label: 'Desk', href: '/desk' }, { label: 'Customers', href: CUSTOMERS_PAGE }, { label: name }], view: { kind: 'desk-customer', tabs, key, name } });

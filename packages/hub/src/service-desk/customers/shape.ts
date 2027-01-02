@@ -12,17 +12,20 @@ export interface Customer {
   readonly name: string;
 }
 
-/** Whoever asked and is in no catalog, and a number nobody knows. No kind of a catalog holds a hyphen, so neither is ever taken for a thing of one. */
+/** Whoever asked and is in no catalog, and a number or a mail address nobody knows. No kind of a catalog holds a hyphen, so none is ever taken for a thing of one. */
 const PERSON = 'hub-user:';
 const NUMBER = 'phone-number:';
+const ADDRESS = 'mail-address:';
 
 export const personKey = (userId: string): string => `${PERSON}${userId}`;
 export const numberKey = (number: string): string => `${NUMBER}${number}`;
+export const addressKey = (address: string): string => `${ADDRESS}${address}`;
 
 /** What a customer's key names. */
-export function keyOf(key: string): { readonly is: 'person' | 'number'; readonly id: string } | { readonly is: 'thing'; readonly kind: string; readonly key: string } | undefined {
+export function keyOf(key: string): { readonly is: 'person' | 'number' | 'address'; readonly id: string } | { readonly is: 'thing'; readonly kind: string; readonly key: string } | undefined {
   if (key.startsWith(PERSON)) return { is: 'person', id: key.slice(PERSON.length) };
   if (key.startsWith(NUMBER)) return { is: 'number', id: key.slice(NUMBER.length) };
+  if (key.startsWith(ADDRESS)) return { is: 'address', id: key.slice(ADDRESS.length) };
   const thing = thingOf(`:${key}`);
   return thing ? { is: 'thing', ...thing } : undefined;
 }

@@ -8,7 +8,7 @@ import type { AppContext } from '../../context.ts';
 import { normalAddress } from '../../auth/address.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { sha256 } from '../../crypto.ts';
-import { firstName, numberAt, refsAt, some, textAt, textsAt, thingAt, thingsOf, type Filter, type Ref, type Thing } from '../../day/calls/catalog.ts';
+import { between, firstName, numberAt, refsAt, some, textAt, textsAt, thingAt, thingsOf, type Filter, type Ref, type Thing } from '../../day/calls/catalog.ts';
 import { dayCalls, type DayCalls } from '../../day/calls/setting.ts';
 import { numberText } from '../../day/phone.ts';
 import { callerRelations, customerOf } from '../../day/sources/calls.ts';
@@ -18,16 +18,16 @@ import { bareSubject } from '../../tracking/mail-thread.ts';
 import { asThey, readerFor, type Reader } from '../../widgets/panel/orrery.ts';
 import { itemHref } from '../../web/item-href.ts';
 import { namesFor } from '../../web/people.ts';
-import { deskMail } from '../mail-setting.ts';
+import { deskMail, fromCustomers, type DeskMailSetting } from '../mail-setting.ts';
 import { boxesOf } from '../mail.ts';
-import { between, whoIs } from '../numbers/catalog.ts';
+import { whoIs } from '../numbers/catalog.ts';
 import { listed } from '../playbook/words.ts';
 import { staffOf, type MyDesk } from '../roster.ts';
 import { byOwed, whenSaid } from '../rows.ts';
 import { talkOn } from '../step.ts';
 import { LONGEST_CALL_MS } from '../team-calls.ts';
 import { againSince, namedTouches, openNow, rungBack, type Touch } from './book.ts';
-import { wroteBack, wroteTo } from './known.ts';
+import { addressesOf, usersAt, wroteBack, wroteTo } from './known.ts';
 import { keyOf, type CustomerStory, type Moment, type TicketCustomer } from './shape.ts';
 import { customersOf } from './whose.ts';
 
@@ -66,10 +66,6 @@ const ticketsAbout = (ctx: AppContext, orgId: string, desks: readonly string[], 
     [orgId, [...desks], [...users], about],
   );
 
-/** The people of the hub who write from these addresses. */
-const usersAt = async (ctx: AppContext, orgId: string, addresses: readonly string[]): Promise<readonly string[]> =>
-  addresses.length ? (await ctx.dbRead.query<{ id: string }>('select distinct user_id as id from person_addresses where org_id = $1 and lower(address) = any($2::text[])', [orgId, [...addresses]])).map((r) => r.id) : [];
-
 /** What the catalog holds between one customer and the desk. */
 interface Held {
   readonly name: string;
@@ -91,6 +87,19 @@ async function ticketed(ctx: AppContext, orgId: string, mails: readonly Thing[])
   return new Set(hashed.flatMap(([h, key]) => (taken.has(h) ? [key] : [])));
 }
 
+/** The mail one way between someone and these mailboxes since a moment. */
+const mailIn = (r: Reader, m: DeskMailSetting, mailboxes: readonly string[], from: number, now: number, direction: 'inbound' | 'outbound', ...more: readonly Filter[]): Promise<readonly Thing[]> =>
+  between(r, m.mail, 'received_at', from, now, { filter: [{ field: 'direction', op: 'eq', value: direction }, some(...mailboxes.map((a) => ({ field: 'mailboxes', op: 'contains', value: a }))), ...more], fields: ['message_id', 'received_at', 'direction', 'sender', 'outside', 'mailboxes', 'subject'], relations: [m.customer.relation, ...(m.contact ? [m.contact] : [])] });
+
+const sentTo = (addresses: readonly string[]): Filter => some(...addresses.slice(0, ASKED).map((a) => ({ field: 'outside', op: 'contains', value: a })));
+
+/** The mail between these desks and someone the catalog cannot name, by the addresses they write from. */
+async function mailWith(ctx: AppContext, r: Reader | undefined, addresses: readonly string[], mailboxes: readonly string[], from: number, now: number): Promise<readonly Thing[]> {
+  const m = deskMail(ctx.config);
+  if (!r || !m?.unnamed || !addresses.length || !mailboxes.length) return [];
+  return (await Promise.all([mailIn(r, m, mailboxes, from, now, 'inbound', some(...addresses.slice(0, ASKED).map((a) => ({ field: 'sender', op: 'eq', value: a }))), fromCustomers(m)), mailIn(r, m, mailboxes, from, now, 'outbound', sentTo(addresses))])).flat();
+}
+
 /** What the catalog says of a customer since a moment: their name, their calls, and the mail between them and these desks. */
 async function heldOf(ctx: AppContext, r: Reader, thing: { readonly kind: string; readonly key: string }, mailboxes: readonly string[], from: number, now: number): Promise<Held> {
   const [s, m] = [dayCalls(ctx.config), deskMail(ctx.config)];
@@ -98,16 +107,14 @@ async function heldOf(ctx: AppContext, r: Reader, thing: { readonly kind: string
   const to = (relation: string): Filter => ({ relation, target });
   const called = s?.customer.kind === thing.kind ? s : undefined;
   const mailed = m?.customer.kind === thing.kind && mailboxes.length ? m : undefined;
-  const ours = some(...mailboxes.map((a) => ({ field: 'mailboxes', op: 'contains', value: a })));
-  const read = (direction: string, ...more: readonly Filter[]): Promise<readonly Thing[]> => (mailed ? between(r, mailed.mail, 'received_at', from, now, { filter: [{ field: 'direction', op: 'eq', value: direction }, ours, ...more], fields: ['message_id', 'received_at', 'direction', 'sender', 'outside', 'mailboxes', 'subject'], relations: [mailed.customer.relation, ...(mailed.contact ? [mailed.contact] : [])] }) : Promise.resolve([]));
   const [it, people, calls, came] = await Promise.all([
     thingAt(r, thing.kind, thing.key),
     called?.contact ? asThey(() => thingsOf(r, called.contact!.kind, { filter: to(called.contact!.customer), fields: ['emails'], relations: [] }), NONE) : NONE,
     called ? callsTo(r, called, some(to(called.customer.relation), ...(called.customer.said ? [to(called.customer.said)] : [])), from, now) : [],
-    mailed ? read('inbound', to(mailed.customer.relation), ...(mailed.filter ? [mailed.filter] : [])) : [],
+    mailed ? mailIn(r, mailed, mailboxes, from, now, 'inbound', to(mailed.customer.relation), ...(mailed.filter ? [mailed.filter] : [])) : [],
   ]);
   const addresses = [...new Set([...people.things.flatMap((t) => textsAt(t, 'emails')), ...came.flatMap((t) => textAt(t, 'sender') ?? [])].flatMap((a) => normalAddress(a) ?? []))];
-  const sent = mailed && addresses.length ? await read('outbound', some(...addresses.slice(0, ASKED).map((a) => ({ field: 'outside', op: 'contains', value: a })))) : [];
+  const sent = mailed && addresses.length ? await mailIn(r, mailed, mailboxes, from, now, 'outbound', sentTo(addresses)) : [];
   const names = new Map(people.things.flatMap((t) => textsAt(t, 'emails').flatMap((a) => { const n = firstName({ blueprint: t.blueprint, key: t.key, title: t.title }); const mail = normalAddress(a); return n && mail ? [[mail, n] as const] : []; })));
   // A customer a person said wins over the one the catalog worked out.
   return { name: it.title ?? it.key, calls: called ? calls.filter((t) => { const c = customerOf(t, called); return c?.blueprint === thing.kind && c.key === thing.key; }) : [], mails: [...came, ...sent], addresses, names };
@@ -133,13 +140,14 @@ export async function customerStory(ctx: AppContext, p: Principal, desks: readon
   if (k.is !== 'person' && !r) return undefined;
   const [open, staff, boxes] = await Promise.all([openNow(ctx, p, desks, now), staffOf(ctx.dbRead, ids), boxesOf(ctx, desks)]);
   const mailboxes = [...new Set([...staff.flatMap((w) => w.addresses), ...boxes.keys()])];
+  const addresses = k.is === 'address' ? [k.id] : k.is === 'person' ? (await addressesOf(ctx, [k.id])).map((a) => a.address) : [];
   const held: Held =
-    k.is === 'thing' ? await heldOf(ctx, r!, k, mailboxes, from, now) : { name: k.is === 'number' ? numberText(k.id) : '', calls: k.is === 'number' && s ? (await callsTo(r!, s, { field: 'caller_number', op: 'eq', value: k.id }, from, now)).filter((t) => !customerOf(t, s)) : [], mails: [], addresses: [], names: new Map() };
-  const users = k.is === 'person' ? [k.id] : await usersAt(ctx, p.orgId, held.addresses);
+    k.is === 'thing' ? await heldOf(ctx, r!, k, mailboxes, from, now) : { name: k.is === 'number' ? numberText(k.id) : k.is === 'address' ? k.id : '', calls: k.is === 'number' && s ? (await callsTo(r!, s, { field: 'caller_number', op: 'eq', value: k.id }, from, now)).filter((t) => !customerOf(t, s)) : [], mails: await mailWith(ctx, r, addresses, mailboxes, from, now), addresses, names: new Map() };
+  const users = k.is === 'person' ? [k.id] : [...new Set((await usersAt(ctx, p.orgId, held.addresses)).map((u) => u.id))];
   const found = users.length || k.is === 'thing' ? await ticketsAbout(ctx, p.orgId, ids, k.is === 'thing' ? aboutThing(k) : null, users) : [];
   const [whose, wrote, done] = await Promise.all([k.is === 'thing' ? customersOf(ctx, p, found.map((t) => ({ id: t.id, askerId: t.asker_id, ...(t.about ? { about: t.about } : {}) })), { byAddress: new Map(), byKey: new Map([[key, { key, name: held.name }]]) }) : undefined, held.calls.length ? wroteTo(ctx, r!, ids, from) : undefined, ticketed(ctx, p.orgId, held.mails)]);
   const tickets = found.filter((t) => !whose || whose.get(t.id)?.key === key);
-  if (k.is !== 'thing' && !tickets.length && !held.calls.length) return undefined;
+  if (k.is !== 'thing' && !tickets.length && !held.calls.length && !held.mails.length) return undefined;
   const people = [...new Set([...tickets.flatMap((t) => [t.asker_id, t.closed_by, t.owner_kind === 'user' ? t.owner_id : null]), ...staff.map((w) => w.id), ...[...(wrote?.values() ?? [])].flat().map((w) => w.by)].filter((id) => id !== null))];
   const teams = [...new Set(tickets.flatMap((t) => (t.owner_kind === 'team' && t.owner_id ? [t.owner_id] : [])))];
   const [labels, name, talks] = await Promise.all([ownerLabels(ctx.dbRead, [...people.map((id) => ({ kind: 'user' as const, id })), ...teams.map((id) => ({ kind: 'team' as const, id }))]), namesFor(ctx.dbRead, p.orgId), talkOn(ctx.dbRead, tickets.map((t) => t.id))]);

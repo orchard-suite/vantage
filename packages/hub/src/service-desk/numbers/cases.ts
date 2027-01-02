@@ -193,7 +193,7 @@ export async function casesOf(ctx: AppContext, p: Principal, desks: readonly Num
     const from_ = whose(c)?.name;
     return {
       id: c.id,
-      title: ticket ? (desk.opens ? ticket.title : (from_ ?? 'A customer')) : what === 'mail' || what === 'mailback' ? (desk.opens && from_ ? `${from_}: ${subject!.title}` : (from_ ?? 'A customer')) : (subject?.title ?? 'A call'),
+      title: ticket ? (desk.opens ? ticket.title : (from_ ?? 'A customer')) : what === 'mail' || what === 'mailback' ? (desk.opens ? `${from_ ?? subject!.from}: ${subject!.title}` : (from_ ?? 'A customer')) : (subject?.title ?? 'A call'),
       ...(ticket && desk.opens ? { href: itemHref(desk.slug, ticket.key) } : {}),
       line: lineOf(c, told),
       good: c.good,

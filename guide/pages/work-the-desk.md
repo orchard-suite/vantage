@@ -59,7 +59,9 @@ Some customers write to you, and not to your desk. Their mail is in your list to
 
 From then on your answers go out from the ticket, and the customer's replies come back to it. A reply they send to you by mistake is in your list again: bring it in, and it joins the same ticket.
 
-Do you want all of it on the desk? Under the list, beside **Customer mail in your own mailbox**, pick **It becomes a ticket by itself**. It starts with the next email. Pick **I bring it myself** to stop.
+Does a line show an email address where the customer's name goes? Then nobody has said which customer that is. Check who it is before you bring it in. Is it an advert, or no customer at all? Press the three dots, then **No answer needed**.
+
+Do you want all of it on the desk? Under the list, beside **Customer mail in your own mailbox**, pick **It becomes a ticket by itself**. It starts with the next email. Email from an address nobody knows still waits for you. Pick **I bring it myself** to stop.
 
 You see this when your hub reads customer mail. The first time, Vantage may ask you to sign in for your mail.
 

@@ -5712,7 +5712,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the estate's catalog holds the mail of its people with customers
   (`DESK_MAIL`), a mail a customer sent to someone on the desk stands in
   that person's queue until anyone on the desk writes back to the
-  customer, its reader says it needs no answer, or ten days pass. It is
+  customer, its reader says it needs no answer, or ten days pass. One the
+  catalog ties to no customer stands by its sender's address where the
+  setting says how to tell it is a customer's (`unnamed`). It is
   read as the person who looks and kept nowhere: a teammate sees who
   wrote, when, and the subject, never the words. Its reader brings it to
   the desk in one press (`POST /service-desk/mail/bring`,
@@ -5721,7 +5723,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   clock runs from when the mail arrived, or a note on the ticket its
   thread already has. Mail that reached the desk's shared address alone,
   and that no ticket took, is everybody's on the desk. A person may have
-  theirs brought by itself from then on (`PUT /service-desk/mail/own`).
+  theirs brought by itself from then on (`PUT /service-desk/mail/own`),
+  all but mail from an address nobody can name, which they look at first.
   The customer is a person known by their address (`users.outside`), on
   no list of the organization's people, and every notice on their
   requests goes out with the desk's own address to answer to, so their
@@ -5733,8 +5736,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   got nobody. A customer is a thing of the estate's catalog, found from
   what a request is about, its asker's address, a call, or a mail
   (`customers/whose.ts`); an asker the catalog does not know stands under
-  their own name, and a number nobody knows stands only while its call
-  waits. One the catalog knows has one page, the catalog's
+  their own name, and a number or an address nobody knows stands only
+  while its call or its mail waits. One the catalog knows has one page, the catalog's
   (`/catalog/:kind/:key`, VAN-3222): for someone who works a desk it opens
   on what is open and on 90 days of calls, mail, and requests in order
   (`customers/story.ts`). Anyone else is at `/desk/customers/:key`. A

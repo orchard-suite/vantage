@@ -13,7 +13,7 @@ Open **Desk**, then press **Customers**. You see every customer with something o
 
 Only the hours you are open count as waiting. Did it come in at night? Then it says **After hours** until you open.
 
-A number instead of a name is someone that nobody knows. Press **Call back** to call them. They are in the list only while their call waits.
+A number instead of a name is someone that nobody knows. Press **Call back** to call them. They are in the list only while their call waits. An email address instead of a name is the same: someone wrote, and nobody knows which customer it is. They leave the list when you answer.
 
 Is the list long? Type a name in **Find a customer**.
 

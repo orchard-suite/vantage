@@ -4,7 +4,8 @@
  * when, and the subject, never the words. It waits with whoever's mailbox it
  * came to, until anyone on the desk writes back to that customer, it becomes
  * a ticket, or its reader says it needs no answer. Mail that reached the
- * desk's own address alone, and that no ticket took, is the whole desk's.
+ * desk's own address alone, and that no ticket took, is the whole desk's. Who
+ * wrote stands by their address when the catalog cannot say whose they are.
  */
 import type { Lane } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -12,16 +13,17 @@ import { normalAddress } from '../auth/address.ts';
 import type { Principal } from '../auth/principal.ts';
 import { sha256 } from '../crypto.ts';
 import type { Db } from '../db/db.ts';
-import { every, refsAt, some, textAt, textsAt, thingsOf, type Ref, type Thing } from '../day/calls/catalog.ts';
+import { between, refsAt, some, textAt, textsAt, type Filter, type Ref, type Thing } from '../day/calls/catalog.ts';
 import { byMachine } from '../day/sources/microsoft-mail.ts';
-import { asThey, readerFor } from '../widgets/panel/orrery.ts';
+import { readerFor } from '../widgets/panel/orrery.ts';
 import { spaceLanes } from '../tracking/lanes.ts';
 import { mailOf } from '../tracking/space-mail.ts';
 import { ownerLabels } from '../tracking/owner.ts';
 import { bareSubject } from '../tracking/mail-thread.ts';
 import { workspaceById } from '../workspace-by-id.ts';
-import { customerRef } from './customers/known.ts';
-import { deskMail } from './mail-setting.ts';
+import { customerRef, knownAt, usersAt } from './customers/known.ts';
+import { addressKey, personKey, type Customer } from './customers/shape.ts';
+import { deskMail, fromCustomers } from './mail-setting.ts';
 import { waysOf } from './playbook/answers.ts';
 import { staffOf, type MyDesk, type Staff } from './roster.ts';
 import { byOwed, type DeskRow } from './rows.ts';
@@ -40,8 +42,9 @@ export interface WaitingMail {
   readonly at: number;
   readonly sender: string;
   readonly subject: string;
-  readonly customer: Ref;
-  readonly contact?: Ref;
+  /** Whose mail it is; none when the catalog cannot say. */
+  readonly customer?: Customer;
+  readonly contact?: Pick<Ref, 'key' | 'title'>;
   /** The people of the desk it came to; none when it reached the desk's own address alone. */
   readonly to: readonly string[];
   /** The mailbox its words are read from when it is nobody's own. */
@@ -62,9 +65,9 @@ export function unanswered(things: readonly Thing[], s: { readonly customer: { r
   }
   return things
     .flatMap((t): WaitingMail[] => {
-      const [at, sender, id, customer] = [Date.parse(textAt(t, 'received_at') ?? ''), normalAddress(textAt(t, 'sender')), textAt(t, 'message_id'), refsAt(t, s.customer.relation)[0]];
+      const [at, sender, id, customer] = [Date.parse(textAt(t, 'received_at') ?? ''), normalAddress(textAt(t, 'sender')), textAt(t, 'message_id'), customerRef(refsAt(t, s.customer.relation)[0])];
       const subject = bareSubject(textAt(t, 'subject') ?? '');
-      if (textAt(t, 'direction') !== 'inbound' || !Number.isFinite(at) || !sender || !id || !customer || byMachine(sender, subject)) return [];
+      if (textAt(t, 'direction') !== 'inbound' || !Number.isFinite(at) || !sender || !id || byMachine(sender, subject)) return [];
       if (byAddress.has(sender) || boxes.has(sender) || (wrote.get(sender) ?? 0) > at) return [];
       const mailboxes = addressesAt(t, 'mailboxes');
       const to = [...new Set(mailboxes.flatMap((a) => byAddress.get(a) ?? []))];
@@ -72,7 +75,7 @@ export function unanswered(things: readonly Thing[], s: { readonly customer: { r
       const desk = box ? boxes.get(box) : desks.find((d) => to.some((w) => w.desks.includes(d.id)));
       if (!desk) return [];
       const contact = refsAt(t, s.contact)[0];
-      return [{ key: t.key, ids: [id], at, sender, subject: subject || 'No subject', customer, ...(contact ? { contact } : {}), to: to.map((w) => w.id), ...(box ? { box } : {}), desk }];
+      return [{ key: t.key, ids: [id], at, sender, subject: subject || 'No subject', ...(customer ? { customer } : {}), ...(contact ? { contact } : {}), to: to.map((w) => w.id), ...(box ? { box } : {}), desk }];
     })
     .sort((a, b) => a.at - b.at);
 }
@@ -124,12 +127,16 @@ export async function mailOwed(ctx: AppContext, p: Principal, desks: readonly My
   const [staff, boxes] = await Promise.all([staffOf(ctx.dbRead, desks.map((d) => d.id)), boxesOf(ctx, desks)]);
   const mailboxes = [...new Set([...staff.flatMap((w) => w.addresses), ...boxes.keys()])];
   if (!mailboxes.length) return [];
-  const since = { field: 'received_at', op: 'gte', value: new Date(now - MAIL_OWED_MS).toISOString() };
   const ours = some(...mailboxes.map((a) => ({ field: 'mailboxes', op: 'contains', value: a })));
-  const read = (direction: string, ...more: readonly Record<string, unknown>[]) =>
-    asThey(() => thingsOf(r, s.mail, { filter: every(since, { field: 'direction', op: 'eq', value: direction }, ours, ...more), fields: [...FIELDS], relations: [s.customer.relation, ...(s.contact ? [s.contact] : [])], sort: '-received_at' }), { things: [], total: 0 });
-  const [came, sent] = await Promise.all([read('inbound', { relation: s.customer.relation, op: 'exists' }, ...(s.filter ? [s.filter] : [])), read('outbound')]);
-  return joined(await still(ctx.dbRead, p.orgId, unanswered([...came.things, ...sent.things], s, staff, boxes, desks)));
+  const read = (direction: string, ...more: readonly Filter[]): Promise<readonly Thing[]> =>
+    between(r, s.mail, 'received_at', now - MAIL_OWED_MS, now + 1, { filter: [{ field: 'direction', op: 'eq', value: direction }, ours, ...more], fields: FIELDS, relations: [s.customer.relation, ...(s.contact ? [s.contact] : [])] });
+  const [came, sent] = await Promise.all([read('inbound', fromCustomers(s)), read('outbound')]);
+  const mails = joined(await still(ctx.dbRead, p.orgId, unanswered([...came, ...sent], s, staff, boxes, desks)));
+  const known = await knownAt(ctx, r, mails.flatMap((m) => (m.customer ? [] : [m.sender])));
+  return mails.map((m): WaitingMail => {
+    const as = m.customer ? undefined : known.get(m.sender);
+    return as ? { ...m, ...(as.customer ? { customer: as.customer } : {}), ...(as.contact && !m.contact ? { contact: { key: as.contact } } : {}) } : m;
+  });
 }
 
 /** The group a desk's customers are in. */
@@ -141,14 +148,16 @@ export async function promisedBy(db: Db, desks: readonly MyDesk[]): Promise<Map<
   return new Map(all.flatMap(([id, hours]) => (hours === undefined ? [] : [[id, hours * 3_600_000] as const])));
 }
 
-/** Who wrote, as a sentence names them: Dee at Ember. */
-export const fromWhom = (m: Pick<WaitingMail, 'contact' | 'customer' | 'sender'>): string => `${m.contact?.title?.trim().split(/\s+/)[0] || m.sender.split('@')[0]!} at ${m.customer.title ?? m.customer.key}`;
+/** Who wrote, as a sentence names them: Dee at Ember, or the address itself when nobody knows whose it is. */
+export const fromWhom = (m: Pick<WaitingMail, 'contact' | 'customer' | 'sender'>): string => (m.customer ? `${m.contact?.title?.trim().split(/\s+/)[0] || m.sender.split('@')[0]!} at ${m.customer.name}` : m.sender);
 
 /** The customer mail these desks owe, as rows of the queue. */
 export async function mailRows(ctx: AppContext, p: Principal, desks: readonly MyDesk[], now = Date.now()): Promise<DeskRow[]> {
   const mails = await mailOwed(ctx, p, desks, now);
   if (!mails.length) return [];
-  const [ways, promised, labels] = await Promise.all([waysOf(ctx.dbRead, p.orgId, desks.map((d) => d.id)), promisedBy(ctx.dbRead, desks), ownerLabels(ctx.dbRead, mails.flatMap((m) => m.to.map((id) => ({ kind: 'user' as const, id }))))]);
+  const unnamed = mails.flatMap((m) => (m.customer ? [] : [m.sender]));
+  const [ways, promised, labels, people] = await Promise.all([waysOf(ctx.dbRead, p.orgId, desks.map((d) => d.id)), promisedBy(ctx.dbRead, desks), ownerLabels(ctx.dbRead, mails.flatMap((m) => m.to.map((id) => ({ kind: 'user' as const, id })))), usersAt(ctx, p.orgId, unnamed)]);
+  const person = new Map(people.map((x) => [x.address, x]));
   return mails
     .map((m): DeskRow => {
       const { rules, calendar } = ways.get(m.desk.id)!;
@@ -156,15 +165,17 @@ export async function mailRows(ctx: AppContext, p: Principal, desks: readonly My
       const answer = promised.get(m.desk.id) ?? rules.reply.usual;
       const due = calendar.after(m.at, answer);
       const late = calendar.between(m.at, now) - answer;
+      const they = person.get(m.sender);
+      const came = `It came to ${mine ? 'your own mailbox' : m.to.length ? 'their own mailbox' : "the desk's address, and no ticket took it"}.`;
       return {
         id: `mail:${m.key}`,
         kind: 'mail',
         title: m.subject,
         from: fromWhom(m),
-        customer: customerRef(m.customer)!,
+        customer: m.customer ?? (they ? { key: personKey(they.id), name: they.name || m.sender } : { key: addressKey(m.sender), name: m.sender }),
         ...(m.contact ? { contact: m.contact.key } : {}),
         since: new Date(m.at).toISOString(),
-        says: `It came to ${mine ? 'your own mailbox' : m.to.length ? 'their own mailbox' : "the desk's address, and no ticket took it"}.`,
+        says: m.customer ? came : `Nobody has said which customer this is. ${came}`,
         ...(desks.length > 1 ? { desk: m.desk.name } : {}),
         ...(mine ? { mine: true as const } : {}),
         ...(m.to.length ? { of: mine ? p.userId : m.to[0]!, owner: labels.get(`user:${mine ? p.userId : m.to[0]!}`) ?? 'someone' } : {}),
