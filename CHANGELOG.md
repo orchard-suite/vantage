@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.194.4](https://github.com/orchard-suite/vantage/compare/v11.194.3...v11.194.4) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** make small links easy to tap ([ba90e86](https://github.com/orchard-suite/vantage/commit/ba90e8657364d921b6954c062b90fe0ec56cc5b6))
+
 ## [11.194.3](https://github.com/orchard-suite/vantage/compare/v11.194.2...v11.194.3) (2027-01-02)
 
 ### Bug Fixes
