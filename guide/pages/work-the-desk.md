@@ -63,6 +63,22 @@ Do you want all of it on the desk? Under the list, beside **Customer mail in you
 
 You see this when your hub reads customer mail. The first time, Vantage may ask you to sign in for your mail.
 
+### Say who an unknown sender is {#unknown-sender}
+
+Your desk may take email from people outside, such as customers. When an address is on no list, the email waits under **Mail from people we do not know**. The sender hears nothing until you act.
+
+![An email from someone nobody knows, with the list open](pictures/desk-unknown.webp)
+
+1. Press the subject to read the email.
+2. Press **Say who it is**, find the customer by name, and press it. The address is added to that customer, and the email becomes a ticket. So does everything else the same address sent.
+3. Press **Drop** when it is no request, such as an advert. The email is deleted.
+
+Does adding a person need a yes from someone first? Then the email stays in the list and says so. It becomes a ticket by itself after the yes.
+
+Does a line say the catalog has not answered yet? Then do nothing. The email comes in by itself.
+
+You find the same list in the space, under **Work**, below its requests. Don't see it? Nothing waits, or your desk [takes no email from people outside](view:set-up-a-desk#customers).
+
 ### Work for someone who is away {#for-someone}
 
 Does a row say **For Sam** in place of **You**? Sam is off, and you cover. Answer it like your own. It is Sam's again when Sam is back. [Cover for someone who is away](view:lead-a-desk#cover) says how this is set.

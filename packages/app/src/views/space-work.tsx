@@ -11,6 +11,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ViewTab } from '../../../hub/src/web/view-tabs.ts';
 import { hrefOf, OzContext } from './orchestrate-kit.tsx';
 import { useWorkPage } from './orchestrate.tsx';
+import { HeldMail } from './held-mail.tsx';
 import { SpaceAbove } from './space-head.tsx';
 import { WorkLine } from './work-head.tsx';
 import { rememberList } from './worklist/keep.ts';
@@ -55,6 +56,7 @@ function Foot({ v, asks }: { readonly v: Model; readonly asks: boolean }) {
   const door = asks ? v.door : undefined;
   return (
     <div className="wl-foot">
+      {door?.held ? <HeldMail space={v.page.space} /> : null}
       {door ? (
         <p>
           Members and the filers this space names file a request at{' '}

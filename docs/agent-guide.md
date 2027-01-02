@@ -5947,6 +5947,22 @@ names them, else the last. A space that names none has three:
   `"lanes": null` goes back to the three above. The space's outline
   prints its lanes in one line.
 - `targets` is what the lane promises its askers (guide#targets).
+- A lane may take people outside the organization, by a list in the
+  estate's catalog, with `catalog` in place of `holders`:
+
+```json
+{"name": "Customers", "holders": [], "gate": {"weigh": false}, "targets": {"answer": 4},
+ "catalog": {"kind": "account", "filter": [{"field": "stage", "op": "eq", "value": "live"}],
+             "contacts": "contacts", "address": "email", "add": "add-contact"}}
+```
+
+  `contacts` is the relation from a thing to its contacts: a dot goes one
+  relation further, and `<-contact:account` follows one that points at
+  the thing. `op` is `eq`, `neq`, `contains`, or `exists`. `add` is the
+  action that adds a contact: it runs on that kind and takes the address
+  as an input named as the `address` field is. The save checks each part
+  in the catalog and names what is not there. It is never the last lane.
+  guide#mail-from-outside says what happens to their mail.
 - The lane is worked out each time it is read, and never kept on an
   item: a person who joins the team is in the team's lane at once, for
   what they asked before too. A request's card says it, `lane: Managers`.
@@ -11236,6 +11252,25 @@ request form, the space's outline, and `request/<space>` show it.
 - A sender the hub knows who may not file there is mailed whom to ask. One
   neither it nor the catalog knows, or it cannot be sure of, gets no
   answer.
+
+#### Mail from outside
+
+Where a lane of the space is a list in the catalog (guide#lanes), people
+outside the organization ask by mail (VAN-3163):
+
+- Mail from a contact on the list is a request in that lane. Its `about`
+  links name the things the sender is a contact of, and its asker follows
+  and answers by mail alone.
+- Mail from someone on no list waits for the team, and its sender is told
+  nothing. Read what waits with `GET /api/v1/held-mail?space=<slug>`.
+- Who a sender belongs to is a person's word. So you never tie or drop
+  one: tell your person who you think it is and why. They press Say who
+  it is, or Drop, on the Desk or under the space's requests. The list's
+  own action adds the contact in their name, and the mail is filed.
+- When the catalog does not answer, the mail waits and is filed once it
+  does. Nothing is lost, and nothing is for you to do.
+- Your reply to someone outside waits for a Send
+  (guide#draft-replies).
 
 ### Stakeholders
 

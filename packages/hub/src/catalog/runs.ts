@@ -21,6 +21,7 @@ import { enqueue } from '../worker/jobs.ts';
 import { catalogCall } from './ask.ts';
 import { catalogAsk } from './setting.ts';
 import type { LinkRel } from '../tracking/state.ts';
+import { heldForRuns, queueHeld } from '../events/held-store.ts';
 import { tellWaiting, type WaitAsk } from '../tracking/waited.ts';
 import { wakePass } from '../tracking/wake.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
@@ -37,8 +38,8 @@ export const isRunTarget = (t: string): boolean => t.startsWith('run:');
 export const runIdOf = (kept: string): string | undefined => RUN.exec(kept)?.[2];
 
 /** A run's ends: well, or any other way. */
-const ENDED_WELL = new Set(['succeeded']);
-const ENDED = new Set(['succeeded', 'failed', 'unknown', 'declined', 'cancelled', 'returned']);
+export const ENDED_WELL: ReadonlySet<string> = new Set(['succeeded']);
+export const ENDED: ReadonlySet<string> = new Set(['succeeded', 'failed', 'unknown', 'declined', 'cancelled', 'returned']);
 
 /** What the hub asks when a run did not end well (VAN-3147). */
 export const RUN_ASK: WaitAsk = {
@@ -249,6 +250,7 @@ export async function hearRuns(ctx: AppContext, orgId: string, ids: readonly str
     [orgId, [...new Set(ids)]],
   );
   for (const r of waited) await queueRunRead(ctx.db, orgId, r.id, 'event');
+  if (await heldForRuns(ctx.db, orgId, ids)) await queueHeld(ctx.db, orgId);
   return waited.length;
 }
 

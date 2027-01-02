@@ -140,7 +140,7 @@ From then on:
 - When someone answers that same email, their words land on the request as a reply. It works for anyone they copied too. Only the new words go on it, not the email they quote.
 - Someone who may not ask your team gets an email that says whom to ask.
 - Someone at your company can write before they ever open Vantage. Their request waits for them there.
-- An email from someone your company does not list, or that may be a fake, gets no answer. So does one a machine sent, such as an out of office reply.
+- An email from someone your company does not list, or that may be a fake, gets no answer. To take email from customers, [name the list they are on](#customers). So does one a machine sent, such as an out of office reply.
 
 Each space needs its own address. An email does not say which type of request it is, so pick the type when you answer it.
 
@@ -213,6 +213,30 @@ To change a group, or add one:
 Order matters. A person goes into the first group that names them, and the last group takes everyone who is left. Press **Edit**, then **Move up**, to change the order.
 
 Say the shop's owner wants a person to check everything the finance team asked for. They add a group called Finance, name the team, and set **Built work checked by** to **A person**.
+
+### Take requests from customers {#customers}
+
+Your customers do not sign in to Vantage. They can still ask your team by email, when your company keeps a list of them in its catalog. You name that list as a group.
+
+First, [give your space an address](#by-email). Then, in **Who asks**:
+
+1. Press **Add a group**, and give it a name, such as **Stores**.
+2. Under **Who is in it**, pick **People outside, on a list**.
+3. Say what the list holds, such as **Store**. Under **Only where**, you can leave some out, such as the stores that closed.
+4. Say how to find its contacts, and which field holds their email. Ask the person who runs your catalog if you do not know.
+5. Under **Adds a contact**, pick the action that puts a new person on the list.
+6. Press **Save**. Vantage tells you if the catalog has no such thing.
+
+![A group of people outside, with the list that holds them](pictures/space-list.webp)
+
+From then on:
+
+- An email from a contact is a request in that group. Its page shows the store they belong to, with a link to it.
+- They get your answers by email, and answer the same way.
+- An email from someone not on the list [waits for your team](view:work-the-desk#unknown-sender). Nobody answers it until you say who it is.
+- When the catalog is down, new emails wait, and come in by themselves later.
+
+Don't see **People outside, on a list**? Your admin has not joined Vantage to a catalog or a mailbox yet.
 
 ## Requests that need a yes first {#approvers}
 

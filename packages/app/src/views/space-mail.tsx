@@ -12,7 +12,7 @@ type Mail = NonNullable<ViewOf<'space-settings'>['mail']>;
 export function MailSec({ slug, m }: { readonly slug: string; readonly m: Mail }) {
   const api = spaceApi(slug);
   return (
-    <Sec id="sp-mail" title="Requests by mail" lead="A mail to this address becomes a request here, filed for whoever sent it, with its files. Someone who may not file here is told whom to ask.">
+    <Sec id="sp-mail" title="Requests by mail" lead="A mail to this address becomes a request here, filed for whoever sent it, with its files. Someone who may not file here is told whom to ask. Under Who asks, a group can take people outside.">
       <Row label={m.owner ? <label htmlFor="sp-mail-at">The address</label> : 'The address'} small={m.now ? 'The request form shows it.' : 'Your admin can tell you which addresses reach the mailbox Vantage reads.'}>
         {m.owner ? (
           <CallForm method="PATCH" url={api} button="Save" body={(f) => ({ settings: { mail: String(f.get('mail') ?? '').trim() || null } })}>

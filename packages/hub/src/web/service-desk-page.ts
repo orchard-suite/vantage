@@ -9,6 +9,7 @@ import type { AppContext } from '../context.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { dayCalls } from '../day/calls/setting.ts';
 import { catalogAsk } from '../catalog/setting.ts';
+import { takesAnswers } from '../notify/reply-token.ts';
 import { deskMail } from '../service-desk/mail-setting.ts';
 import { ticketsOf, worked } from '../service-desk/queue.ts';
 import { numbersHref } from '../service-desk/numbers/shape.ts';
@@ -35,6 +36,8 @@ export interface ServiceDeskPage {
   readonly calls?: true;
   /** It holds the mail of its people with customers too, so the page asks for what waits. */
   readonly mail?: true;
+  /** A list in the catalog may hold a group of one of these desks, so the page asks for the mail of people no list knows (VAN-3163). */
+  readonly held?: true;
 }
 
 export function serviceDeskRoutes(ctx: AppContext): Hono<HubEnv> {
@@ -59,6 +62,7 @@ export function serviceDeskRoutes(ctx: AppContext): Hono<HubEnv> {
       at: new Date(now).toISOString(),
       ...(dayCalls(ctx.config) && catalogAsk(ctx.config) ? { calls: true as const } : {}),
       ...(deskMail(ctx.config) ? { mail: true as const } : {}),
+      ...(takesAnswers(ctx.config) && catalogAsk(ctx.config) ? { held: true as const } : {}),
     };
     return sendPage(ctx, c, { title: 'Desk', place: { kind: 'service-desk' }, crumbs: [{ label: 'Desk' }], view: { kind: 'service-desk', ...view } });
   });
@@ -103,6 +107,20 @@ export const SERVICE_DESK_CSS = `
 .qd-new p{flex:1 1 280px;margin:0;text-wrap:pretty}
 .qd-new b{margin-right:10px;color:var(--ink);font-weight:var(--w-strong)}
 @media (min-width:641px){.qd-new{position:sticky;bottom:12px}}
+.qd-held{display:flex;flex-direction:column;gap:10px;min-width:0}
+.qd-held :is(.qd-list,.qd-who-is ul){margin:0;padding:0}
+.qd-held .qd-list li{flex-wrap:wrap}
+.qd-held .qd-t>button{align-self:flex-start;max-width:100%;padding:0;border:0;background:none;text-align:left;font-family:inherit;cursor:pointer}
+.qd-held :is(.qd-words,.qd-who-is){flex:1 0 100%;box-sizing:border-box;padding-left:42px;min-width:0}
+.qd-words{margin:0;color:var(--ink);font-size:var(--fs-m);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.qd-who-is{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start;color:var(--ink2);font-size:var(--fs-m)}
+.qd-who-is p{margin:0}
+.qd-who-is .field{width:320px;max-width:100%}
+.qd-who-is ul{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.qd-held .qd-who-is li{padding:0;border:0}
+.qd-who-is li button{display:inline-flex;gap:8px;align-items:baseline;min-height:30px;padding:4px 12px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.qd-who-is li button:hover{border-color:var(--accent);color:var(--accent-ink)}
+.qd-who-is small{color:var(--muted)}
 .qd-none{margin:0;padding:28px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel);color:var(--ink2);text-align:center}
 .qd-first{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border:1px solid var(--accent);border-radius:var(--r-card);background:var(--panel)}
 .qd-first .top{display:flex;align-items:center;gap:10px;color:var(--ink2);font-size:var(--fs-m)}

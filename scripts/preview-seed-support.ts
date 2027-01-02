@@ -12,6 +12,7 @@ import type { TestApp } from '../packages/hub/src/testing.ts';
 import { followUp } from '../packages/hub/src/tracking/follow-job.ts';
 import { ask } from '../packages/hub/src/tracking/questions.ts';
 import { SUPPORT_MAIL } from './preview-seed-calls.ts';
+import { STORE_LANE } from './preview-seed-contacts.ts';
 import { seedHistory } from './preview-seed-history.ts';
 
 type Headers = Record<string, string>;
@@ -108,7 +109,7 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
   const press = (who: Person): Headers => ({ 'x-forwarded-user': who.email.slice(0, who.email.indexOf('@')), 'x-forwarded-email': who.email, origin: t.ctx.config.PUBLIC_URL });
   const { slug } = (await call(ada.headers, 'POST', '/workspaces', { name: 'Shop Support' })) as { slug: string };
   await call(ada.headers, 'POST', `/workspaces/${slug}/documents`, { name: 'Support ticket', yaml: KIND });
-  await call(ada.headers, 'PATCH', `/workspaces/${slug}`, { settings: { mail: SUPPORT_MAIL, lanes: [{ name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } }] } });
+  await call(ada.headers, 'PATCH', `/workspaces/${slug}`, { settings: { mail: SUPPORT_MAIL, lanes: [STORE_LANE, { name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } }] } });
   await call(ada.headers, 'PUT', `/workspaces/${slug}/desk`, { agents: [desk.gus.email, desk.fay.email, desk.sam.email], managers: [desk.hal.email], readers: [customers.cy.email], phones: ['orders', 'web', 'support'] });
   for (const [question, answer] of DECIDED) await call(desk.hal.headers, 'PUT', `/playbook/${slug}/${question}`, { ...answer, new: 'How we start' });
   const plays: { id: string; steps: { id: string }[] }[] = [];

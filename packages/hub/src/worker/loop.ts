@@ -24,6 +24,7 @@ import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { rulePass, runScheduled } from '../tracking/rule-pass.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
 import { bringOwn } from '../service-desk/mail-bring.ts';
+import { fileAnswered } from '../events/held-mail.ts';
 import { sendMonthly } from '../service-desk/numbers/monthly.ts';
 import { deskQuiet } from '../service-desk/quiet.ts';
 import { followUp } from '../tracking/follow-job.ts';
@@ -296,6 +297,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     // Whoever asked has had their days to answer, or every open request's next follow-up is set again (VAN-3163 point 5).
     if (job.kind === 'follow-up') return followUp(ctx, job.org_id, job.payload);
     if (job.kind === 'desk-quiet') return Promise.all([deskQuiet(ctx, job.org_id), bringOwn(ctx, job.org_id)]);
+    // Mail held for its space: what the catalog did not answer for, and what a team member tied (VAN-3163 point 2).
+    if (job.kind === 'held-mail') return fileAnswered(ctx, job.org_id);
     if (job.kind === 'desk-monthly') return sendMonthly(ctx, job.org_id, String(job.payload['day']));
     if (job.kind === 'run-notice') return runNotice(ctx, job.org_id, job.payload);
     // A cap that names what ends it lifts once that ends (VAN-3173).

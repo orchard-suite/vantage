@@ -13,7 +13,7 @@ import { maybe, type Db } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { catalogAsk } from '../catalog/setting.ts';
 import { readerFor } from '../widgets/panel/orrery.ts';
-import { HUB_CATALOG, thingOf } from './thing-ref.ts';
+import { aboutThing, HUB_CATALOG, thingOf, type ThingRef } from './thing-ref.ts';
 
 /** `<connector>:<entity>`, as a bound box names a thing a connector reads. */
 const ABOUT = /^([a-z0-9][a-z0-9-]*):(.+)$/;
@@ -29,6 +29,9 @@ export async function aboutTarget(ctx: AppContext, p: Principal, workspaceId: st
   if (source) throw badRequest(`${m[1]} reads ${source.connector}, not the catalog; about names a thing through a catalog connector`);
   throw badRequest(`this space has no connector ${m[1]}; about names a thing as ${HUB_CATALOG}:<kind>:<key>, or through a catalog connector of the item's own space`);
 }
+
+/** What a new item is about, each thing once: the ones its writer names, checked as them, and the ones the hub itself read from the catalog. */
+export const aboutTargets = async (ctx: AppContext, p: Principal, workspaceId: string, named: readonly string[], read: readonly ThingRef[]): Promise<string[]> => [...new Set([...read.map(aboutThing), ...(await Promise.all([...new Set(named)].map((t) => aboutTarget(ctx, p, workspaceId, t))))])];
 
 /** A thing named through the hub's own read is one the writer can see there now, so no link names a thing that is not. */
 async function seenThing(ctx: AppContext, p: Principal, t: string): Promise<string> {

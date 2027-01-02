@@ -32,6 +32,7 @@ import { classOf, type KindDef } from '../tracking/kinds.ts';
 import { asks } from '../tracking/questions.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { isRequest } from '../tracking/risk.ts';
+import { thingHref, thingOf } from '../tracking/thing-ref.ts';
 import { embedsFrom } from './item-files.ts';
 import { itemHref } from './item-href.ts';
 import { itemTalk } from './item-notes.ts';
@@ -107,6 +108,8 @@ export interface TicketPage {
   readonly solve?: string;
   /** The questions that wait on the reader, which the item's own page answers. */
   readonly asks: readonly string[];
+  /** The things of the catalog it is about, such as what its asker is a contact of; the page asks for each one's name. */
+  readonly about: readonly { readonly href: string; readonly key: string }[];
   /** What else the one who asked has open here. */
   readonly others: readonly DeskRow[];
   readonly people: readonly { readonly email: string; readonly name: string; /** The Playbook names them for when someone is stuck. */ readonly first?: true }[];
@@ -228,6 +231,10 @@ export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pi
     ...(draft && !said.some((x) => x.draft) ? { draft } : {}),
     ...(solve ? { solve } : {}),
     asks: item.questions.filter((q) => asks(q, p)).map((q) => q.header || q.text),
+    about: item.links.flatMap((l) => {
+      const thing = l.rel === 'about' ? thingOf(l.target) : undefined;
+      return thing ? [{ href: thingHref(thing), key: thing.key }] : [];
+    }),
     others: queue.rows.filter((r) => r.id !== item.id),
     people: staff.filter((h) => !(item.owner?.kind === 'user' && item.owner.id === h.id)).map(({ id, email, name }) => ({ email, name, ...(rules.help.includes(id) ? { first: true as const } : {}) })),
     desks,

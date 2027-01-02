@@ -166,13 +166,24 @@ export const stakedSpacesSql = (user: string, teams: string): string => {
 export const filesSql = (ws: string, user: string): string =>
   `exists (select 1 from workspaces lw where lw.id = ${ws} and case when lw.kind = 'personal' then ${directSql(user)} else (lw.owner_user_id = ${user} or exists (select 1 from grants fg where fg.workspace_id = lw.id and ${subjectSql('fg', user)}) or exists (select 1 from filers ff where ff.workspace_id = lw.id and ${subjectSql('ff', user)}) or ${desksSql(user)} or ${impliedSql(user)}) end)`;
 
+/** SQL for whether a person is outside the organization: someone who only ever wrote to it. */
+const outsideSql = (user: string): string => `exists (select 1 from users ou where ou.id = ${user} and ou.outside)`;
+
 /** SQL for whether one holder of a lane (`h.who`) of the space aliased `lw` is the person `user`. */
 const holdsSql = (user: string): string =>
-  `case h.who when 'org' then true when 'writers' then ${writesSql(user)}
+  `case h.who when 'org' then not ${outsideSql(user)} when 'writers' then ${writesSql(user)}
     when 'filers' then exists (select 1 from filers mf where mf.workspace_id = lw.id and ${subjectSql('mf', user)})
     when 'stakeholders' then ${stakesSql(user)}
     when 'managers' then ${managesSql(user)}
     else h.who = 'user:' || ${user} or (h.who like 'team:%' and exists (select 1 from team_members tm where tm.team_id = substr(h.who, 6) and tm.user_id = ${user})) end`;
+
+/**
+ * SQL for whether the catalog list of a lane (`l.lane`) of the space aliased `lw` holds the person `user`, as the
+ * catalog last said of them when they wrote (VAN-3163 point 1). A lane renamed since is the first a list still holds.
+ */
+const listedSql = (user: string): string =>
+  `l.lane ? 'catalog' and exists (select 1 from lane_contacts lc where lc.workspace_id = lw.id and lc.user_id = ${user} and ${outsideSql(user)}
+    and (lc.lane = l.lane ->> 'name' or not exists (select 1 from jsonb_array_elements(ls.lanes) o(lane) where o.lane ? 'catalog' and o.lane ->> 'name' = lc.lane)))`;
 
 /**
  * SQL for the lane a person (`user`) enters in a space (`ws`), as its JSON (VAN-3155 points 1 and 2): the first of
@@ -181,11 +192,11 @@ const holdsSql = (user: string): string =>
  * puts nobody else in one.
  */
 export const laneSql = (ws: string, user: string): string =>
-  `(select case when lw.kind = 'personal' then case when ${directSql(user)} then '${JSON.stringify(OWN_LANES[0])}'::jsonb end else coalesce((select l.lane from jsonb_array_elements(ls.lanes) with ordinality l(lane, n) where exists (select 1 from jsonb_array_elements_text(l.lane -> 'holders') h(who) where ${holdsSql(user)}) order by l.n limit 1), ls.lanes -> -1) end
+  `(select case when lw.kind = 'personal' then case when ${directSql(user)} then '${JSON.stringify(OWN_LANES[0])}'::jsonb end else coalesce((select l.lane from jsonb_array_elements(ls.lanes) with ordinality l(lane, n) where exists (select 1 from jsonb_array_elements_text(l.lane -> 'holders') h(who) where ${holdsSql(user)}) or (${listedSql(user)}) order by l.n limit 1), ls.lanes -> -1) end
     from workspaces lw cross join lateral (select coalesce(lw.settings -> 'lanes', '${JSON.stringify(DEFAULT_LANES)}'::jsonb) as lanes) ls where lw.id = ${ws})`;
 
 /** The tables a lane is read from, so a request that writes one reads the lane again. */
-export const LANE_READS = ['workspaces', 'grants', 'filers', 'team_members', 'person_managers', 'desk_people'] as const;
+export const LANE_READS = ['workspaces', 'grants', 'filers', 'team_members', 'person_managers', 'desk_people', 'users', 'lane_contacts'] as const;
 
 /** SQL for whether a change this person sends into this space is weighed before anyone accepts it: their lane's gate. */
 const weighsSql = (ws: string, user: string): string => `coalesce((${laneSql(ws, user)} -> 'gate' ->> 'weigh')::boolean, false)`;

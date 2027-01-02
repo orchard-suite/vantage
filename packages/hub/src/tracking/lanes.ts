@@ -7,7 +7,7 @@
  * lane's work takes for its plan and its check is laid with the space's and
  * the kind's, and the stricter holds (`stepsFor`).
  */
-import { DEFAULT_LANES, LANE_GROUPS, LanesSchema, OWN_LANES, type Lane, type LaneGate, type LaneGroup, type LaneTargets } from '@vantage/model';
+import { DEFAULT_LANES, LANE_GROUPS, LanesSchema, OWN_LANES, type Lane, type LaneGate, type LaneGroup, type LaneList, type LaneTargets } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { subjectOf } from '../auth/subjects.ts';
@@ -22,6 +22,7 @@ import { byIds } from '../load/loader.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { appKindIds, requireApp } from './apps.ts';
 import { kindById } from './kinds.ts';
+import { listText } from './list-words.ts';
 import { LANE_READS, laneSql } from './sql-rules.ts';
 import { laySteps, stepsIn, type SomeLevels } from './steps.ts';
 
@@ -108,6 +109,8 @@ export interface HolderView {
 export interface LaneView {
   readonly name: string;
   readonly holders: readonly HolderView[];
+  /** The list in the catalog whose contacts are in it (VAN-3163). */
+  readonly catalog?: LaneList;
   readonly gate: LaneGate;
   readonly targets?: LaneTargets;
   /** It takes everyone no other lane names: a space's last, and none of a person's own space. */
@@ -130,7 +133,7 @@ export async function lanesView(db: Db, space: LanedSpace | undefined): Promise<
       )
     : [];
   const named = new Map(rows.map((r) => [r.id, { ref: r.ref, name: r.name }]));
-  return lanes.map((l, i) => ({ name: l.name, gate: l.gate, ...(!own && i === lanes.length - 1 ? { rest: true as const } : {}), ...(l.targets ? { targets: l.targets } : {}), holders: l.holders.flatMap((h) => (isGroup(h) ? [{ ref: h, name: words[h] }] : named.has(h) ? [named.get(h)!] : [])) }));
+  return lanes.map((l, i) => ({ name: l.name, gate: l.gate, ...(l.catalog ? { catalog: l.catalog } : {}), ...(!own && i === lanes.length - 1 ? { rest: true as const } : {}), ...(l.targets ? { targets: l.targets } : {}), holders: l.holders.flatMap((h) => (isGroup(h) ? [{ ref: h, name: words[h] }] : named.has(h) ? [named.get(h)!] : [])) }));
 }
 
 const PLAN_WORDS = { agent: 'an agent approves the plan', person: 'a person approves the plan' } as const;
@@ -146,7 +149,7 @@ export const promiseText = (t: LaneTargets | undefined): string => [...(t?.answe
 
 /** A space's lanes in one line, highest first, as its outline says them. */
 export function lanesText(lanes: readonly LaneView[]): string {
-  return lanes.map((l) => `${l.name} (${[...l.holders.map((h) => (isGroup(h.ref) ? h.name : h.ref)), ...(l.rest ? ['everyone else'] : [])].join(', ') || 'nobody'}; ${[gateText(l.gate), promiseText(l.targets)].filter(Boolean).join('; ')})`).join(' > ');
+  return lanes.map((l) => `${l.name} (${[...l.holders.map((h) => (isGroup(h.ref) ? h.name : h.ref)), ...(l.catalog ? [listText(l.catalog)] : []), ...(l.rest ? ['everyone else'] : [])].join(', ') || 'nobody'}; ${[gateText(l.gate), promiseText(l.targets)].filter(Boolean).join('; ')})`).join(' > ');
 }
 
 /** Which lane a person enters in a space, and its gate: what a product asks before it files for them. */

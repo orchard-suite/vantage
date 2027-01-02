@@ -93,6 +93,7 @@ import { seedBoard } from './preview-seed-board.ts';
 import { MAIL_ENV, mailEndpoint, seedSentNote } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
 import { seedHelpAnswer, seedServiceDesk } from './preview-seed-service-desk.ts';
+import { contactsEndpoint, seedContacts } from './preview-seed-contacts.ts';
 import { seedSupport } from './preview-seed-support.ts';
 import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
 import { createHubApp, sproutParts } from '../packages/hub/src/web/app.ts';
@@ -547,6 +548,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedCrossing(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedEpicPlan(t, (h, m, path, b) => call(t, h, m, path, b), ada, epics);
   await seedHelpAnswer((h, m, path, b) => call(t, h, m, path, b), dee, triage('run-help'));
+  await seedContacts(t);
   await seedDays(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-days'), beacon.slug);
   return stage;
 }
@@ -555,7 +557,7 @@ async function seed(t: TestApp): Promise<Stage> {
 const chrome = findChrome();
 const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...MAIL_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, recordsEndpoint(guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(mailEndpoint(timeEndpoint))))))))))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...MAIL_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, recordsEndpoint(guideEndpoint(contactsEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(mailEndpoint(timeEndpoint)))))))))))))) });
 // The pages' own app offers the models a person may pick, which no credential here could list.
 const app = createHubApp(t.ctx, { sprout: { ...sproutParts(t.ctx), models: async () => STAGE_MODELS } });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
@@ -568,6 +570,8 @@ if (stands) {
   await workTime(t.ctx);
   await settle(t.ctx, createWorker(t.ctx));
   await standAt(t.ctx.db, JSON.parse(stands) as Omit<Clock, 'from'>);
+  // In one order from the first page on: who reads before the builders are in reads the order they leave.
+  await level(t.ctx);
 }
 Bun.serve({
   port,
