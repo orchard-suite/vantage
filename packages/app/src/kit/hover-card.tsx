@@ -1,7 +1,8 @@
 /**
  * The hover card a key chip opens (VAN-5017): a key with a card title shows,
  * after a short rest or on focus, its mark, its title, and a line under it,
- * beside the chip. A link that leaves the hub (VANW-7790) shows its site and
+ * beside the chip. A small square that stands for work and has no words of
+ * its own shows its title and its line the same way. A link that leaves the hub (VANW-7790) shows its site and
  * that it opens a new tab. Mounted once; it reads the link it is over.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -28,7 +29,7 @@ interface Chip {
 
 type Shown = Away | Chip;
 
-const chipOf = (t: EventTarget | null): HTMLAnchorElement | null => ((t as Element | null)?.closest?.('a.key[data-card-title],a[data-away]') as HTMLAnchorElement | null) ?? null;
+const chipOf = (t: EventTarget | null): HTMLAnchorElement | null => ((t as Element | null)?.closest?.('a[data-card-title],a[data-away]') as HTMLAnchorElement | null) ?? null;
 
 const NONE: readonly string[] = [];
 
@@ -106,10 +107,12 @@ export function HoverCards({ files = NONE }: { readonly files?: readonly string[
     );
   return createPortal(
     <div className="hcard" role="tooltip" ref={card}>
-      <div className="hc-h">
-        {shown.mark ? <span className={shown.mark} /> : null}
-        <span className="key">{shown.key}</span>
-      </div>
+      {shown.key ? (
+        <div className="hc-h">
+          {shown.mark ? <span className={shown.mark} /> : null}
+          <span className="key">{shown.key}</span>
+        </div>
+      ) : null}
       <b>{shown.title}</b>
       {shown.line ? <p>{shown.line}</p> : null}
     </div>,

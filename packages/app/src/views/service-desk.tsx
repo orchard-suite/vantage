@@ -1,0 +1,233 @@
+/**
+ * The Desk (VAN-5108): what the people of a service desk work from. One
+ * list for every desk they stand on, its tickets and its missed calls
+ * together, the one longest past its time first. The tickets come with the
+ * page; the calls are read after it, so a slow catalog never holds them
+ * back. On a phone the first thing stands alone, with the rest under it.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { dayOf, rowTime } from '../../../hub/src/day.ts';
+import { dialHref } from '../../../hub/src/day/phone.ts';
+import { byOwed, CUTS, inCut, timeOf, type Cut, type DeskRow } from '../../../hub/src/service-desk/rows.ts';
+import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { MenuButton } from '../kit/controls.tsx';
+import { Icon } from '../kit/icon.tsx';
+import { InBar, PageHeader } from '../kit/marks.tsx';
+import { useActs } from '../lib/acts.tsx';
+import { get, send } from '../lib/api.ts';
+import { reloadPage } from '../lib/page-reload.ts';
+import { nameOf } from '../lib/people.ts';
+import { navigate } from '../lib/router.ts';
+import { usePhone } from '../lib/window-width.ts';
+
+const MINUTE = 60_000;
+
+const CUT_WORD: Readonly<Record<Cut, string>> = { mine: "Mine and nobody's", everyone: 'Everyone', waiting: 'Waiting on others' };
+const NONE: Readonly<Record<Cut, string>> = { mine: 'Nothing needs you now.', everyone: 'Nothing needs the desk now.', waiting: 'Nothing waits on anyone else.' };
+
+/** The hub's time now, as a page of the desk counts from it, and the page read again each minute while someone looks. */
+export function useMinute(at: string): number {
+  const client = useQueryClient();
+  const read = useMemo(() => ({ hub: Date.parse(at), here: performance.now() }), [at]);
+  const [here, setHere] = useState(read.here);
+  useEffect(() => {
+    const t = setInterval(() => {
+      setHere(performance.now());
+      if (document.visibilityState === 'visible') void reloadPage(client);
+    }, MINUTE);
+    return () => clearInterval(t);
+  }, [client]);
+  return read.hub + Math.max(0, here - read.here);
+}
+
+/** What a row says of itself under its title, each part a sentence. */
+function saysOf(r: DeskRow, now: number): string {
+  const who = r.who ? nameOf(r.who) : undefined;
+  const parts = r.kind === 'call' ? [rowTime(r.since, dayOf(now))] : r.waits ? [`Waits on ${who ?? 'the one who asked'}`] : [who];
+  // A name the sentence after it starts with is said once.
+  const once = !r.waits && who && r.says?.startsWith(`${who.split(' ')[0]!} `) ? [] : parts;
+  return [...once, r.desk, r.priority].filter(Boolean).map((s) => `${s}.`).concat(r.says ?? []).join(' ');
+}
+
+const ownerOf = (r: DeskRow): string => (r.mine ? 'You' : r.owner ? nameOf(r.owner) : 'Nobody');
+
+/** A row's time, as a pill. */
+export function Due({ r, dayHours, now }: { readonly r: DeskRow; readonly dayHours: number; readonly now: number }) {
+  const t = timeOf(r, dayHours, now);
+  return <span className={`qd-due ${t.tone}`}>{t.text}</span>;
+}
+
+/** What a row's press does: a ticket opens, a call is returned. */
+function RowAct({ r, primary }: { readonly r: DeskRow; readonly primary?: boolean }) {
+  const look = `btn sm${primary ? ' primary' : ''}`;
+  if (r.kind === 'call')
+    return r.number ? (
+      <a className={look} href={dialHref(r.number)} target="_blank" rel="noreferrer">
+        Call back
+      </a>
+    ) : null;
+  return (
+    <a className={look} href={r.href} aria-label={`Open ${r.title}`}>
+      Open
+    </a>
+  );
+}
+
+const RowIcon = ({ r }: { readonly r: DeskRow }) => (
+  <span className="qd-ic">
+    <Icon name={r.kind === 'call' ? 'phone' : 'chat'} size={16} />
+  </span>
+);
+
+function Rows({ rows, dayHours, now }: { readonly rows: readonly DeskRow[]; readonly dayHours: number; readonly now: number }) {
+  const call = rows.find((r) => r.kind === 'call');
+  return (
+    <ul className="qd-list">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <RowIcon r={r} />
+          <span className="qd-t">
+            {r.href ? <a href={r.href}>{r.title}</a> : <b>{r.title}</b>}
+            <span>{saysOf(r, now)}</span>
+          </span>
+          <span className="qd-who">{ownerOf(r)}</span>
+          <Due r={r} dayHours={dayHours} now={now} />
+          <RowAct r={r} primary={r === call && timeOf(r, dayHours, now).tone !== 'plain'} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The phone's queue: the first thing alone, and what comes after it. */
+function PhoneRows({ rows, dayHours, now }: { readonly rows: readonly DeskRow[]; readonly dayHours: number; readonly now: number }) {
+  const [past, setPast] = useState<readonly string[]>([]);
+  const left = rows.filter((r) => !past.includes(r.id));
+  const first = left[0] ?? rows[0];
+  if (!first) return null;
+  const then = [...left.filter((r) => r !== first), ...rows.filter((r) => r !== first && past.includes(r.id))];
+  const who = [first.kind === 'call' ? rowTime(first.since, dayOf(now)) : first.who ? nameOf(first.who) : undefined, first.priority, first.desk].filter(Boolean).join(', ');
+  return (
+    <>
+      <section className="qd-first" aria-label="First">
+        <div className="top">
+          <Due r={first} dayHours={dayHours} now={now} />
+          <span>{who}</span>
+        </div>
+        <h2>{first.title}</h2>
+        {first.says ? <p>{first.says}</p> : null}
+        <div className="acts">
+          <RowAct r={first} primary />
+          {left.length > 1 ? (
+            <button type="button" className="btn sm" onClick={() => setPast([...past, first.id])}>
+              Not now
+            </button>
+          ) : null}
+        </div>
+      </section>
+      {then.length ? (
+        <>
+          <h2 className="qd-h">Then</h2>
+          <ul className="qd-list">
+            {then.map((r) => (
+              <li key={r.id}>
+                <RowIcon r={r} />
+                <span className="qd-t">
+                  <a {...(r.href ? { href: r.href } : r.number ? { href: dialHref(r.number), target: '_blank', rel: 'noreferrer' } : {})}>{r.title}</a>
+                  <span>{timeOf(r, dayHours, now).text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function NewTicket({ desks }: { readonly desks: ViewOf<'service-desk'>['desks'] }) {
+  const only = desks.length === 1 ? desks[0] : undefined;
+  return only ? (
+    <a className="btn" href={only.ask}>
+      New ticket
+    </a>
+  ) : (
+    <MenuButton label="New ticket" ariaLabel="New ticket" align="right" items={desks.map((d) => ({ label: d.name, href: d.ask }))} />
+  );
+}
+
+export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-desk'> }) {
+  const now = useMinute(m.at);
+  const phone = usePhone();
+  const { say, refresh } = useActs();
+  const [cut, setCut] = useState<Cut>('mine');
+  const [busy, setBusy] = useState(false);
+  const calls = useQuery({ queryKey: ['desk-calls'], queryFn: ({ signal }) => get<{ calls: readonly DeskRow[] }>('/api/v1/service-desk/calls', signal), enabled: m.calls === true, refetchInterval: MINUTE, retry: false });
+  const rows = [...m.tickets, ...(calls.data?.calls ?? [])].sort(byOwed(now));
+  const count = (c: Cut): number => rows.filter((r) => inCut(r, c)).length;
+  const shown = rows.filter((r) => inCut(r, cut));
+  const next = rows.find((r) => inCut(r, 'mine'));
+
+  const take = async (): Promise<void> => {
+    if (!next) return;
+    if (next.kind === 'call' && next.number) return void window.open(dialHref(next.number), '_blank', 'noreferrer');
+    if (next.mine && next.href) return navigate(next.href);
+    setBusy(true);
+    try {
+      const got = await send<{ href: string | null }>('POST', '/api/v1/service-desk/take', { ticket: next.id });
+      if (got.href) return navigate(got.href);
+      say('Somebody took the last one.');
+      await refresh();
+    } catch (err) {
+      say(err instanceof Error ? err.message : 'That did not work. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const names = m.desks.map((d) => d.name).join(', ');
+  return (
+    <div className="sdesk">
+      <PageHeader
+        title="Desk"
+        {...(phone ? {} : { mode: <span className="qd-of">{names}</span> })}
+        actions={
+          phone ? undefined : (
+            <>
+              <NewTicket desks={m.desks} />
+              <button type="button" className="btn primary" disabled={!next || busy} onClick={() => void take()}>
+                Take the next one
+              </button>
+            </>
+          )
+        }
+      />
+      {phone ? (
+        <InBar>
+          <span className="qd-need">{count('everyone') === 1 ? '1 needs us' : `${count('everyone')} need us`}</span>
+        </InBar>
+      ) : (
+        <div className="qd-cuts" role="group" aria-label="What the list shows">
+          {CUTS.map((c) => (
+            <button key={c} type="button" aria-pressed={c === cut} onClick={() => setCut(c)}>
+              {CUT_WORD[c]} {count(c)}
+            </button>
+          ))}
+        </div>
+      )}
+      {calls.isError ? <p className="qd-miss">The missed calls could not be read. They are asked for again each minute.</p> : null}
+      {!shown.length ? <p className="qd-none">{m.calls && calls.isPending ? 'Reading the missed calls.' : NONE[cut]}</p> : phone ? <PhoneRows rows={shown} dayHours={m.dayHours} now={now} /> : <Rows rows={shown} dayHours={m.dayHours} now={now} />}
+      {phone ? (
+        <p className="qd-more">
+          {CUTS.filter((c) => c !== cut).map((c) => (
+            <button key={c} type="button" onClick={() => setCut(c)}>
+              {CUT_WORD[c]} {count(c)}
+            </button>
+          ))}
+          <NewTicket desks={m.desks} />
+        </p>
+      ) : null}
+    </div>
+  );
+}

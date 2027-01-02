@@ -22,8 +22,10 @@ import paddedCard from './padded-card.ts';
 import recordPage from './record-page.ts';
 import spaceOverviewPage from './space-overview-page.ts';
 import sprintReviewCard from './sprint-review-card.ts';
+import startCardInPlainWords from './start-card-in-plain-words.ts';
 import stepAMachineCanDo from './step-a-machine-can-do.ts';
 import stepThatAsksForACheck from './step-that-asks-for-a-check.ts';
+import stepWrittenForAnAgent from './step-written-for-an-agent.ts';
 import todayPage from './today-page.ts';
 import workListPage from './work-list-page.ts';
 
@@ -50,8 +52,10 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'record-page': recordPage,
   'space-overview-page': spaceOverviewPage,
   'sprint-review-card': sprintReviewCard,
+  'start-card-in-plain-words': startCardInPlainWords,
   'step-a-machine-can-do': stepAMachineCanDo,
   'step-that-asks-for-a-check': stepThatAsksForACheck,
+  'step-written-for-an-agent': stepWrittenForAnAgent,
   'today-page': todayPage,
   'work-list-page': workListPage,
 };

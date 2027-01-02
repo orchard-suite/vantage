@@ -8,7 +8,7 @@ import { resting } from '../../../../hub/src/web/orchestrate-filter.ts';
 import type { WorkRow } from '../../../../hub/src/web/orchestrate-work-model.ts';
 import { STAND_WORD, standOf, type Column } from '../../../../hub/src/web/worklist-model.ts';
 import { peopleWords } from '../../../../hub/src/tracking/asker-shape.ts';
-import { LOOK_TEXT } from '../../../../hub/src/tracking/look-shape.ts';
+import { blankSays, LOOK_TEXT } from '../../../../hub/src/tracking/look-shape.ts';
 import type { Look } from '../../../../hub/src/tracking/look.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { Ring } from '../../kit/marks.tsx';
@@ -115,7 +115,7 @@ export function Under({ r, epic, queued }: { readonly r: WorkRow; readonly epic:
       ) : null}
       {r.look ? (
         <small className="wl-look">
-          {LOOK_TEXT}: {and(r.look)} {r.look.length === 1 ? 'is' : 'are'} blank
+          {LOOK_TEXT}: {blankSays(r.look)}
         </small>
       ) : null}
       {epic ? <small>{epic}</small> : null}

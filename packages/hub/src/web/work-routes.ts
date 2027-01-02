@@ -18,6 +18,7 @@ import { startingOf } from '../tracking/starting.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
 import { isWorked } from '../tracking/worked.ts';
+import { maySendNotes } from '../tracking/note-mail.ts';
 import { owedBy } from '../tracking/messages.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { snoozedFor } from '../desk/snooze.ts';
@@ -79,9 +80,11 @@ import { heldAt } from '../tracking/held-up.ts';
 import type { ItemPageModel } from './item-page.ts';
 import { restsOf } from './rests.ts';
 import { itemLock } from './item-lock.ts';
-import { goSteps, parentTurn } from './item-parent.ts';
+import { goSteps, ITEM_PAGE_PARTS, parentTurn } from './item-parent.ts';
+import { featureRows, oneWork } from './item-crossing.ts';
 import { startView } from './item-start.ts';
 import { itemModel } from './item-model.ts';
+import { epicRoute } from './epic-route.ts';
 import { commentShown } from '../page-comments/work.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { pressRules } from '../tracking/rule-pass.ts';
@@ -109,6 +112,7 @@ import { parseQuery } from '../tracking/query.ts';
 import { queryPage } from './query-page.ts';
 import { workTabModel } from './work-model.ts';
 import type { QuestionKind } from './item-tree.ts';
+import { deskOf } from './item-desk.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
 import { itemPlan } from '../tracking/schedule.ts';
@@ -123,6 +127,10 @@ import { insightView } from './insight-view.ts';
 import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { desksOf, works } from '../service-desk/roster.ts';
+import { ticketPage } from './ticket-page.ts';
+import { nameOf } from './people.ts';
+import { DESK_PAGE } from './service-desk-page.ts';
 
 /** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
 /** The space's task list as the item page offers it for a question: its address, and the move from its first state to done. */
@@ -279,13 +287,16 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const f = await findReadable(ctx, p, c.req.param('key'));
     const ws = await workspaceById(ctx.db, f.item.workspaceId);
     // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
-    if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(itemUrl(ws.slug, f.item.key));
+    if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(`${itemUrl(ws.slug, f.item.key)}${new URL(c.req.url).search}`);
     // Who reads an item in public alone reads its public view (VAN-3155), a page of its own that asks nothing else of the item. A stakeholder's crumbs lead back to the space's queue.
     if (f.publicly) {
       const ask = await publicItem(ctx, p, f);
       const staked = f.caller.stakes && ws ? { label: f.caller.stakes, href: `/w/${encodeURIComponent(ws.slug)}` } : undefined;
       return sendPage(ctx, c, { title: `${ask.key} ${ask.title}`, place: staked ? { kind: 'workspace', slug: ws!.slug } : { kind: 'other' }, crumbs: [...(staked ? [staked] : []), { label: f.kind.name }, { label: ask.key }], view: { kind: 'asked', ask } });
     }
+    // Who works its desk opens a ticket on its talk (VAN-5108); the item's own page is `?all=1`.
+    const ticket = ws && c.req.query('all') === undefined ? await ticketPage(ctx, p, f, ws) : undefined;
+    if (ticket) return sendPage(ctx, c, { title: ticket.title, place: { kind: 'service-desk' }, crumbs: [{ label: 'Desk', href: DESK_PAGE }, { label: nameOf(ticket.row.who ?? ticket.key) }], view: { kind: 'ticket', ...ticket } });
     // A plan opens on its work (VAN-3211); its item page, with its history and its fields, is `?as=item`.
     if (isPlan(f.kind.definition) && c.req.query('as') !== 'item') {
       const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
@@ -314,7 +325,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const builds = buildsFor(p, f);
     // An open item with open parts: its own schedule, which its page groups them by.
     const split = card.related.partsDone < card.related.partsTotal && !card.goal && card.class !== 'done' && card.class !== 'parked';
-    const [tl, files, body, working, locked, ahead, plan, from, waits, since, named, rests] = await Promise.all([timelineOf(ctx, f), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id), runsWait(ctx.dbRead, p, [f.item.id]), lastVisit(ctx, p.userId, 'item', f.item.id), namedIn(ctx, p, p.orgId, f.item.id).then((n) => namedList(ctx, p, n.sources, f.item.workspaceId)), restsOf(ctx, p, f.item)]);
+    // An epic says where it fits in the plan: what comes before it, and what comes after.
+    const splits = !parentId && card.related.partsTotal > 0 && !card.goal && card.class !== 'parked';
+    const [route, tl, files, body, working, locked, ahead, plan, from, waits, since, named, rests, features] = await Promise.all([splits ? epicRoute(ctx, p, f) : undefined, timelineOf(ctx, f), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, split ? itemPlan(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id), runsWait(ctx.dbRead, p, [f.item.id]), lastVisit(ctx, p.userId, 'item', f.item.id), namedIn(ctx, p, p.orgId, f.item.id).then((n) => namedList(ctx, p, n.sources, f.item.workspaceId)), restsOf(ctx, p, f.item), oneWork(card, isInsight(f.kind.definition)) ? featureRows(ctx, p, card) : undefined]);
     const talk = await itemTalk(ctx, p, f, tl);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on. One laid from changes has no view to open; its flow page draws it.
     const drawn = f.kind.definition.drawnIn;
@@ -343,10 +356,14 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
         : undefined,
       f.item.class === 'not-started' ? heldAt(ctx, p, f.item.key) : undefined,
     ]);
+    const desk = open && isRequest(def) ? await deskOf(ctx, p, f, { edits: author && !card.mirrored && !f.locked, clock: !!card.targets?.some((t) => t.state === 'waiting') }) : undefined;
     const page: ItemPageModel = {
       card,
+      route,
+      desk,
       changed: card.stale ? await footingChanges(ctx, p, f.item) : undefined,
       parent,
+      features,
       blockers,
       keys,
       body,
@@ -359,7 +376,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       mover: card.moving?.kind === 'person' && card.moving.who !== p.userId ? { name: (await people(ctx, [card.moving.who])).get(card.moving.who) ?? 'Someone else', checks: def.moves.some((x) => x.from === f.item.state && x.step === 'check') } : undefined,
       talk,
       since,
-      write: author || notesAsAsker(f) ? { as: isRequest(def) ? (notesAsAsker(f) ? 'own' : 'asks') : 'note', ...(author && open ? { reach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}), ...(author && !isRequest(def) && working.runs.rounds.length ? { to: 'run' as const } : {}) } : undefined,
+      write: author || notesAsAsker(f) ? { as: isRequest(def) ? (notesAsAsker(f) ? 'own' : 'asks') : 'note', ...(desk?.who ? { ask: true as const } : {}), ...(author && open ? { reach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}), ...(author && !isRequest(def) && working.runs.rounds.length ? { to: 'run' as const } : {}), ...(maySendNotes(ctx, f) ? { mails: true as const } : {}) } : undefined,
       files,
       showcaseFile: f.item.showcase?.verdict === 'made' ? f.item.showcase.fileId : undefined,
       showcaseAsk: card.goal || card.proposal || f.item.class === 'parked' || !(f.caller.role === 'author' || f.item.showcase?.ask) ? undefined : { ...(f.item.showcase?.ask ? { asked: f.item.showcase.ask.audience ? { audience: f.item.showcase.ask.audience } : {} } : {}), may: f.caller.role === 'author' && !card.mirrored },
@@ -395,7 +412,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       starting: f.item.go && !f.item.holders.length ? (await startingOf(ctx, ctx.db, p.orgId, [f.item.id])).get(f.item.id)?.starting : undefined,
       draftPlan: f.item.class === 'not-started' ? await draftPlanOf(ctx, p, f) : undefined,
       heldUp,
-      questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
+      questionKind: f.caller.role === 'author' && !isRequest(def) ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
       fenced: f.caller.fenced ? { approves: !!card.plan?.ready && openMoves(f.kind.definition, f.item, { ...f.caller, fenced: undefined }, members).some((o) => o.to === card.plan?.to) } : undefined,
       stops: await stopsFor(ctx, p, f),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
@@ -429,8 +446,10 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
         : {}),
     };
     const side = await requestSide(ctx, p, f, moves, card.jobs ?? []);
-    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [{ label: card.key }];
-    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page), ...(side ? { ask: side } : {}), ...(named.in.length ? { named } : {}), ...(rests ? { rests } : {}) } });
+    // Someone who works this desk and is no member of its space came from the Desk, and goes back there.
+    const onDesk = !workspace && (await desksOf(ctx.dbRead, p)).some((d) => d.id === f.item.workspaceId && works(d));
+    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [...(onDesk ? [{ label: 'Desk', href: DESK_PAGE }] : []), { label: card.key }];
+    return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: onDesk ? 'service-desk' : 'home' }, node: `work:${f.kind.address}`, crumbs, ...(workspace ? { recent: { kind: 'item' as const, id: f.item.id, label: card.key, title: card.title, href: itemHref(workspace.slug, card.key), space: workspace.slug, at: new Date().toISOString() } } : {}), ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page), ...(side ? { ask: side } : {}), ...(named.in.length ? { named } : {}), ...(rests ? { rests } : {}) } });
   });
 
   // A person's pack for one round of a checkpoint (VAN-3161), at their own workspace: theirs, or their manager's to read.
@@ -475,7 +494,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const f = await findItem(ctx, p, c.req.param('key'));
     const ws = await workspaceById(ctx.db, f.item.workspaceId);
-    if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(`${itemUrl(ws.slug, f.item.key)}/parts`);
+    if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(`${itemUrl(ws.slug, f.item.key)}/parts${new URL(c.req.url).search}`);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
     if (!workspace) throw new HttpError(404, `no item ${f.item.key} that you may see`);
     const related = await relatedOf(ctx, p, f, 0);
@@ -495,6 +514,3 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
 
   return app;
 }
-
-/** The most parts an item's page lists; past it the page names the read for the rest. */
-const ITEM_PAGE_PARTS = 200;

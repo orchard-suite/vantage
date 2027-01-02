@@ -75,14 +75,16 @@ Open an item that an agent works on. The card at the top says what it does now. 
 
 ![An item's card with the pulse of its work](pictures/item-pulse.webp)
 
-Press the pulse to see each part with its time.
+The words under it add up the time. When the agent is not at work, the pulse has the name **How it went**. Press the pulse to see each part with its time. Each thin bar in the green is about 5 minutes, and a taller bar means the agent took more steps, such as reading a file.
 
 When the agent is not at work, the card says why, and who can move it on:
 
 | The card says | Who acts |
 |---|---|
 | **Waits on you** | You. The button beside it opens what it needs |
-| **Waits on other work** | Nobody. It goes on by itself when that work is done |
+| **Waiting on other work** | Nobody. It starts again by itself when that work is done |
+| **Stuck behind other work** | You, on the other work. The button opens it |
+| **Paused** | You. Nothing starts it again until you press **Resume** |
 | **Stopped** | You. Read why, then press **Try again** |
 
 ## Write to an agent that waits on you {#agent-waits}
@@ -102,7 +104,7 @@ Sometimes nothing can reach the agent, for example when its computer does not li
 
 ## Answer an agent on your own computer {#asks-in-its-app}
 
-An agent in T3 Code, on your computer, can stop to ask you something. The same question opens in Vantage, for you alone. You do not have to go back to that computer.
+An agent in T3 Code, on your computer, can stop to ask you something. The same question opens for you in Vantage. You do not have to go back to that computer.
 
 1. Under **Needs you**, press **Answer**.
 2. Read the question. If it has a command, run it first.

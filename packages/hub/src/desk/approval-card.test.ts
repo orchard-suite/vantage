@@ -47,14 +47,14 @@ describe('an approval card', () => {
     const [card, ...more] = await cards();
     expect(more).toEqual([]);
     expect(card).toMatchObject({ kind: 'approval', id: 'move:shaping', header: 'Approve the design?', why: 'Nobody builds it until its design has a yes.', multi: false });
-    expect(card!.text).toStartWith('**Is the design for ADA-1 good enough to build?**');
+    expect(card!.text).toStartWith('**Is the design for "Queue the orders" good enough to build?**');
     // The hub's three lines: what led here, what each choice starts, and what stays stuck.
-    expect(card!.before).toStartWith('You last acted on ADA-1 today: you ');
-    expect(card!.silent).toBe('With no answer, nobody goes on with it, and ADA-1 stays in Shaping.');
+    expect(card!.before).toStartWith('You ');
+    expect(card!.silent).toBe('With no answer, nobody goes on with it.');
     expect(card!.choices.map((c) => [c.label, c.note])).toEqual([['Approve', undefined], ['Decline', 'needed']]);
     for (const c of card!.choices) expect(c.then!.length).toBeGreaterThan(20);
     expect(card!.choices[0]).toMatchObject({ line: 'The design is good to build as it reads.', pick: true, because: 'ada@example.com wrote the design and asks for your yes.' });
-    expect(card!.choices[0]!.then).toStartWith('ADA-1 goes to Ready.');
+    expect(card!.choices[0]!.then).toStartWith('It goes to Ready.');
     // The page offers the card's moves on the card alone, and the card leads it.
     const runs = (await itemAgents(t.ctx, p, await findItem(t.ctx, p, 'ADA-1'), true)).runs;
     expect(runs.approvals?.map((c) => c.id)).toEqual(['move:shaping']);
@@ -81,7 +81,7 @@ describe('an approval card', () => {
     const commit = (c: string, release?: { tag: string; at: string }) => ({ repository: 'github.com/acme/shop', sha: c.repeat(40), at: '2026-12-01T10:00:00Z', ...(release ? { release } : {}) });
     await proveItems(t.ctx, p.orgId, new Map([[id, [commit('a', { tag: 'v1.2.0', at: '2026-12-01T12:00:00Z' }), commit('b')]]]));
     const [card] = await cards();
-    expect(card!.text).toStartWith('**Is the design for ADA-1 right, now that it is built?**');
+    expect(card!.text).toStartWith('**Is the design for "Queue the orders" right, now that it is built?**');
     expect(card!.choices[0]!.because).toBe('2 commits for it have landed, and 1 is released, before anyone approved its design.');
     expect((await decide({ question: card!.id!, option: 'Approve' }, 'd1')).status).toBe(200);
     // Approved, a plain start is never refused, and its builder hears what landed before anything else to do.
@@ -95,7 +95,7 @@ describe('an approval card', () => {
     await move(t.ctx, p, 'ADA-1', { to: 'building' }, 'm1');
     await move(t.ctx, p, 'ADA-1', { to: 'shaping', note: 'The queue drops orders.' }, 'm2');
     expect(await ahead()).toEqual([0, undefined]);
-    expect((await cards())[0]!.text).toStartWith('**Is the design for ADA-1 good enough to build?**');
+    expect((await cards())[0]!.text).toStartWith('**Is the design for "Queue the orders" good enough to build?**');
   });
 
   test("a person is offered no yes the hub would refuse: while an agent's run holds the item its card and moves are gone, and they come back when it lets go (VAN-3064)", async () => {

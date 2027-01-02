@@ -23,6 +23,7 @@ import { UnsnoozeButton } from './snooze-menu.tsx';
 import { Delegation } from './item-runs.tsx';
 import { Fact, GoFact } from './item-lead.tsx';
 import { Fold } from './item-fold.tsx';
+import { AddPart } from './item-parts.tsx';
 import { Question } from './item-sections.tsx';
 import { FeatureFact } from './item-feature.tsx';
 import { LookFact, TypedFact } from './item-typed.tsx';
@@ -280,17 +281,24 @@ function LinkFold({ id, g, n }: { readonly id: string; readonly g: LinkGroup; re
 }
 
 /** One relation's targets, each with its state; past five, a press lists the rest. */
-function LinkList({ g, bare }: { readonly g: LinkGroup; /** Its fold names it. */ readonly bare?: boolean }) {
+function LinkList({ g, bare, named }: { readonly g: LinkGroup; /** Its fold names it. */ readonly bare?: boolean; /** Each target by its title, its key under it. */ readonly named?: boolean }) {
   const [all, setAll] = useState(false);
   const shown = all ? g.targets : g.targets.slice(0, SHOWN);
   return (
-    <section className="oi-links" aria-label={g.label}>
+    <section className={named ? 'oi-links named' : 'oi-links'} aria-label={g.label}>
       {bare ? null : <h2>{g.label}</h2>}
       <ul>
         {shown.map((t, i) => (
           <li key={`${t.text}-${i}`}>
             {t.state ? <Ring cls={t.state.cls} /> : null}
-            {t.url && g.label === 'About' ? (
+            {named && t.title && t.url ? (
+              <>
+                <a className="oi-lt" href={t.url}>
+                  {t.title}
+                </a>
+                <span className="oi-key">{t.text}</span>
+              </>
+            ) : t.url && g.label === 'About' ? (
               <ThingLink href={t.url} text={t.text} />
             ) : t.url ? (
               <a className="oi-key" href={t.url}>
@@ -299,7 +307,7 @@ function LinkList({ g, bare }: { readonly g: LinkGroup; /** Its fold names it. *
             ) : (
               <span className="oi-key">{t.text}</span>
             )}
-            {t.title ? <span className="oi-lt">{t.title}</span> : null}
+            {t.title && !(named && t.url) ? <span className="oi-lt">{t.title}</span> : null}
             {t.state ? <span className="oi-m">{t.state.text}</span> : null}
           </li>
         ))}
@@ -312,6 +320,24 @@ function LinkList({ g, bare }: { readonly g: LinkGroup; /** Its fold names it. *
     </section>
   );
 }
+
+/** Its commits in one line, and each of them on a press. */
+function Commits({ g, on }: { readonly g: LinkGroup; /** When the newest landed. */ readonly on?: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  const n = g.targets.length;
+  return (
+    <section className="oi-links" aria-label={g.label}>
+      <h2>{g.label}</h2>
+      <button type="button" className="oi-link" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {`${n} commits landed${on ? ` ${new Date(on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}`}
+      </button>
+      {open ? <LinkList g={g} bare /> : null}
+    </section>
+  );
+}
+
+/** Whether every target of a relation is a commit, which its address says. */
+const allCommits = (g: LinkGroup): boolean => g.targets.length > 1 && g.targets.every((t) => !!t.url && /\/commit\/[0-9a-f]+$/.test(t.url));
 
 /** The links a person adds from the page, each by what it means for this item. */
 const RELS: readonly (readonly [string, string])[] = [
@@ -388,22 +414,28 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
   // An ended item's plan is behind it: when it was planned for is one of its lesser facts.
   const late = ended && m.horizon ? 1 : 0;
   // An open epic keeps its first facts few: its tags are one of the rest.
-  const epic = !!m.epic && !!m.split;
+  const epic = !!m.epic && (!!m.split || !!m.route);
+  // What the crossing in the card of one piece of work already says is not said again here.
+  const one = m.crossing;
+  const placed = !!one?.features.length;
   const tags = epic && (m.tags.held.length > 0 || (m.tags.edit && m.tags.options.length > 0));
   // What its owner has to do with an item someone else asked for: it was sent to them to decide (VAN-5039).
   const routed = m.filing?.routed === 'to-decide' && !m.filing.mine;
-  const count = (tags ? 1 : 0) + (m.place ? 1 : 0) + others.length + (dated ? 1 : 0) + (snoozed ? 1 : 0) + rest.length + (f ? 1 : 0) + late + (m.side.delegation ? 1 : 0) + 1 + (routed ? 1 : 0) + (m.source ? 1 : 0) + (m.plan ? 1 : 0);
+  const count = (tags ? 1 : 0) + (m.place && !placed ? 1 : 0) + others.length + (dated ? 1 : 0) + (snoozed ? 1 : 0) + rest.length + (f ? 1 : 0) + late + (m.side.delegation ? 1 : 0) + 1 + (routed ? 1 : 0) + (m.source ? 1 : 0) + (m.plan ? 1 : 0);
   // Worked out from its plan (VAN-3211, One when): a fact to read, never a choice to press.
   const planned = m.horizon ? <Fact label="Planned for">{HORIZON_TEXT[m.horizon] ?? m.horizon}</Fact> : null;
   // The parent leads the page; a link to it here would say it again.
   const up = m.partOf?.parent.key;
-  const groups = (m.links?.groups ?? []).map((g) => ({ ...g, targets: g.targets.filter((t) => t.text !== up) })).filter((g) => g.targets.length);
+  // What an epic waits on and what waits on it stand on its route.
+  const drawn = new Set(m.route?.covers);
+  const shows = (g: LinkGroup, t: LinkGroup['targets'][number]): boolean => t.text !== up && !((g.label === 'Blocked by' || g.label === 'Frees') && drawn.has(t.text));
+  const groups = (m.links?.groups ?? []).map((g) => ({ ...g, targets: g.targets.filter((t) => shows(g, t)) })).filter((g) => g.targets.length);
   return (
     <aside className="oi-side" aria-label="Its facts">
       <dl className="ic-facts">
         {asking ? <AskedBy a={asking} /> : null}
         <OwnerFact m={m} />
-        <HoldersFact m={m} />
+        {one && ended && !m.holders.length ? null : <HoldersFact m={m} />}
         {m.look ? <LookFact look={m.look} /> : null}
         {wanted.map(field)}
         {m.go ? <GoFact g={m.go} /> : null}
@@ -438,7 +470,7 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
               <a href={m.plan}>Open in plan</a>
             </Fact>
           ) : null}
-          <FeatureFact m={m} />
+          {placed ? null : <FeatureFact m={m} />}
           {tags ? <TagsFact m={m} /> : null}
           {ended ? planned : null}
           {others.map(field)}
@@ -466,11 +498,19 @@ export function Rail({ m, asking }: { readonly m: ItemModel; readonly asking?: A
         {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
       </Fold>
       {groups.flatMap((g) => {
+        if (one?.waits && g.label === 'Blocked by') return [];
+        if (one?.waits && g.label === 'Frees') {
+          const ended = { ...g, targets: g.targets.filter((t) => t.state?.cls === 'done' || t.state?.cls === 'parked') };
+          return ended.targets.length ? [<LinkList key={g.label} g={ended} />] : [];
+        }
+        if (one && g.label === 'Decisions') return [<LinkList key={g.label} g={{ ...g, label: 'Decisions it follows' }} named />];
+        if (one && g.label === 'Proof' && allCommits(g)) return [<Commits key={g.label} g={g} on={m.standing?.rows.map((x) => x.at).sort().pop()} />];
         // What an epic still waits on is on its card, where the card says it.
         if (g.label === 'Blocked by') return [<WaitsOn key={g.label} targets={g.targets.filter((t) => !m.card.last?.some((r) => r.key === t.text))} mine={new Set(m.blockers?.steps.flatMap((x) => (x.yours && x.about ? [x.about] : [])))} />];
         return [epic ? <LinkFold key={g.label} id={`links-${g.label}`} g={g} /> : <LinkList key={g.label} g={g} />];
       })}
       {m.links?.hidden ? <p className="oi-quiet">{m.links.hidden} more links you may not see.</p> : null}
+      {one && m.parts?.add ? <AddPart parent={m.key} placeholder={m.parts.add} /> : null}
       {m.author ? <AddLink k={m.key} /> : null}
       {m.question ? <Question k={m.key} q={m.question} /> : null}
     </aside>

@@ -1,34 +1,71 @@
-## Go through the desk each day
+## Open the Desk {#the-desk}
 
-Do it here first. Then do it in your own space.
+If you work a service desk, a page called **Desk** is the first thing you see. It is one list of everything that waits for your desk. Do you work two desks? Both are in the same list.
 
-![Answer a request](pictures/practices/answer-a-request.json)
+![The Desk, with its parts numbered](pictures/desk-queue.webp)
 
-1. Open your space and press **Work**, then **Incoming**. These are the new ones. Give each a first answer, even if it is only a question.
-2. Press **Requests**. This is the queue. Start at the top, with the one that has the least time left.
-3. Open your [Inbox](view:inbox). People who wrote back to you are there.
-4. Before you go home, look at **Requests** once more. Nothing at the top should say **late**.
+1. **New ticket** writes one down for someone, such as a person who calls you.
+2. Three lists. **Mine and nobody's** is what you can work on. **Everyone** is the whole desk. **Waiting on others** is what waits for an answer from the person who asked.
+3. **Take the next one** opens the most urgent ticket nobody has, and puts your name on it.
+4. Who has it, and how much time is left. Red means late.
 
-### Answer the most urgent one first {#queue}
+A **ticket** is a request on your desk. [Today](view:today) is one press away, in the bar on the left.
 
-Press **Requests** in the list of views. It has two parts:
+Don't see **Desk**? The owner of the space says [who works the desk](view:set-up-a-desk#who-works-it).
 
-- **Waits on the team** is what you owe an answer. The one with the least time left is at the top.
-- **Waits on the asker** is what you asked a question about. Its clock stands still until they answer.
+Is the Desk not where you want to start? Open your own menu, then **Preferences**, and pick another **Start page**.
+
+## Work the list each day {#each-day}
+
+1. Press **Take the next one**. Answer it, even if you only ask a question.
+2. Go back to **Desk** and press it again.
+3. Before you go home, look at the list once more. Nothing at the top should be red.
+
+You never have to choose. The list is in the right order already, and two people who press at once get two different tickets.
+
+### What comes first {#queue}
+
+The ticket that is the longest past its time is at the top. Next is the one that runs out first. The times come from [what your team promised](view:set-up-a-desk#promises), and only working hours count. A customer who did not answer you comes after those who wait for you in the next hour.
+
+| It says | What it means |
+|---|---|
+| **First reply in 40 min** | Nobody has answered this person yet. Write to them in this time |
+| **Next word in 2 h** | You owe them a message by then. You said so, or they wrote last |
+| **Ask again now** | You waited for them, and they did not answer. Write again, or call |
+| **Solve by Tuesday** | It has to be solved by then |
+| **Late 2 h** | The time is over by two working hours |
+| **Since Monday** | A missed call with no time on it |
+
+### Call back someone you missed {#call-back}
+
+A missed call to your desk is in the list too. It says who called, and whether your phones rang.
+
+1. Press **Call back**. Your phone app opens with the number in it.
+2. When you have spoken, the call leaves the list by itself. That can take a few minutes.
+
+You see calls when your hub reads them, and when the owner of the space [named your phone queues](view:set-up-a-desk#phone-queues).
+
+### On your phone {#on-your-phone}
+
+The Desk works on a phone. The next ticket is a big card at the top, and the rest are under it.
+
+![The Desk on a phone](pictures/desk-phone.webp)
+
+### If you are also a member of the space {#in-the-space}
+
+Members of the space find the same requests in the space, under **Work**. **Incoming** has the new ones, and **Requests** has all of them, in two parts: **Waits on the team** and **Waits on the asker**.
 
 ![The queue of requests, with the time left on each](pictures/request-queue.webp)
-
-Each row shows the person's group, the type, and the **Time left**, such as "3h 20m left" or "1h late". Point at it to see what is due and when, in your own time zone. The times come from [what your team promised](view:set-up-a-desk#promises).
 
 ### Fill in what an email left out {#needs-a-look}
 
 An email may leave out something your team needs, such as the number of the till. If [the triage job](view:desk-with-sprout#triage-job) cannot find it in the email, the request shows **Needs a look** and names what is blank.
 
-1. Press **Requests that need a look** in the list of views.
+1. On the **Desk**, the line under such a ticket says **Needs a look**. Open the ticket and press **Fill it in**. In the space, press **Work**, then **Requests that need a look** in the list of views.
 
    ![Requests that need a look, each with what is blank](pictures/request-look-list.webp)
 
-2. Open one. What is blank is at the side, under **Needs a look**.
+2. What is blank is at the side, under **Needs a look**.
 
    ![A request that needs a look, with a box for the field that is blank](pictures/request-look.webp)
 
@@ -36,13 +73,61 @@ An email may leave out something your team needs, such as the number of the till
 
 **Needs a look** goes away when nothing is blank. To fix a value the job got wrong, press **More details**, then press the value.
 
+## Answer a ticket {#answer-a-ticket}
+
+Press **Take the next one**, or **Open** on a row. You see what was said, oldest first. The box for your answer is right under it.
+
+![A ticket, with its parts numbered](pictures/desk-ticket.webp)
+
+1. How urgent it is, and when you owe the next message.
+2. What was said. Yours are blue.
+3. Who reads your words: the customer, or only your team.
+4. What happens next. Every answer ends with one of these.
+5. What your desk does when the customer stops answering.
+
+### Say what happens next {#what-next}
+
+1. Write your answer.
+2. Beside **Then**, pick one.
+3. Press **Send**.
+
+| You pick | What happens |
+|---|---|
+| **I write again** and a time | The ticket stays yours, and stands in your list by that time. Press it again to pick another time |
+| **Wait for** and their name | The ticket leaves your list, and your clock stands still. It comes back when they write, or on the day it says |
+| **Solved** | The ticket closes, and your words tell them how |
+
+So no ticket is forgotten: each one says what comes next, who does it, and when. If you answer some other way, such as by email, the ticket takes your desk's usual time.
+
+Did nobody have the ticket? It is yours once you answer it.
+
+A **Note for the team** changes nothing, unless you pick what happens next.
+
+### Hand it on {#hand-it-on}
+
+Is it better with someone else, or with another desk?
+
+1. Press **Hand it on**.
+2. Pick the person or the desk.
+3. Say why, in one line. They read it first.
+
+![Handing a ticket to a colleague, with the reason](pictures/desk-hand.webp)
+
+### Everything else {#everything-else}
+
+The three dots open **Everything about this ticket**: its history, its owner, its links, and the choices below.
+
 ## Answer a request
 
-1. Open your space and press **Work**, then **Incoming**.
+Do it here first. Then do it in your own space.
+
+![Answer a request](pictures/practices/answer-a-request.json)
+
+1. Press **Take the next one** on the Desk. In a space, press **Work**, then **Incoming**.
 
    ![New requests in a space](pictures/request-list.webp)
 
-2. Open the oldest one.
+2. The ticket opens. From a list, open the oldest one.
 
    ![One request, with the choices for answering it](pictures/request-page.webp)
 
@@ -72,7 +157,13 @@ Is **Accept** still grey after you chose? The box says why. A request from outsi
 
 ![The box for why, on the card of the request](pictures/desk-decline.webp)
 
-A request from your own team has no **Accept** button, because nobody has to agree to it first. Press **Start** to give it to an agent. To do it yourself, press the three dots, then **Accept by hand** or **Decline**.
+Nobody has to agree first to a request from your own team, so its card does not ask. It says what you do next: **Reply or ask**, or **Take it**. The other choices are under the three dots.
+
+**Accept** offers only lists that still take new work. Is a list finished? Its owner can close it, and it is no longer offered.
+
+### Give it to an agent {#give-it-to-an-agent}
+
+Can an agent do what the person asks? Press the three dots on the card, then **Start**. You see **Start** only if you may start an agent.
 
 The page says **Routed to** you **to decide**, because the request came to you for an answer. In your [Inbox](view:inbox) and on the board, each request also says who it is from.
 
@@ -85,8 +176,12 @@ When you mark a request as a duplicate, the people who asked for it move to the 
 A request without an owner is everyone's, and so nobody's.
 
 1. Open the request.
-2. Press the name beside **Owner**. On a request that was sent to your team, it says **Routed to**.
-3. Press **Me**, or type a colleague's email and press **Make owner**.
+2. Press **Take it**. You are its owner now. You do not see the button on a request that is yours already.
+
+To give it to a colleague:
+
+1. Press the name beside **Owner**. On a request that was sent to your team, it says **Routed to**.
+2. Type their email and press **Make owner**.
 
    ![The owner of a request, with the choices for a new one](pictures/desk-take.webp)
 
@@ -96,12 +191,13 @@ Your space can do this for you. A [rule](view:kinds#let-a-rule-do-the-next-step)
 
 Open **Notes** on the request and write your note. Then pick who it is for.
 
-![The box for a note on a request, with a button for the team and one for the person who asked](pictures/request-note.webp)
+![The box for a note on a request, with a button for the team, one to reply, and one to ask a question](pictures/request-note.webp)
 
-- **Note for the team** is read only by your team.
+- **Note for the team** is read by your team. It is not on the asker's page, and not in their email.
 - **Reply to the asker** is read by the person who asked, and by everyone else who can read the request. The person who asked gets it by email, so write it as you would write to them.
+- **Ask and wait for the answer** sends them a question. [The request waits until they answer](#ask-the-asker).
 
-Did you get an email about a note? Reply to it, and your words join that note's thread. A reply to a note for the team is read only by the team.
+Did you get an email about a note? Reply to it, and your words join that note's thread. A reply to a note for the team is for the team too.
 
 **Does a help page answer it?** The pages that fit are under the box. Press **Send to the asker** beside one. The person who asked gets a reply with a link to it. The other pages are under **Other help pages**.
 
@@ -109,13 +205,57 @@ Did you get an email about a note? Reply to it, and your words join that note's 
 
 You see this when your space has [help pages](view:set-up-a-desk#help-pages).
 
-A file you add is read by the same people as its note. Each note says **Only the team reads this** or **The asker reads this**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. If the asker could read it for a while, they may have.
+A file you add is read by the same people as its note. Each note says **The team reads this** or **The asker reads this**. If you picked the wrong one, press the note, then the three dots, and change it. The page keeps a line that says you did. If the asker could read it for a while, they may have.
+
+### Ask someone outside, such as a vendor {#send-by-email}
+
+Sometimes the answer is not with you. It is with a vendor, or with another team. You can send them a note by email from the request, and their answer comes back to it.
+
+1. Open **Notes** on the request, press the box, and press **Send by email**.
+2. In **To**, type their email. For a person who uses Vantage, you can type their name. You can add up to ten people.
+3. Write your note, and press **Send by email**.
+
+![The box for a note, with the email address of a vendor in it](pictures/desk-mail-box.webp)
+
+They get an email with your words, your name, and the title of the request. They get nothing else: not the words of the person who asked, and not your other notes. So write all they need to know.
+
+When they reply to the email, their words and files come into the same thread. You get a notice in your [Inbox](view:inbox).
+
+![A note sent to a vendor, with the answer that came back under it](pictures/desk-mail-thread.webp)
+
+1. Who the note went to. If an email did not go out, this line says so.
+2. What they answered, and the file they sent.
+3. What you can do next. **Reply by email** writes to them again. **Reply** writes to your team.
+
+This thread is a note for your team. It is not sent to the person who asked.
+
+Did you, or an agent, already write the note for the team? Press it, then **More**, then **Send by email**. You can change the words first.
+
+A few things to know:
+
+- An email takes words, not files.
+- You cannot change a note after it was sent. Send another one.
+- An answer counts only when it comes from the address you wrote to. If they pass the email on, a reply from the other person does not come in.
+- An agent can send a note to people who use Vantage. Only a person can send one to anybody else.
+- **Send by email** shows when your hub can get answers by email. An admin sets that up.
 
 ### Ask the person something {#ask-the-asker}
 
-Is something missing, such as which store it is? Write a **Reply to the asker** with one clear question. They get it by email and can reply to it.
+Is something missing, such as which store it is? Ask, and the request waits for the answer.
 
-A reply does not stop your clock. To stop it, have Sprout ask for you: "Ask Bob which store this is, as a question on the request." It then comes to their [Inbox](view:inbox) too, the request moves to **Waits on the asker**, and the clock stands still until they answer.
+1. Press **Reply or ask** on the card. The box for a note opens.
+2. Write one clear question.
+3. Press **Ask and wait for the answer**.
+
+![A request that waits for the person who asked, with the question on its card](pictures/request-waits.webp)
+
+- The person who asked gets your question by email and in their [Inbox](view:inbox). They reply to the email, or answer on the page.
+- The request moves to **Waits on the asker**, and the clock stands still. It starts again when they answer.
+- Everyone who can read the request can read the question and the answer.
+
+Did you find the answer yourself? Press **Take the question back** on the card.
+
+A question is words only, and short. To send a file or a longer text, write a **Reply to the asker**. A reply does not stop your clock.
 
 ### Send it on to the right team {#send-it-on}
 
@@ -191,13 +331,12 @@ Older requests may say less.
 
 ## Who can read a request {#who-reads}
 
-The team reads all of it. So do the person who owns it and the people who work on it. Everyone else reads a shorter page, or nothing.
+The team reads all of it. So do the person who owns it and the people who work on it. Others read a shorter page.
 
 | Who | What they read |
 |---|---|
 | The person who asked, people the team asked a question, and people who must approve it | The shorter page |
-| Others who can ask this team for things, and the space's [stakeholders](view:who-can-open#stakeholders) | The shorter page, if the request is open. If it is private, they do not find it at all |
-| Everyone else | Nothing |
+| Others who can ask this team for things, and the space's [stakeholders](view:who-can-open#stakeholders) | The shorter page, if the request is open |
 
 The shorter page shows:
 
@@ -230,7 +369,7 @@ Sorting requests like this is called **triage**. Ask yourself:
 
 | You want to know | Where to look |
 |---|---|
-| What is late, or nearly late | **Work**, then **Requests**. Sort by **Time left** |
+| What is late, or nearly late | **Desk**, then **Everyone** |
 | What most people want | **Work**, with the column **Asked by**. Sort by **Most asked for** |
 | How often you keep your promises | Ask Sprout for the **targets** of your request list |
 | Which questions come back again and again | Ask Sprout: "What do people ask us most this month? Which help page is missing?" |
@@ -252,18 +391,18 @@ You can [save any of these lists](view:lists) for your whole team, and put them 
     - 'Ask the person to file it again'
   why: 'The other team gets it with all its words, and the person who asked still follows it.'
   part: 'send-it-on'
-- ask: 'You want to tell a colleague that the printer is too old. Which note do you write?'
-  right: 'Note for the team'
+- ask: 'You cannot go on until the person says which store it is. Which button do you press?'
+  right: 'Ask and wait for the answer'
   wrong:
     - 'Reply to the asker'
-    - 'An email to your colleague'
-  why: 'Only your team reads it, and it stays with the request.'
-  part: 'write-a-note'
-- ask: 'Which request do you answer first?'
-  right: 'The one at the top of the queue, with the least time left'
+    - 'Decline'
+  why: 'They get the question by email, and your clock stands still until they answer.'
+  part: 'ask-the-asker'
+- ask: 'Which ticket do you answer first?'
+  right: 'The one **Take the next one** opens'
   wrong:
     - 'The newest one'
     - 'The easiest one'
-  why: 'The queue puts what is due first at the top, in working hours.'
+  why: 'The list puts the latest one first, then the one that runs out next.'
   part: 'queue'
 ```

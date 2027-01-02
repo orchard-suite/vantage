@@ -114,6 +114,13 @@ export const writerSql = (ws: string, user: string): string => `exists (select 1
 const subjectSql = (a: string, user: string): string =>
   `((${a}.subject_kind = 'org' and ${a}.subject_id = lw.org_id) or (${a}.subject_kind = 'user' and ${a}.subject_id = ${user}) or (${a}.subject_kind = 'team' and ${a}.subject_id in (select tm.team_id from team_members tm where tm.user_id = ${user})))`;
 
+/** SQL for whether a person (`user`) works or runs the service desk of the space aliased `lw` (VAN-5108). */
+const desksSql = (user: string): string =>
+  `exists (select 1 from desk_people dp where dp.workspace_id = lw.id and dp.standing <> 'reader' and ((dp.subject_kind = 'user' and dp.subject_id = ${user}) or (dp.subject_kind = 'team' and dp.subject_id in (select tm.team_id from team_members tm where tm.user_id = ${user}))))`;
+
+/** SQL for whether a person (`user`) works or runs the service desk of a space (`ws`), so what they write on its requests is their team's word. */
+export const deskSql = (ws: string, user: string): string => `exists (select 1 from workspaces lw where lw.id = ${ws} and ${desksSql(user)})`;
+
 /** SQL for whether a person (`user`) manages the owner of the space aliased `lw`, however far above. The walk up keeps each once, so a loop in the org tree ends it. */
 const managesSql = (user: string): string =>
   `${user} in (with recursive up (id) as (select pm.manager_id from person_managers pm where pm.org_id = lw.org_id and pm.user_id = lw.owner_user_id union select pm.manager_id from up join person_managers pm on pm.org_id = lw.org_id and pm.user_id = up.id) select up.id from up)`;
@@ -152,9 +159,9 @@ export const stakedSpacesSql = (user: string, teams: string): string => {
       with recursive below (id) as (select pm.user_id from person_managers pm where pm.org_id = ${org} and pm.manager_id = ${user} union select pm.user_id from below join person_managers pm on pm.org_id = ${org} and pm.manager_id = below.id) select below.id from below))`;
 };
 
-/** SQL for whether a person (`user`) may file a request into a space (`ws`): a member of it, one of its filers, or a stakeholder of it, named or by managing its owner. Into a person's own space only their manager does. */
+/** SQL for whether a person (`user`) may file a request into a space (`ws`): a member of it, one of its filers, one who works its desk, or a stakeholder of it, named or by managing its owner. Into a person's own space only their manager does. */
 export const filesSql = (ws: string, user: string): string =>
-  `exists (select 1 from workspaces lw where lw.id = ${ws} and case when lw.kind = 'personal' then ${directSql(user)} else (lw.owner_user_id = ${user} or exists (select 1 from grants fg where fg.workspace_id = lw.id and ${subjectSql('fg', user)}) or exists (select 1 from filers ff where ff.workspace_id = lw.id and ${subjectSql('ff', user)}) or ${impliedSql(user)}) end)`;
+  `exists (select 1 from workspaces lw where lw.id = ${ws} and case when lw.kind = 'personal' then ${directSql(user)} else (lw.owner_user_id = ${user} or exists (select 1 from grants fg where fg.workspace_id = lw.id and ${subjectSql('fg', user)}) or exists (select 1 from filers ff where ff.workspace_id = lw.id and ${subjectSql('ff', user)}) or ${desksSql(user)} or ${impliedSql(user)}) end)`;
 
 /** SQL for whether one holder of a lane (`h.who`) of the space aliased `lw` is the person `user`. */
 const holdsSql = (user: string): string =>
@@ -175,7 +182,7 @@ export const laneSql = (ws: string, user: string): string =>
     from workspaces lw cross join lateral (select coalesce(lw.settings -> 'lanes', '${JSON.stringify(DEFAULT_LANES)}'::jsonb) as lanes) ls where lw.id = ${ws})`;
 
 /** The tables a lane is read from, so a request that writes one reads the lane again. */
-export const LANE_READS = ['workspaces', 'grants', 'filers', 'team_members', 'person_managers'] as const;
+export const LANE_READS = ['workspaces', 'grants', 'filers', 'team_members', 'person_managers', 'desk_people'] as const;
 
 /** SQL for whether a change this person sends into this space is weighed before anyone accepts it: their lane's gate. */
 const weighsSql = (ws: string, user: string): string => `coalesce((${laneSql(ws, user)} -> 'gate' ->> 'weigh')::boolean, false)`;

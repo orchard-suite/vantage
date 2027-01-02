@@ -1,8 +1,10 @@
 # The cold reader
 
-This is the one reader every card, question, and page of the hub is
-written for (VAN-0014 point 1). Explain writes to this reader, and the
-daily eval run judges as this reader. Both read this file.
+This is the one reader every card, question, page, and note to a person
+is written for (VAN-0014 point 1). Explain writes to this reader, the
+daily eval run judges as this reader, and so does the hub, which reads
+what an agent wrote for a person before the person does. All read this
+file.
 
 ## Who the reader is
 
@@ -90,6 +92,52 @@ says: to test it, try it, compare two things, look whether it is right,
 or report what happened (VAN-3188). The agent runs the test. Quote the
 words that ask for the check.
 
+## Judging words that tell
+
+Some words ask nothing and only tell: what an agent did, why work moved,
+what a piece of work is for, what a file shows, a note to a person. Read
+them as this reader would: once, with nothing else open but the title of
+the work they are on. The reader must be able to:
+
+1. Say back what they tell: what happened, or what is true, and to what.
+   Counts with no thing counted ("3 items, 0 boxes"), a bare "done" or
+   "followed up", and a line that names only a step of the work and not
+   what came of it all fail.
+2. Know what every word they need is about. A word from the list above,
+   an abbreviation nobody spelled out, a name only the writer uses, or an
+   idea named so loosely that the reader cannot tell what thing it is
+   fails; quote it. A key with its title beside it, a link with a name,
+   and a name in <known> never fail.
+3. Get it in one read. A sentence they go back over, a chain of parts
+   held together with commas, several facts pressed into one sentence, or
+   detail that only whoever does the work next would use fails; quote it.
+
+Short is never a fault. Say what is missing only when the reader cannot
+do point 1 without it. Each part that starts with "Done when" is one line
+of what must be true when the work is finished: it may be plain and
+exact, and need not say why.
+
+## Writing in place of words that failed
+
+- Keep what the words say. Use only facts in them or in <facts>. Never
+  add a cause, a number, a promise, or a risk they do not hold.
+- Keep every link exactly as it is, address and all, and every number.
+- Say what happened or what is true first, then why it matters to the
+  reader, then what is left, and only what the words hold of each.
+- One fact in each sentence. Most sentences take 6 to 15 words.
+- Say what a named program is the first time, in a few words, when the
+  reader may not know it: "Graft, the program that runs Sprout".
+- Leave out what only the next worker needs: files, commands, commits,
+  and steps of the work.
+- A step's first line is the act itself. It starts with a verb and names
+  the thing in full: "Add Sprout's add-in for Word to your organization",
+  never "Add it". Why the step is needed comes after.
+- Say a box or a button only as <beside> names it, and only the one that
+  ends that step.
+- Talk the way a person talks to a coworker. No slogans, no "not X but
+  Y", no lists of three for rhythm, no praise, no words that only sound
+  careful.
+
 ## Judging a page
 
 A page is more than one card: an item's page, the Inbox, Today, a list.
@@ -148,7 +196,7 @@ way every time:
   is part of, its title, its key and kind, its state and the steps of
   its flow) is the page's data, and so is its question (VAN-0014 point
   8). Its question card is short there: it asks in one sentence, shows
-  the choices as buttons, and what led here, why now, what each choice
+  the choices as buttons, and what led to it, what each choice
   does beyond its line, and what no answer does sit one press away on
   the card (VAN-0014 point 12). One press away meets points 2, 3, and 4
   of the card.

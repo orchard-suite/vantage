@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { dayOf } from '../../../hub/src/day.ts';
 import { stuck, type CardBtn, type ItemFacts } from '../../../hub/src/web/item-acts.ts';
 import type { MoveModel } from '../../../hub/src/web/item-model.ts';
 import type { Split, SplitAt } from '../../../hub/src/web/item-epic.ts';
@@ -32,7 +33,7 @@ const proposal: NonNullable<ItemFacts['proposal']> = { view: { reason: 'Prices m
 /** An epic's parts, by how many stand in each group. */
 const split = (n: Partial<Record<SplitAt, number>>, o: Partial<Split> = {}): Part => ({
   epic: true,
-  split: { epic: true, total: 9, open: 5, shipped: 4, groups: Object.entries(n).map(([at, k]) => ({ at: at as SplitAt, title: at, n: k, rows: [] })), folds: [], blocks: [], follow: n.later ?? 0, unstarted: n.later ?? 0, agents: n.working ?? 0, people: false, last: [], ...o },
+  split: { epic: true, total: 9, open: 5, shipped: 4, groups: Object.entries(n).map(([at, k]) => ({ at: at as SplitAt, title: at, n: k, rows: [] })), folds: [], follow: n.later ?? 0, unstarted: n.later ?? 0, agents: n.working ?? 0, people: false, last: [], ...o },
 });
 
 /** Every part that has a say in what the card offers, each with the ways it can stand. */
@@ -69,6 +70,29 @@ describe('what a person can do with an item', () => {
             }
     expect(found.slice(0, 5)).toEqual([]);
     expect(walked).toBeGreaterThan(5000);
+  });
+
+  test('a request leads with what its desk does, never with a start, and a start stays in its menu', () => {
+    const desk = { who: 'Bob', take: true } as const;
+    const bar = (c: ReturnType<typeof item>['card']) => c.bar.map((b) => ('label' in b ? b.label : b.kind));
+    const found: string[] = [];
+    for (const moves of MOVES)
+      for (const part of walk()) {
+        const m = item({ ...part, owner: null, asker: 'bob@example.com', state: { text: 'Accepted', yours: true, says: 'Accepted today.', moves }, desk });
+        const why = stuck(m, m.card) ?? (m.card.bar.some((b) => ['start', 'chain', 'later', 'first', 'resume'].includes(b.kind)) ? 'it leads with a start' : undefined);
+        if (why) found.push(`${why}: ${JSON.stringify(part)}`);
+      }
+    expect(found.slice(0, 5)).toEqual([]);
+
+    const open = { cls: 'not-started', builds: true, start: { picks: [pick], default: pick }, owner: null, asker: 'bob@example.com', state: { text: 'Accepted', yours: true, says: 'Accepted today.', moves: [move('resolved', 'Resolve', 'on', { done: true })] } } as const;
+    const c = item({ ...open, desk }).card;
+    expect([c.at, c.say, c.say2, bar(c), c.menuStart]).toEqual(['desk', 'Bob asked for this yesterday.', 'Nobody has it yet.', ['Reply or ask', 'Take it', 'Resolve'], true]);
+    expect(c.bar.filter(tone('primary')).length).toBe(1);
+    // A question waits on its asker: the team reads what was asked and since when, and only its writer takes it back.
+    const asked = { id: 'q1', text: 'Which shelf?', by: 'You', at: '2026-12-31T09:00:00Z' } as const;
+    const waits = item({ ...open, desk: { ...desk, asked: [{ ...asked, mine: true }], clock: true } }).card;
+    expect([waits.at, waits.say, waits.rows[0]?.html, bar(waits)]).toEqual(['asker', 'It waits on Bob to answer.', 'Which shelf?', ['Take it', 'Reply or ask', 'Take the question back']]);
+    expect(bar(item({ ...open, desk: { ...desk, asked: [asked] } }).card)).not.toContain('Take the question back');
   });
 
   test('blocked work says what blocks it on one line, and its main button starts all of it in order, with the item last (VAN-5084)', () => {
@@ -175,7 +199,7 @@ describe('what a person can do with an item', () => {
     expect([parts.at, parts.pill.word, parts.say]).toEqual(['rests', 'Paused', 'Paused. 1 of its 3 parts is done, and nobody is on it now.']);
     expect(parts.bar).toEqual([{ kind: 'start', label: 'Resume', tone: 'primary', waits: false }, { kind: 'talk', id: 'cnv_1', label: 'Open the conversation', tone: 'plain' }]);
     const alone = item({ ...ours, ...started('done') }).card;
-    expect([alone.at, alone.bar[0]]).toEqual(['rests', { kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }]);
+    expect([alone.at, alone.say, alone.bar[0]]).toEqual(['rests', 'Paused. It will not start again until you press Resume.', { kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }]);
     // An agent already on its way back to it: no start stands beside the one that is coming, on the card or in the menu.
     const waking = item({ ...ours, ...started('done'), waking: { mine: true, answer: true } }).card;
     expect([waking.at, waking.pill.word, waking.say, waking.bar, waking.menuStart]).toEqual(['waking', 'Building', 'Your answer is in. The agent is picking it up.', [{ kind: 'talk', id: 'cnv_1', label: 'Open the conversation', tone: 'primary' }], false]);
@@ -188,6 +212,13 @@ describe('what a person can do with an item', () => {
     expect([soon.at, soon.pill.word, soon.say, soon.say2, soon.bar, soon.menuStart]).toEqual(['back', 'Building', 'The agent is starting back up.', 'It goes on when Apply on shop network finishes. Nothing for you to do.', [{ kind: 'talk', id: 'cnv_1', label: 'Open the conversation', tone: 'plain' }], false]);
     const later = back({ soon: false, on: 'yes', what: 'Apply on shop network' });
     expect([later.pill.word, later.say, later.say2, later.bar.some((b) => b.kind === 'start'), later.menuStart]).toEqual(['Waits on an approval', 'Waits on an approval.', "Apply on shop network needs someone else's yes. It starts again by itself.", false, true]);
+    // It waits on other work and comes back by itself: no Resume, a start past the wait is in the menu alone, and it says when.
+    const w = (x: object) => ({ id: 'w:1', key: 'SW-6', html: '<a href="/w/shop/work/SW-6">Cache the prices</a>', dot: 'work', open: { href: '/w/shop/work/SW-6', label: 'Open SW-6' }, ...x }) as NonNullable<ItemFacts['blockers']>['steps'][number];
+    const waits = (b: Partial<NonNullable<ItemFacts['back']>>, ...steps: ReturnType<typeof w>[]) => item({ ...ours, cls: 'in-progress', ...blockers({ ready: false, steps }), ...started('done'), back: { soon: false, on: 'work', ...b } }).card;
+    const other = waits({ by: dayOf(), now: ['SW-6'] }, w({}));
+    expect([other.pill, other.say, other.say2, other.bar.map((b) => b.kind), other.more.map((b) => 'label' in b && b.label), other.menuStart]).toEqual([{ word: 'Waiting on other work', look: 'blocked' }, 'Waiting on other work. It starts again by itself.', 'Likely to start again today.', [], ['Open the conversation', 'Start it anyway'], false]);
+    // What it waits on is stuck: the one main button opens that, whether its agent is gone or it waits on the reader.
+    for (const c of [waits({ stopped: ['SW-6'] }, w({})), waits({}, { id: 'q:1', about: 'SW-6', html: 'Answer the question on SW-6', dot: 'ask', yours: true, open: { href: '/w/shop/work/SW-6', label: 'Answer on SW-6' } })]) expect([c.at, c.pill.word, c.bar.filter(tone('primary')).map((b) => b.kind === 'link' && b.href)]).toEqual(['back-stuck', 'Stuck behind other work', ['/w/shop/work/SW-6']]);
     // While its turn runs it is building, in its word too, whatever step the item stands in; while it waits on a reply, the reply is the one main button, and no Start is offered beside either.
     const [works, asks] = [item({ ...ours, ...started('working') }).card, item({ ...ours, ...started('waiting') }).card];
     expect([works.at, works.pill.word, works.say, asks.at, asks.pill.word]).toEqual(['building', 'Building', 'A builder is on it. You can move on.', 'sprout-asks', 'Needs your answer']);

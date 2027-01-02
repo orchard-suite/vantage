@@ -33,8 +33,8 @@ export interface Stretch {
   readonly long?: string;
   /** How often it stopped part way and the hub started it again. */
   readonly restarts?: number;
-  /** The wait after it. */
-  readonly then?: Pause;
+  /** What it waited on after it, in turn. */
+  readonly then?: readonly Pause[];
 }
 
 export interface FoldedStretch {
@@ -119,11 +119,10 @@ export function foldedLane(all: readonly Stretch[], o: { readonly width: number;
   let room = o.width;
   // The waits narrow first, then the oldest stretches are left out.
   fit: for (;;) {
-    const inner = kept.slice(0, -1).filter((s) => s.then).length;
-    const last = kept.at(-1)?.then ? 1 : 0;
+    const waits = kept.reduce((n, s) => n + (s.then?.length ?? 0), 0);
     for (const g of rooms) {
       gap = g;
-      room = o.width - inner * (g + 2 * k.pad) - last * (g + k.pad) - (kept.length - 1 - inner) * k.pad;
+      room = o.width - waits * (g + k.pad) - (kept.length - 1) * k.pad;
       if (room >= o.width * k.share && room >= kept.length * k.min) break fit;
     }
     if (kept.length <= 1) break;
@@ -140,11 +139,12 @@ export function foldedLane(all: readonly Stretch[], o: { readonly width: number;
     const long = s.long ? Math.min(width, (minutes(s.from, s.long, o.now) / Math.max(lengths[i]!, 1 / 60)) * width) : undefined;
     stretches.push({ left: x, width, now: !s.to, bars: barsOf(s.steps, lengths[i]!, width, top), ...(long !== undefined && long < width ? { long } : {}) });
     x += width + (s.then || i < kept.length - 1 ? k.pad : 0);
-    if (!s.then) return;
-    const m = pauseMinutes(s.then, o.now);
-    const text = [tightText(m), m >= HOUR ? `${Math.round(m / HOUR)}h` : ''].find((t) => t && wide(t) + 2 * k.pad <= gap);
-    pauses.push({ left: x, width: gap, person: s.then.on === 'you' || s.then.on === 'person', ...(text ? { text } : {}) });
-    x += gap + k.pad;
+    for (const p of s.then ?? []) {
+      const m = pauseMinutes(p, o.now);
+      const text = [tightText(m), m >= HOUR ? `${Math.round(m / HOUR)}h` : ''].find((t) => t && wide(t) + 2 * k.pad <= gap);
+      pauses.push({ left: x, width: gap, person: p.on === 'you' || p.on === 'person', ...(text ? { text } : {}) });
+      x += gap + k.pad;
+    }
   });
   return { stretches, pauses, axis: o.when ? axisOf(kept, stretches, o.width, o.when) : [] };
 }

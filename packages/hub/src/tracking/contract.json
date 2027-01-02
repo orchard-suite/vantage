@@ -845,8 +845,10 @@
       "text",
       "audience",
       "files",
+      "sendTo",
       "from",
       "to",
+      "then",
       "replyTo",
       "replaces"
     ]
@@ -1016,6 +1018,17 @@
     "body": [
       "commits"
     ]
+  },
+  {
+    "method": "get",
+    "path": "/items/:item/around",
+    "params": [
+      "item"
+    ],
+    "query": [
+      "span"
+    ],
+    "body": []
   },
   {
     "method": "get",

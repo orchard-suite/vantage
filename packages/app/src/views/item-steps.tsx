@@ -9,6 +9,7 @@ import { AskWords } from './ask-words.tsx';
 import { formatDayAwareTimestamp } from '../chat/timeline/timestamp-format.ts';
 import { cardBox } from '../../../hub/src/tracking/card-box.ts';
 import { Icon } from '../kit/icon.tsx';
+import { secretBox } from '../kit/secret-box.ts';
 import { PlainWords } from './plain-words.tsx';
 import { send as post } from '../lib/api.ts';
 import { PictureButton, PictureRow, usePictures } from '../frame/comments/pictures.tsx';
@@ -40,6 +41,19 @@ const lookApi = (api: string): string => api.replace(/\/answer$/, '/steps/look')
 
 /** Why the hub cannot check a step, so its person's word ends it; nothing when the hub checks it, or the step says no way to tell. */
 const blindTo = (s: StepCard): string | undefined => s.unseen ?? (s.look?.state === 'cannot-see' ? s.look.why : undefined);
+
+/** How each step the hub cannot check gets checked, in its agent's words: why nobody can see it but its person, and what the agent runs after the press. */
+export function StepChecks({ steps }: { readonly steps: readonly StepCard[] }) {
+  return (
+    <ul className="iq-checks">
+      {steps
+        .filter((s) => blindTo(s) || s.verify)
+        .map((s) => (
+          <li key={s.id}>{[blindTo(s), s.verify].filter(Boolean).join(' ')}</li>
+        ))}
+    </ul>
+  );
+}
 
 /** Whether the hub checks the step by itself, so nobody is asked if it is done. */
 const checked = (s: StepCard): boolean => !!s.look && s.look.state !== 'cannot-see';
@@ -109,12 +123,12 @@ function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onSto
   };
   return (
     <form className="iq-secret" onSubmit={(e) => void store(e)}>
-      <input ref={box} className="field" type="password" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" maxLength={20000} aria-label="The secret" placeholder="Type or paste it here" onChange={(e) => setTyped(!!e.currentTarget.value)} />
+      <input ref={box} className="field" {...secretBox()} maxLength={20000} aria-label="The secret" placeholder="Type or paste it here" onChange={(e) => setTyped(!!e.currentTarget.value)} />
       <button className="btn primary sm" disabled={busy || !typed}>
         <Icon name="lock" size={14} />
         Store it
       </button>
-      <span className="iq-said">It goes to a vault, never into this item, its history, or a conversation. Only the person whose agent asked can read it there, for a short time.</span>
+      <span className="iq-said">It goes to a vault, never into this item, its history, or a conversation. The person whose agent asked can read it there, for a short time.</span>
     </form>
   );
 }
@@ -136,7 +150,9 @@ function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onSto
  * that Sprout thinks it may not be, and the steps the side that asked
  * took back are listed under what the hub found, each with why. A step
  * the hub cannot read says when a change to what it watches was reported,
- * so its person never presses from memory.
+ * so its person never presses from memory. Why the hub cannot see a step,
+ * and what the agent runs after the press, are for the agent, so the card
+ * folds them at its foot.
  */
 export function StepList({ card, onDone, back, pressed = false }: { readonly card: AskCard & { readonly steps: readonly StepCard[] }; readonly onDone?: ((said: string) => void) | undefined; readonly back?: StepsBack | undefined; readonly pressed?: boolean }) {
   const w = useWrite();
@@ -183,13 +199,8 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
               <p className="iq-look">
                 <b>Changed {heardAt(s.heard.at)}.</b> <PersonName who={s.heard.by} /> reported a change. The hub cannot read it there, so it still asks for your word.
               </p>
-            ) : blindTo(s) ? (
-              <p className="iq-look">
-                The hub cannot check this. {blindTo(s)}
-                {s.verify ? ` Once you press ${did}, the agent checks it: ${s.verify}` : null}
-              </p>
             ) : null}
-            {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored where only the asker can read it.', secretApi(card.api))} /> : null}
+            {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored. The asker can read it for a short time.', secretApi(card.api))} /> : null}
             {s.said ? (
               <div className="iq-look">
                 <b>{s.said.doubt ? 'Maybe not needed.' : 'Still needed.'}</b> <PlainWords text={s.said.text} />
@@ -259,7 +270,7 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
         <textarea className="field" rows={1} maxLength={4000} aria-label={cardBox(card)} placeholder={cardBox(card)} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
         <PictureRow pics={pics} on="this answer" />
         <div className="iq-foot">
-          <span className="iq-said">This box goes with the next step you press. A picture alone is enough.{card.outcome ? ` ${card.outcome.before}` : ''}</span>
+          {card.outcome ? <span className="iq-said">{card.outcome.before}</span> : null}
           <PictureButton pics={pics} />
         </div>
         {card.silent ? <p className="iq-silent">{card.silent}</p> : null}

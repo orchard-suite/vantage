@@ -21,7 +21,7 @@ export const ITEM_FILES_CSS = `
 .if-list>li{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .if-list>li>a:first-child{flex:none;width:112px}
 .if-words{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0;font-size:var(--fs-m);line-height:1.45;overflow-wrap:anywhere}
-.if-words>a{align-self:flex-start;color:var(--accent-ink);text-decoration:none}
+.if-words>a{align-self:flex-start;margin-block:-3px;padding-block:3px;color:var(--accent-ink);text-decoration:none}
 .if-words>a:hover{text-decoration:underline}
 .if-words>.if-says{color:var(--ink2)}
 .if-facts{color:var(--muted);font-size:var(--fs-s)}

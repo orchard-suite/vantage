@@ -13,7 +13,7 @@
 import type { Db } from '../db/db.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { badRequest, HttpError } from '../http.ts';
-import { CITATION_TOKEN } from './citations.ts';
+import { CITATION_TOKEN } from './token.ts';
 import type { Tell } from '../tracking/shaken.ts';
 import { placedByIds, placedByRef, refOf, type PlacedRow, type RegistryRow } from './repo.ts';
 

@@ -70,6 +70,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   // A part of another kind's row.
   grants: part('workspace'),
   filers: part('workspace'),
+  desk_people: part('workspace'),
   space_leads: part('workspace'),
   folders: part('workspace'),
   workspace_icons: part('workspace'),
@@ -90,6 +91,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   item_snoozes: part('item'),
   item_viewers: none('machinery'),
   item_mails: none('machinery'),
+  note_mails: none('personal'),
   item_contacts: none('hidden'),
   key_codes: part('kind'),
   key_series: part('kind'),
@@ -189,6 +191,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   card_asks: none('history'),
   card_misses: none('history'),
   card_reads: none('machinery'),
+  words_first: none('content'),
   title_reads: none('machinery'),
   review_checks: none('machinery'),
   card_explains: none('machinery'),

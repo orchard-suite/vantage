@@ -4,6 +4,8 @@
  * search, history, and what a document's boxes are governed by. A record
  * in a registry the reader cannot open shows as its citation alone.
  */
+import { askKey } from './ask-words.ts';
+import { firstUnder } from '../writing/first-words.ts';
 import { openToNamed } from '../in-service.ts';
 import { keySearch } from '../tracking/keys.ts';
 import { closedAnswer, goneAnswer } from '../identity/reach.ts';
@@ -21,7 +23,7 @@ import { accountNames, addressesOf, knownAs } from '../auth/people.ts';
 import { machineRef } from '@vantage/model';
 import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
-import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow } from './repo.ts';
+import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow, type RevisionRow } from './repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 import { marksOf } from '../tracking/footing.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
@@ -181,7 +183,10 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
   const challenged = await openChallenges(ctx.db, p.orgId, rows.map((x) => x.id));
   const replacing = [...challenged.values()].flatMap((cs) => cs.flatMap((c) => ('by' in c.better && !others.has(c.better.by) ? [c.better.by] : [])));
   for (const o of replacing.length ? await placedByIds(ctx.db, p.orgId, replacing) : []) others.set(o.id, o);
+  const askKeys = new Map(await Promise.all(rows.flatMap((r) => (r.ask && r.status === 'proposed' ? [askKey(r.ask).then((k) => [r.id, k] as const)] : []))));
+  const firsts = await firstUnder(ctx.db, p.orgId, [...askKeys.values()]);
   const out = rows.map((row): Decision => {
+    const askFirst = firsts.get(askKeys.get(row.id) ?? '');
     const registry = registries.get(row.registry_id) ?? own.get(row.registry_id);
     const governs: Governs[] = [];
     for (const l of links) {
@@ -217,6 +222,7 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
       words: row.words ?? [],
       batch: row.batch ?? null,
       ask: row.ask ?? null,
+      ...(askFirst ? { askFirst } : {}),
       unproven: unproven.get(row.id) ?? null,
       challenges: (challenged.get(row.id) ?? []).map((c) => ({ number: c.number, passage: c.quote, better: 'words' in c.better ? c.better.words : null, by: 'by' in c.better ? stub(c.better.by) : null, reason: c.reason, declined: c.declined, filed: c.filed, ...(c.changes ? { changes: c.changes } : {}) })),
       consequences: row.consequences,
@@ -254,6 +260,16 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
 export async function readDecision(ctx: AppContext, p: Principal, ref: string, home?: string): Promise<Decision> {
   const { row } = await requireDecision(ctx, p, ref, 'viewer', home);
   return (await present(ctx, p, [row]))[0]!;
+}
+
+/** What one revision changed in the record, line by line, beside the one before it. */
+export async function revisionDiff(ctx: AppContext, p: Principal, ref: string, id: string): Promise<string[]> {
+  const { row } = await requireDecision(ctx, p, ref, 'viewer');
+  const revisions = await revisionsOf(ctx.db, row.id);
+  const at = revisions.findIndex((v) => v.id === id);
+  if (at < 0) throw notFound('revision');
+  const text = (v: RevisionRow | undefined): string => (v ? contentText(keptRecord(v.snapshot)) : '');
+  return diffText(text(revisions[at + 1]), text(revisions[at]));
 }
 
 /** One registry's records, or every registry the reader may open when `prefix` is absent. */

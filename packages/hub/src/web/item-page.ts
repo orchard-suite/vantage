@@ -3,6 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
+import type { DeskFacts } from './item-desk.ts';
 import type { Starting } from '@vantage/layout';
 import type { FootingChanges } from '../tracking/footing-changes.ts';
 import type { ItemFile } from '../tracking/item-pages.ts';
@@ -35,9 +36,15 @@ import type { GoLead, Named } from './item-go.ts';
 import type { HeldUp } from '../tracking/held-up.ts';
 
 import type { ParentTurn } from './item-parent.ts';
+import type { EpicRoute } from './epic-graph.ts';
+import type { FeatureRow } from './item-crossing.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
+  /** Where an epic fits in the plan (epic-route.ts). */
+  readonly route?: EpicRoute | undefined;
+  /** For a piece of work with no parts: the other work on each feature it names, which its card draws (item-crossing.ts). */
+  readonly features?: readonly FeatureRow[] | undefined;
   /** What changed under it since its approval, when it is stale (footing-changes.ts). */
   readonly changed?: FootingChanges | undefined;
   /** Its parent's parts and what it waits on the reader to do (item-parent.ts). */
@@ -169,6 +176,8 @@ export interface ItemPageModel {
   readonly task?: true | undefined;
   /** The shipped kind its kind is built on. */
   readonly root?: string | undefined;
+  /** An open request as its desk meets it: who to answer, and what waits on them. */
+  readonly desk?: DeskFacts | undefined;
   /** For a started item whose move is its person's: each item it waits on that the reader moves next (go-stands.ts). */
   /** The reader's own comment it was filed for (VAN-5068). */
   readonly from?: CommentShown | undefined;

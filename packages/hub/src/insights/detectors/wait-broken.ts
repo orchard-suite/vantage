@@ -52,7 +52,7 @@ export const waitBroken: Detector = {
               subject: `${x.key} waits on ${w.key}`,
               scope: r.scope,
               title: `${x.key} waits on ${w.key}, which is ${w.state}`,
-              lead: `${w.key} will never be done. Take the wait off, or link what replaced it.`,
+              lead: 'What it waits on will never be done. Take the wait off, or point it to what took its place.',
               severity: 'medium',
               evidence: [
                 { line: `${x.key} waits on ${w.key}`, address: `${x.key}#links` },

@@ -25,6 +25,7 @@ import type { Delegation, Discarded, Owner } from './owner-shape.ts';
 import type { RequestSet } from './request-set-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
+import { stepAfter, type NextEvent, type StandingStep } from './next-step.ts';
 import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 import type { Audience, AudienceEvent } from './audience.ts';
@@ -122,6 +123,7 @@ export interface ItemState {
   readonly footing: Footing | null;
   /** The criteria of its Done when someone ticked, each by its words, with what met it (VAN-0007). */
   readonly ticks: readonly Tick[];
+  /** On a ticket: what its team said they do next, until someone outside the team writes (VAN-3094). */ readonly next: StandingStep | null;
   /** The questions asked on it that nobody has answered yet, oldest first (VAN-3137): a fact beside its state, never a state. */
   readonly questions: readonly Question[];
   /** When it was filed: its first event's time, or for an imported ticket the time it opened in its tracker (VAN-3038). */
@@ -224,7 +226,7 @@ export type EventData =
   | { readonly type: 'watched'; readonly userId: string; readonly asked?: true }
   | { readonly type: 'unwatched'; readonly userId: string }
   | NoteEvent
-  | AudienceEvent | JoinedEvent
+  | AudienceEvent | JoinedEvent | NextEvent
   /** A runtime reports its run as it goes (VAN-3065), and a person retries, refines, or withdraws a run that ended asking for them. */
   | RunEvent
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
@@ -234,7 +236,7 @@ export type EventData =
   /** How sure a goal's owner is of it (VAN-3161): only this sets its `confidence`, and only its owner makes one. */
   | { readonly type: 'confidence'; readonly level: Confidence; readonly note?: string }
   /** `shot` says what a picture shows (VAN-3143): its screen, before or after the change, and the data it was taken on. */
-  | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly caption?: string; readonly shot?: Shot; /** A file its asker added is public by itself; any other follows the note that names it. */ readonly audience?: 'public' }
+  | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly caption?: string; readonly shot?: Shot; /** A file its asker added is public by itself; any other follows the note that names it. */ readonly audience?: 'public'; /** The note it came with, by its event's position: an answer by mail, whose files are read after its words. */ readonly note?: number }
   /** A file removed from the item, its bytes deleted (detach.ts): which file by name, and why. */
   | { readonly type: 'detached'; readonly fileId: string; readonly name: string; readonly note: string }
   /** A verdict on a done item's showcase (VAN-3143): the page made for it, or that it gets none. */
@@ -307,6 +309,7 @@ export interface ItemEvent {
   readonly data: EventData;
   /** What kind of actor made it: the hub's own (`system`) move grades an old move into done as proven (VAN-3079). */
   readonly by?: ActorKind;
+  /** Who made it; none for the hub. */ readonly actorId?: string | null;
 }
 
 /** The grade of a move into done (VAN-3079): the one it names, or for a move made before grades, proven when the hub made it on its own and attested otherwise. */
@@ -339,7 +342,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       title: d.title,
       state: d.state,
       class: d.class,
-      askerId: d.askerId, askers: [],
+      askerId: d.askerId, askers: [], next: null,
       askerAgent: d.askerAgent ?? null,
       submitted: null,
       enteredFrom: null,
@@ -390,7 +393,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     };
   }
   if (!before) throw new Error(`event ${e.id} comes before item ${e.itemId} was created`);
-  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e) };
+  const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at, ...lastActive(before, e), ...stepAfter(before, e) };
   const keysOf = (userId: string, agentId?: string | null): string[] => [userId, ...(agentId ? [agentWorker(agentId)] : [])];
   const worked = (userId: string, agentId?: string | null): readonly string[] => [...before.workedBy, ...keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k))];
   const workedIn = (userId: string, agentId?: string | null): Readonly<Record<string, string>> => ({ ...Object.fromEntries(keysOf(userId, agentId).filter((k) => !before.workedBy.includes(k)).map((k) => [k, before.state])), ...before.workedIn });
@@ -577,7 +580,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked': case 'withheld': case 'note-audience': case 'next':
       return s;
   }
 }

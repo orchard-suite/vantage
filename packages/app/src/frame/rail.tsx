@@ -1,6 +1,6 @@
 /**
  * The narrow rail in three parts (VAN-5075): at the top, Today and Inbox,
- * pinned, with Orchestrate, Goals, and Library scrolling under them; in the
+ * pinned, under the Desk for someone who works a service desk (VAN-5108), with Orchestrate, Goals, and Library scrolling under them; in the
  * middle, Spaces and Sprout (the dock, VAN-5042); at the bottom, Recent;
  * and at the foot the reader's face, whose menu opens Preferences and
  * Admin. On a phone the bottom bar takes its place, five equal places:
@@ -8,7 +8,8 @@
  * Admin, Preferences, Vantage's guide, the Spaces sheet, and New.
  * Orchestrate and Goals show once they apply to the reader, unless the
  * reader chose otherwise (VAN-5066 point 2); on a phone Orchestrate moves
- * into More when it does not show, so every place stays a press away. Each
+ * into More when it does not show, so every place stays a press away, and
+ * the Desk takes its place on the bar of someone who works one. Each
  * place's address is one constant.
  */
 import { useRef, useState, type ReactNode, useSyncExternalStore } from 'react';
@@ -31,7 +32,7 @@ import { RailTip, RailTips } from './rail-tip.tsx';
 import { Recent, useMoreBelow } from './recent.tsx';
 
 /** Where each rail place opens. */
-export const RAIL = { today: '/', inbox: '/inbox', orchestrate: '/orchestrate', goals: '/goals', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
+export const RAIL = { desk: '/desk', today: '/', inbox: '/inbox', orchestrate: '/orchestrate', goals: '/goals', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
 
 /** Vantage's own guide, which every reader has. */
 const GUIDE_PAGE = '/guide';
@@ -51,6 +52,8 @@ export function railOf(place: FramePlace, searching: boolean, path = ''): RailPl
   switch (place.kind) {
     case 'home':
       return 'today';
+    case 'service-desk':
+      return 'desk';
     case 'inbox':
     case 'mentions':
       return 'inbox';
@@ -267,6 +270,7 @@ export function Rail({ frame, on, sprout, spaces, recent, path }: { readonly fra
     <RailTips>
       <nav className="rail" aria-label="Main">
         <a className="logo" href={RAIL.today} aria-label={`Vantage, ${homeName(frame.shell.facts)}`} dangerouslySetInnerHTML={{ __html: MARK }} />
+        {frame.shell.facts.desk ? <RailLink place="desk" icon="headset" label="Desk" on={on} /> : null}
         <RailLink place="today" icon="home" label={homeName(frame.shell.facts)} on={on} />
         {shown('inbox') ? <RailLink place="inbox" icon="inbox" label="Inbox" on={on} badge={badges.inbox} says="wait on you" /> : null}
         {lower.length ? (
@@ -361,11 +365,11 @@ function More({ me, on, away, hub, creates, onPanel, onCreate }: { readonly me: 
   );
 }
 
-/** The phone's bottom bar, the same on every page: Today, Inbox, Orchestrate (when it shows), Sprout, and More. */
+/** The phone's bottom bar, the same on every page: the Desk for someone who works one, Today, Inbox, Orchestrate (when it shows, and there is no Desk), Sprout, and More. */
 export function TabBar({ me, on, shell, sprout, hub, creates, onPanel, onCreate }: { readonly me: string; readonly on: RailPlace | undefined; readonly shell: FrameModel['shell']; readonly sprout: ReactNode; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const badges = shell.badges;
   // The bar holds Orchestrate where the rail would show it; its own page keeps it where it was, so the bar does not jump.
-  const away = !showsPlace(shell, 'orchestrate', undefined);
+  const away = shell.facts.desk === true || !showsPlace(shell, 'orchestrate', undefined);
   const tab = (place: RailPlace, icon: IconName, label: string, badge = 0) => (
     <a key={place} href={RAIL[place]} {...(on === place ? { 'aria-current': 'page' as const } : {})}>
       <Icon name={icon} size={20} />
@@ -375,6 +379,7 @@ export function TabBar({ me, on, shell, sprout, hub, creates, onPanel, onCreate 
   );
   return (
     <nav className="tabbar" aria-label="Main">
+      {shell.facts.desk ? tab('desk', 'headset', 'Desk') : null}
       {tab('today', 'home', homeName(shell.facts))}
       {tab('inbox', 'inbox', 'Inbox', badges.inbox)}
       {away ? null : tab('orchestrate', 'road', 'Orchestrate', badges.agents)}

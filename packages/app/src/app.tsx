@@ -254,8 +254,8 @@ export function App() {
   );
 
   const toast = useToast();
-  // The page as it declares itself to Sprout, beside the dock (VAN-5042 point 10).
-  const pageAt = useMemo<PageAt | undefined>(() => (model && drawn ? { href: drawn, title: model.title, decl: declare(model.view, model.title) } : undefined), [model, drawn]);
+  // The page as it declares itself to Sprout, beside the dock (VAN-5042 point 10). A record is one page whatever list the reader came by, so what they say on it is kept under its own address.
+  const pageAt = useMemo<PageAt | undefined>(() => (model && drawn ? { href: model.view.kind === 'record' ? model.view.href : drawn, title: model.title, decl: declare(model.view, model.title) } : undefined), [model, drawn]);
   usePageQuoteReveal(pageAt, loading, toast.say);
   // The reader's own comments on the page (VAN-5068): read with it, drawn on it, and counted on its header line.
   const commentPage = pageAt ? commentPageOf(pageAt.href) : undefined;

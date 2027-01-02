@@ -1,90 +1,31 @@
 /**
- * The three lines the hub writes on every question card, from its own
- * facts and never the asker's (VAN-0014 point 2): what happened on the
- * item that led here, what each answer starts, and what stays stuck with
- * no answer. The reader is a person back from a month away, so the
- * lead-up starts at the last thing they did on the item themselves. A
- * question the hub wrote keeps the lines it was written with: the hub
- * knew why it asked.
+ * What the hub adds to a question's card from its own facts (VAN-0014
+ * point 2): what each answer starts, and what stays stuck with no answer.
+ * What led here is its asker's to say, in words the cold reader passed
+ * before the card was shown. A question the hub wrote keeps the lines it
+ * was written with: the hub knew why it asked.
  */
 import type { AppContext } from '../context.ts';
-import { saysAgent } from '../auth/agents-shown.ts';
 import { dayOf, dayText } from '../day.ts';
 import type { Found } from '../tracking/access.ts';
-import { stateOf } from '../tracking/kinds.ts';
 import { people } from '../tracking/read.ts';
-import type { Explained, QuestionCard } from '../tracking/questions.ts';
-import type { Choice, EventData, ItemState, Question } from '../tracking/state.ts';
+import type { Explained, FirstWords, QuestionCard } from '../tracking/questions.ts';
+import type { Choice, ItemState, Question } from '../tracking/state.ts';
 import { outcomeOf } from './other-end.ts';
 import { byId } from '../load/loader.ts';
 import { stepsExplained } from './explain-steps.ts';
+import { firstOnCard } from '../writing/first-words.ts';
 
 /** What the hub adds to a question's card. Each choice carries what picking it starts. */
 export interface CardFacts {
-  readonly before: string;
+  /** What led here, on a question the hub wrote itself. */
+  readonly before?: string;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly first?: readonly FirstWords[];
   readonly silent: string;
   readonly choices: readonly (Choice & { readonly then: string })[];
   /** What any answer in the reader's own words starts. */
   readonly then: string;
-}
-
-interface Row {
-  readonly position: string;
-  readonly at: Date;
-  readonly type: EventData['type'];
-  readonly actor_id: string | null;
-  readonly agent_id: string | null;
-  readonly run: string | null;
-  readonly data: EventData;
-}
-
-/** The events that are a person's or an agent's act on the item; a watch, a renewal, and a read are not. */
-const ACTS: readonly EventData['type'][] = ['created', 'changed', 'moved', 'ticked', 'noted', 'asked', 'answered', 'assigned', 'delegated', 'claimed', 'held', 'released', 'linked', 'attached', 'run-ended'];
-
-/** A day as a sentence says it: today, yesterday, or on Wed, Dec 2. */
-function on(at: Date): string {
-  const text = dayText(dayOf(at));
-  return /^[A-Z]/.test(text) ? `on ${text}` : text;
-}
-
-const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-const list = (parts: readonly string[]): string => new Intl.ListFormat('en', { type: 'conjunction' }).format(parts);
-
-/** What a person did, in a few words that need no history to read. */
-function did(d: EventData, state: (id: string) => string): string {
-  switch (d.type) {
-    case 'created':
-      return 'filed it';
-    case 'moved':
-      return d.grade === 'approved' ? 'approved it' : `moved it to ${state(d.to)}`;
-    case 'answered':
-      return 'answered a question on it';
-    case 'noted':
-      return 'left a note on it';
-    case 'assigned':
-      return 'named its owner';
-    case 'delegated':
-      return d.to ? 'handed it to agents' : 'took it back from agents';
-    case 'ticked':
-      return 'marked a step of it met';
-    case 'claimed':
-    case 'held':
-      return 'started working on it';
-    case 'released':
-      return 'stopped working on it';
-    default:
-      return 'changed it';
-  }
-}
-
-/** Each item's acts, oldest first, read with the request's other cards' in one statement (VAN-3123). */
-async function actsOn(ctx: AppContext, itemId: string): Promise<readonly Row[]> {
-  const read = async (ids: readonly string[]): Promise<Map<string, Row[]>> => {
-    const out = new Map(ids.map((id) => [id, [] as Row[]]));
-    for (const r of await ctx.dbRead.query<Row & { item_id: string }>('select item_id, position, at, type, actor_id, agent_id, run, data from item_events where item_id = any($1::text[]) and type = any($2::text[]) order by item_id, position', [[...ids], ACTS])) out.get(r.item_id)?.push(r);
-    return out;
-  };
-  return (await byId('item-acts', itemId, ['item_events'], read)) ?? [];
 }
 
 /** The open items that wait on each item, by number, at most 20, read with the request's other cards' in one statement. */
@@ -101,56 +42,31 @@ async function behind(ctx: AppContext, itemId: string): Promise<readonly { reado
   return (await byId('item-behind', itemId, ['item_rows', 'item_links'], read)) ?? [];
 }
 
-/**
- * What happened on the item that led to this question: the reader's own
- * last act on it, then what moved since. With no act of theirs, who filed
- * it and what moved since then.
- */
-export async function leadUp(ctx: AppContext, f: Found, q: Pick<Question, 'id' | 'at'>, reader: string): Promise<string> {
+/** Who asked for this work, and when: what led to a card the hub draws itself. */
+export async function askedFor(ctx: AppContext, f: Found, reader: string): Promise<string> {
   const s = f.item;
-  const state = (id: string): string => stateOf(f.kind.definition, id)?.text ?? id.replace(/-/g, ' ');
-  const asked = Date.parse(q.at);
-  const rows = (await actsOn(ctx, s.id)).filter((r) => new Date(r.at).getTime() <= asked);
-  const own = (r: Row): boolean => r.actor_id === reader && !r.agent_id;
-  const last = rows.findLast((r) => own(r) && !(r.type === 'asked' && r.data.type === 'asked' && r.data.id === q.id));
-  const first = rows[0];
-  let opens: string;
-  if (last) opens = `You last acted on ${s.key} ${on(last.at)}: you ${did(last.data, state)}.`;
-  else {
-    const who = s.askerId ? (await people(ctx, [s.askerId])).get(s.askerId) : undefined;
-    const forYou = s.askerId === reader && !!first?.agent_id;
-    opens = forYou ? `An agent filed ${s.key} for you ${on(first.at)}, and you have not acted on it yourself.` : first ? `${who ?? 'Someone'} filed ${s.key} ${on(first.at)}, and you have not acted on it.` : `You have not acted on ${s.key}.`;
-  }
-  const since = rows.filter((r) => (last ? BigInt(r.position) > BigInt(last.position) : r !== first) && !(r.data.type === 'asked' && r.data.id === q.id));
-  const moves = since.filter((r): r is Row & { data: Extract<EventData, { type: 'moved' }> } => r.data.type === 'moved');
-  const runs = new Set(since.filter((r) => r.agent_id && r.run).map((r) => r.run)).size;
-  const notes = since.filter((r) => r.type === 'noted').length;
-  const parts = [
-    ...(moves.length ? [`it went from ${state(moves[0]!.data.from)} to ${state(moves.at(-1)!.data.to)}`] : []),
-    ...(runs ? [`an agent worked on it ${times(runs)}`] : []),
-    ...(notes ? [`${notes === 1 ? 'a note was' : `${notes} notes were`} added`] : []),
-  ];
-  return `${opens} ${parts.length ? `Since then ${list(parts)}.` : 'Nothing else happened on it before this question.'}`;
+  const day = dayText(dayOf(new Date(s.createdAt)));
+  const when = /^[A-Z]/.test(day) ? `on ${day}` : day;
+  if (s.askerAgent) return `An agent wrote this ${s.askerId === reader ? 'for you ' : ''}${when}.`;
+  const who = s.askerId ? (s.askerId === reader ? 'You' : (await people(ctx, [s.askerId])).get(s.askerId)) : undefined;
+  return who ? `${who} asked for this ${when}.` : `This came in ${when}.`;
 }
 
-/** What stays stuck with no answer: who keeps waiting, where the item stays, and what waits behind it. */
-export async function noAnswer(ctx: AppContext, f: Found, q: Partial<Pick<Question, 'agent' | 'run' | 'step'>>, idle = q.step ? 'the step stays open' : 'the question stays open'): Promise<string> {
-  const s = f.item;
-  const at = stateOf(f.kind.definition, s.state)?.text ?? s.state;
-  const held = !!q.run && s.waiter?.run === q.run;
-  const agent = held && q.agent ? await saysAgent(ctx.dbRead, s.orgId, { agent: q.agent, run: q.run }, f.caller.userId) : undefined;
-  // One is named with its title and the rest are counted, so the line stays short on a phone.
-  const after = await behind(ctx, s.id);
+/** What stays stuck with no answer, in one or two sentences: what waits, and the first thing that waits behind it. */
+export async function noAnswer(ctx: AppContext, f: Found, q: Partial<Pick<Question, 'step'>>, idle = 'this work waits'): Promise<string> {
+  // One is named and the rest are counted, so the line stays short on a phone.
+  const after = await behind(ctx, f.item.id);
   const one = after[0];
-  const waits = one ? ` ${one.key} (${one.title})${after.length > 1 ? ` and ${after.length - 1} more wait` : ' waits'} on it.` : '';
-  return `${q.step ? 'Until you do it' : 'With no answer'}, ${agent ? `${agent} keeps waiting` : idle}, and ${s.key} stays in ${at}.${waits}`;
+  const waits = one ? ` ${after.length === 1 ? 'One other piece of work waits' : `${after.length} other pieces of work wait`} for it${after.length === 1 ? '' : ', the first'}: ${one.title} (${one.key}).` : '';
+  return `${q.step ? 'Until you do it' : 'With no answer'}, ${idle}.${waits}`;
 }
 
-/** The hub's three lines for one open question, as the reader's card draws them. */
-export async function cardFactsOf(ctx: AppContext, f: Found, q: Question, reader: string): Promise<CardFacts> {
+/** What the hub adds to one open question, as its reader's card draws it. */
+export async function cardFactsOf(ctx: AppContext, f: Found, q: Question): Promise<CardFacts> {
   const goes = (await outcomeOf(ctx, f, { type: 'answered' }, 'answer')).before;
   const choices = (q.choices ?? (q.options ?? []).map((label): Choice => ({ label, line: '' }))).map((c) => ({ ...c, then: c.then ?? goes }));
-  return { before: q.before ?? (await leadUp(ctx, f, q, reader)), silent: q.silent ?? (await noAnswer(ctx, f, q)), choices, then: goes };
+  const first = q.agent ? await firstOnCard(ctx, f.item.id, q.id) : undefined;
+  return { ...(q.before ? { before: q.before } : {}), ...(first ? { first } : {}), silent: q.silent ?? (await noAnswer(ctx, f, q)), choices, then: goes };
 }
 
 /** Where a card's ways out that are not an answer are pressed: `explain`, or `back` for leaving to a conversation. */

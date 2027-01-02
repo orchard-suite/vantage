@@ -66,9 +66,10 @@ const commitList = (shas: readonly string[]): string => `commit${shas.length ===
  * question or to approve; the items it waits on; the agents
  * acting for its owner; the hub, when only proof moves it on; its owner,
  * to start it, delegate it, or because it is held back from agents; or
- * nobody, for an orphan.
+ * nobody, for an orphan. A request nobody has on a service desk is its
+ * desk's, to take (VAN-5108).
  */
-export type Whose = 'holder' | 'person' | 'waits' | 'agents' | 'proof' | 'owner' | 'orphan';
+export type Whose = 'holder' | 'person' | 'waits' | 'agents' | 'proof' | 'owner' | 'orphan' | 'desk';
 
 /** The moves out of its state when every one is made by proof alone: nobody but the hub moves it on. */
 function proofOnly(t: TurnInput): readonly string[] {
@@ -246,6 +247,7 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   if (rootOf(t.def) === 'task' && !(item.delegate && !item.heldBack)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to do it and mark it done`, person: mine };
   const job = t.def.states.find((st) => st.id === item.state)?.job;
   if (job) return { whose: 'agents', text: `${JOB_WORDS[job]} installed in its space, which works it out and moves it on (VAN-3134)` };
+  if (!item.owner && rootOf(t.def) === 'request' && (await r.desk(item))) return { whose: 'desk', text: 'the people on its service desk: nobody has taken it yet' };
   const work = (t.criteria ?? []).filter((c) => !c.tick);
   const owner = t.owner ?? 'nobody: it has no owner';
   const plan = await planTurn(r, t, owner);

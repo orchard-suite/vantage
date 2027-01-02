@@ -32,6 +32,7 @@ export async function trackerNames(db: Db, orgId: string, folk: People): Promise
           and not exists (select 1 from workspaces x where x.org_id = $1 and x.owner_user_id = u.id)
           and not exists (select 1 from grants x where x.org_id = $1 and x.subject_kind = 'user' and x.subject_id = u.id)
           and not exists (select 1 from filers x where x.org_id = $1 and x.subject_kind = 'user' and x.subject_id = u.id)
+          and not exists (select 1 from desk_people x where x.org_id = $1 and x.subject_kind = 'user' and x.subject_id = u.id)
           and not exists (select 1 from analytics_grants x where x.org_id = $1 and x.subject_kind = 'user' and x.subject_id = u.id)`,
       [orgId],
     ),

@@ -50,13 +50,23 @@ import { SendBackForm } from './item-send-back.tsx';
 import { ShowcaseForm, ShowcaseMark } from './item-showcase.tsx';
 import { SayForm } from './item-runs.tsx';
 import { StampForm } from './item-sections.tsx';
+import { HowItWent } from './item-crossing.tsx';
 import { CardMenu } from './item-menu.tsx';
 import type { Title } from './item-title.tsx';
 import { FeedbackForm } from './feedback-form.tsx';
-import { EpicBar, EpicLast } from './item-epic.tsx';
+import { EpicLast } from './item-epic.tsx';
+import { EpicRouteStrip } from './epic/route.tsx';
 
 /** How each tone of a button is drawn: the one main button, a plain act, a quiet one. */
 const TONES: Readonly<Record<Tone, string>> = { primary: 'btn primary', plain: 'btn sm', ghost: 'btn ghost sm' };
+
+/** Opens the page's notes and puts the person in the box. */
+const toNotes = (): void => {
+  if (location.hash === '#notes') window.dispatchEvent(new HashChangeEvent('hashchange'));
+  else location.hash = 'notes';
+  // The notes open on the next draw.
+  setTimeout(() => document.querySelector<HTMLTextAreaElement>('#notes .nt-say textarea')?.focus(), 60);
+};
 
 /** The form open inside the card. */
 export type Panel = { readonly kind: 'note'; readonly to: string } | { readonly kind: 'send-back' | 'refine' | 'steer' | 'stamp' | 'proof' | 'pin' | 'feedback' | 'showcase' };
@@ -227,7 +237,7 @@ function MoveNote({ api, o, label, close }: { readonly api: string; readonly o: 
 }
 
 /** The card, on the item's page and in the chat that started its run (chat/timeline/run-panel.tsx), where no title is changed. */
-export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?: Title }) {
+export function ItemCard({ m, title, foot }: { readonly m: ItemModel; readonly title?: Title; /** What the card holds under all it says: where the work sits (item-crossing.tsx). */ readonly foot?: ReactNode }) {
   const c = m.card;
   useOnPage('item', m.key);
   const w = useWrite();
@@ -378,6 +388,16 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
         );
       case 'watch':
         return <Act key="watch" label={m.watching ? 'Stop watching' : 'Watch'} tone="plain" title={m.watching ? 'Stop hearing about it' : 'Hear when it moves, without working on it'} url={`${m.api}/${m.watching ? 'release' : 'hold'}`} body={{ watch: true }} />;
+      case 'write':
+        return (
+          <button key="write" type="button" className={TONES[b.tone]} onClick={toNotes}>
+            {b.label}
+          </button>
+        );
+      case 'take':
+        return <Act key="take" label={b.label} tone={b.tone} title="You become its owner" method="PUT" url="/api/v1/items" body={{ item: m.key, owner: 'me' }} />;
+      case 'unask':
+        return <Act key="unask" label={b.label} tone={b.tone} title="They no longer need to answer it" url={`${m.api}/withdraw`} body={{ question: b.question, note: 'No longer needed.' }} />;
       case 'answer':
         return runs ? <Act key="answer" label={b.label} tone={b.tone} url={`${runs.api}/answer`} body={{ ...(b.question ? { question: b.question } : {}), option: b.option }} /> : null;
       case 'holds':
@@ -398,9 +418,9 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
   ) : null;
   // Every act of the card is inside it (a question, an approval): it has no footer, and its menu sits in its top corner.
   const bare = !bar.length && !c.note && !c.ends.length && !slotted;
-  // An epic's card is a stack, with a block for each part under its sentence.
-  const epic = m.split?.epic && m.split.open ? m.split : undefined;
-  // How its builder worked: beside where it stands while nobody is on it, in full while it is built.
+  // An epic's card is a stack: where it stands is one row, and under it its place in the plan.
+  const epic = !!m.epic && ((!!m.split?.epic && m.split.open > 0) || (c.at === 'shipped' && !!m.route));
+  // How its builder worked: on a row of its own while nobody is on it, in full while it is built, and beside where it stands once it is over.
   const stretches = useStretches(m.key, m.agents?.stretches ?? [], c.at);
   const over = m.cls === 'done' && !!c.row && stretches.length > 0;
   // Done and proven, how it went is its one line; work done on a word, or not proven yet, says so first.
@@ -409,19 +429,19 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
   const marks = m.code || m.showcaseAsk?.asked;
   const rows = line && !all ? [] : c.rows;
   // All it says fits beside its one button.
-  const slim = !!line && line.dot === 'ready' && bar.length === 1 && !line.under.length && !c.note && !c.ends.length && !marks && !m.charting && !panel && !starts.ask && !ask.form && !own && !rows.length;
+  const slim = !!line && (foot ? bar.length > 0 : line.dot === 'ready' && bar.length === 1) && !line.under.length && !c.note && !c.ends.length && !marks && !m.charting && !panel && !starts.ask && !ask.form && !own && !rows.length;
   const head = (
     <>
       {line ? (
         <Line l={line} all={all} list={() => setAll(!all)} />
       ) : epic ? (
-        <>
+        <div className="ep-head">
           <span className={`nw-pill ${c.pill.look}`}>
             <i aria-hidden="true" />
             {c.pill.word}
           </span>
           <h2 className="nw-say">{c.say}</h2>
-        </>
+        </div>
       ) : (
         <h2 className="nw-say">
           <i className={`nw-d ${c.pill.look}`} aria-hidden="true" />
@@ -435,7 +455,6 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
       {line?.under.map((x) => (
         <p key={x} className="nw-say2" dangerouslySetInnerHTML={{ __html: x }} />
       ))}
-      {epic ? <EpicBar s={epic} /> : null}
       {c.html2 ? (
         <p className="nw-say2" dangerouslySetInnerHTML={{ __html: c.html2 }} />
       ) : c.live ? (
@@ -462,17 +481,18 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
   );
   const card = (
     <MovedFoot value={setBelow}>
-    <section className={`nw${epic ? ' epic' : ' one'}${slim ? ' slim' : ''}${c.row ? ' row' : ''}${bare ? ' bare' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
+    <section className={`nw${epic ? ' epic' : ' one'}${slim ? ' slim' : ''}${foot ? ' crossed' : ''}${c.row ? ' row' : ''}${bare ? ' bare' : ''}${moved && stopped ? ' behind' : ''}`} data-at={c.at} aria-label="Where it stands">
       {c.row ? (
         <div className="nw-row">
           <div className="nw-rt">{head}</div>
           <div className="nw-acts">{bar}</div>
-          {stretches.length ? <div className="nw-mini"><Pulse all={stretches} size="line" /></div> : null}
+          {over ? <div className="nw-mini"><Pulse all={stretches} size="line" /></div> : null}
           {ends}
         </div>
       ) : null}
       <div className="nw-in">
         {c.row ? null : head}
+        {m.epic ? <EpicRouteStrip /> : null}
         {m.got ? <Got g={m.got} /> : null}
         {(folded && !more ? [] : asks).map((a) => (
           <ItemQuestion key={a.id ?? 'question'} card={a} short={{ more, said: c.asked, ...(slotted ? { slot } : {}) }} />
@@ -537,6 +557,8 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title?:
         </div>
       )}
       {c.last ? <EpicLast rows={c.last} /> : null}
+      {foot}
+      {c.row && !over && stretches.length ? <HowItWent all={stretches} /> : null}
     </section>
     </MovedFoot>
   );

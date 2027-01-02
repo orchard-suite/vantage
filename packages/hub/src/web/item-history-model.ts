@@ -26,6 +26,8 @@ export interface HistoryRow {
   readonly what: string;
   /** Each field it changed, and words no note holds, as HTML. */
   readonly more: readonly string[];
+  /** What its agent first wrote, where the hub said it again in plainer words and no note shows it. */
+  readonly first?: string;
 }
 
 export interface HistoryModel {
@@ -59,7 +61,7 @@ function changeOf(c: TimelineEntry['changes'][number], keys: KeyLinks, me: strin
 }
 
 /** An agent's line with no words of its own: a step that joins its neighbors. */
-const step = (e: TimelineEntry): boolean => e.by === 'agent' && !e.text && !e.proof?.length;
+const step = (e: TimelineEntry): boolean => e.by === 'agent' && !e.text && !e.first && !e.proof?.length;
 
 /** The history, newest first; `me` is the reader's address, and `said` the events the notes hold, by their place in the log. */
 export function historyModel(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, { me, states = () => undefined, said = new Set() }: { readonly me?: string | undefined; readonly states?: StateText; readonly said?: ReadonlySet<number> } = {}): HistoryModel {
@@ -83,6 +85,7 @@ export function historyModel(entries: readonly TimelineEntry[], older: number, k
       ...(e.shown ? { shown: e.shown } : {}),
       what: steps.map((x) => keyedHtml(x.what, keys, true)).join('; ') + (e.by === 'rule' && e.for ? `, pressed by ${keyedHtml(nameOf(e.for), new Map())}` : ''),
       more: steps.flatMap(moreOf),
+      ...(e.first && !(e.position !== undefined && said.has(e.position)) ? { first: e.first } : {}),
     });
   }
   const kinds = (['person', 'agent', 'proof', 'rule', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));

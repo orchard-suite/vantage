@@ -17,7 +17,7 @@ When you open one thing, you see what it is joined to. This column is beside a p
 
 ![The column beside a piece of work. It lists the decision the work follows](pictures/start-links.webp)
 
-1. **Decisions** lists what was decided about it. Press one to read the reasons.
+1. **Decisions it follows** lists what was decided about it. Press one to read the reasons.
 2. **Add a link** joins it to something else, such as a page or other work.
 
 You can go the other way too. Open the decision, and it lists every piece of work and every page that rests on it.
@@ -44,7 +44,7 @@ This has two effects you will notice:
 
 ## Who can see what you write
 
-You have a space of your own. Everything else is in a space that belongs to a team or a program, and only the people who can open that space can read it. [Who can open a space](view:who-can-open) explains how to check, and how to let someone in.
+You have a space of your own. Everything else is in a space that belongs to a team or a program, and the people who can open that space can read it. [Who can open a space](view:who-can-open) explains how to check, and how to let someone in.
 
 ## What Vantage does not do
 

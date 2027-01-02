@@ -35,7 +35,7 @@ export async function attach(ctx: AppContext, p: Principal, ref: string, file: {
 }
 
 /** The same onto an item already found, by a caller that may: the door's sweep, whose app sent the file (VANW-1435). `masked` is what the sweep cut from it. `asked` says its asker sent it, so it is public, as their words are; any other file follows the note that names it (VAN-3155), and one an import carries is the team's, since its tracker may have kept it from them. `plain` answers a reader of the public view. */
-export async function attachTo(ctx: AppContext, p: Principal, itemId: string, file: { name: string; contentType: string; body: ReadableStream<Uint8Array> | Uint8Array; caption?: string | undefined; shot?: ShotInput | undefined; masked?: Omit<MaskedEvent, 'type' | 'file'>; asked?: true; plain?: true }, key: string | undefined): Promise<WriteAnswer> {
+export async function attachTo(ctx: AppContext, p: Principal, itemId: string, file: { name: string; contentType: string; body: ReadableStream<Uint8Array> | Uint8Array; caption?: string | undefined; shot?: ShotInput | undefined; masked?: Omit<MaskedEvent, 'type' | 'file'>; asked?: true; plain?: true; /** The note it came with, by its event's position. */ note?: number }, key: string | undefined): Promise<WriteAnswer> {
   const name = keptName(file.name);
   if (!name) throw badRequest('a file has a name');
   const fileId = randomId();
@@ -51,7 +51,7 @@ export async function attachTo(ctx: AppContext, p: Principal, itemId: string, fi
   });
   const a = await onItem(ctx, p, itemId, key, async (tx, before) => {
     await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key, shot, caption) values ($1, $2, $3, $4, $5, $6, $7, $8)', [fileId, before.id, name, contentType, size, blobKey, shot ? JSON.stringify(shot) : null, caption ?? null]);
-    return { line: `attached ${name} to ${before.key} (${size} bytes)`, events: [{ type: 'attached', fileId, name, size, contentType, ...(caption ? { caption } : {}), ...(shot ? { shot } : {}), ...(file.asked ? { audience: 'public' as const } : {}) }, ...(file.masked ? [{ type: 'masked' as const, ...file.masked, file: name }] : [])] };
+    return { line: `attached ${name} to ${before.key} (${size} bytes)`, events: [{ type: 'attached', fileId, name, size, contentType, ...(caption ? { caption } : {}), ...(shot ? { shot } : {}), ...(file.asked ? { audience: 'public' as const } : {}), ...(file.note !== undefined ? { note: file.note } : {}) }, ...(file.masked ? [{ type: 'masked' as const, ...file.masked, file: name }] : [])] };
   }, file.plain);
   return a.status === 'done' ? { ...a, file: fileId } : a;
 }

@@ -54,6 +54,12 @@ export interface NoteEdit extends ProposedEdit {
   readonly state: 'open' | 'accepted' | 'declined';
 }
 
+/** Someone outside a request a note went to by mail, by name or address, and whether it went. */
+export interface MailedTo {
+  readonly who: string;
+  readonly state: 'waiting' | 'sent' | 'failed';
+}
+
 /** One thing said in a thread, as its source holds it. */
 export interface Word {
   readonly id: string;
@@ -67,6 +73,8 @@ export interface Word {
   /** An answer to the question, and the choice it picked. */
   readonly answer?: { readonly chose?: string };
   readonly edited?: boolean;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly first?: string;
   /** Its words as the reader may change them; none for a reader who may not. */
   readonly edit?: string;
   /** Taking it back leaves nobody's answer hanging. */
@@ -76,6 +84,10 @@ export interface Word {
   readonly asker?: true;
   readonly files?: readonly NoteFile[];
   readonly proposes?: NoteEdit;
+  /** Whom it went to by mail. */
+  readonly mailed?: readonly MailedTo[];
+  /** It came back by mail. */
+  readonly outside?: true;
 }
 
 /** A thread, whichever store it came from. */
@@ -87,9 +99,13 @@ export interface Talked {
   readonly said: readonly Word[];
   /** Whom it waits on, in words, and whether that is the reader. */
   readonly waits?: { readonly says: string; readonly you: boolean; /** Sprout is writing the answer now. */ readonly sprout?: true; /** The reader's own chat, where Sprout stopped without an answer. */ readonly chat?: string };
+  /** The addresses it goes to by mail. */
+  readonly mailTo?: readonly string[];
   readonly settled?: { readonly by: NoteWriter; readonly at: string; readonly mine: boolean; readonly outcome?: string };
   /** How many earlier notes it stands in place of. */
   readonly replaced?: number;
+  /** One agent's word to the next: the page folds it. */
+  readonly work?: true;
   /** The boxes a comment points at, and the view it was written on. */
   readonly targets?: readonly string[];
   readonly view?: string;
@@ -114,9 +130,15 @@ export interface NoteSaid {
   /** The files it names and does not draw, each with where it opens in place while its thing holds it. */
   readonly files?: readonly (NoteFile & { readonly href?: string })[];
   readonly proposes?: NoteEdit;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly first?: string;
+  /** Whom it went to by mail, in words: one line for each way it stands. */
+  readonly mailed?: readonly string[];
+  /** It came back by mail. */
+  readonly outside?: true;
 }
 
-export type NoteGroup = 'open' | 'settled' | 'notes';
+export type NoteGroup = 'open' | 'settled' | 'notes' | 'work';
 
 export interface NoteRow {
   readonly id: string;
@@ -134,6 +156,8 @@ export interface NoteRow {
   readonly said: readonly NoteSaid[];
   /** A question that waits on its answer: the card answers it, so its row does not settle it. */
   readonly ask: boolean;
+  /** The addresses the thread goes to by mail, which an answer may go to again. */
+  readonly mailTo?: readonly string[];
   readonly targets?: readonly string[];
   readonly view?: string;
   readonly part?: NotePart;
@@ -147,10 +171,14 @@ export interface NoteRow {
 export interface NoteWrite {
   /** A note; on a request, one that asks who it is for, or its asker's own. */
   readonly as: 'note' | 'asks' | 'own';
+  /** On a request, whoever asked for it can be asked a question, which waits for their answer. */
+  readonly ask?: true;
   /** Who will read it, said before it is written. */
   readonly reach?: string;
   /** It goes to the agent that works the item, or its next run. */
   readonly to?: 'run';
+  /** The reader may send a note by mail to people outside the request. */
+  readonly mails?: true;
 }
 
 export interface NotesModel {
@@ -187,10 +215,24 @@ export const shortName = (w: NoteWriter): string => (w.by === 'agent' ? agentSho
 const midName = (w: NoteWriter): string => shortName(w).replace(/^You$|^An (?=agent$)/, (x) => x.toLowerCase());
 
 /** What a person typed as a secret never reaches a page; that they did, does. */
-const secret = (w: Word): string | undefined => (w.text.startsWith(SECRET_TYPED) ? `${w.writer.name} typed the secret. Only the agent can read it.` : undefined);
+const secret = (w: Word): string | undefined => (w.text.startsWith(SECRET_TYPED) ? `${w.writer.name} typed the secret for the agent.` : undefined);
 
 /** Who reads a note on a request, or that whoever asked for it wrote it. */
-const readBy = (w: Pick<Word, 'audience' | 'asker'>): string => (w.asker ? 'From the asker' : w.audience === 'public' ? 'The asker reads this' : w.audience ? 'Only the team reads this' : '');
+const readBy = (w: Pick<Word, 'audience' | 'asker'>): string => (w.asker ? 'From the asker' : w.audience === 'public' ? 'The asker reads this' : w.audience ? 'The team reads this' : '');
+
+const MAILED: readonly (readonly [MailedTo['state'], (who: string) => string])[] = [
+  ['sent', (who) => `Emailed to ${who}`],
+  ['waiting', (who) => `On its way by email to ${who}`],
+  ['failed', (who) => `The email to ${who} did not go out`],
+];
+
+/** Whom words went to by mail, one line for each way the mails stand. */
+function mailedSays(to: readonly MailedTo[]): string[] {
+  return MAILED.flatMap(([state, says]) => {
+    const who = [...new Set(to.filter((m) => m.state === state).map((m) => m.who))];
+    return who.length ? [says(who.length < 2 ? who[0]! : `${who.slice(0, -1).join(', ')} and ${who.at(-1)}`)] : [];
+  });
+}
 
 function subOf(t: Talked): string | undefined {
   if (t.waits) return t.waits.says;
@@ -198,7 +240,7 @@ function subOf(t: Talked): string | undefined {
   const [first, ...more] = t.said;
   const parts = [
     first!.writer.from ? `${first!.writer.name}, in ${first!.writer.from}` : '',
-    readBy(first!),
+    ...(t.said.some((w) => w.mailed) ? mailedSays(t.said.flatMap((w) => w.mailed ?? [])) : [readBy(first!)]),
     more.length === 1 ? `1 reply, from ${midName(more[0]!.writer)}` : more.length ? `${more.length} replies, the last from ${midName(more.at(-1)!.writer)}` : '',
     t.replaced ? `Takes the place of ${t.replaced} earlier note${plural(t.replaced)}` : '',
     first!.edited ? 'Edited' : '',
@@ -226,7 +268,7 @@ export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteR
   });
   const line = (text: string): string => keyedHtml(text, keys).replace(/<a [^>]*>|<\/a>/g, '');
   const [first, ...rest] = t.said;
-  const group: NoteGroup = t.waits ? 'open' : t.settled ? 'settled' : 'notes';
+  const group: NoteGroup = t.work ? 'work' : t.waits ? 'open' : t.settled ? 'settled' : 'notes';
   const top = headline(htmlOf(first!), t.ask);
   const answered = t.said.findLast((w) => w.answer);
   const words = answered && !answered.answer!.chose && answered.text ? headline(htmlOf(answered), false, ANSWER_MAX) : undefined;
@@ -259,6 +301,9 @@ export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteR
       ...(w.asker ? { asker: true as const } : {}),
       ...(files.length ? { files } : {}),
       ...(w.proposes ? { proposes: w.proposes } : {}),
+      ...(w.first ? { first: w.first } : {}),
+      ...(w.mailed ? { mailed: mailedSays(w.mailed) } : {}),
+      ...(w.outside ? { outside: true as const } : {}),
     };
   };
   const said = [first!, ...rest].map(saidOf);
@@ -278,6 +323,7 @@ export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteR
     ...(others.length ? { newAt: others.at(-1)! } : {}),
     said,
     ask: t.ask && !settled,
+    ...(t.mailTo?.length ? { mailTo: t.mailTo } : {}),
     ...(t.targets?.length ? { targets: t.targets } : {}),
     ...(t.view ? { view: t.view } : {}),
     ...(t.part ? { part: t.part } : {}),
@@ -291,5 +337,5 @@ export function notesSay(rows: readonly Pick<NoteRow, 'group' | 'yours'>[]): str
   const open = rows.filter((r) => r.group === 'open');
   const yours = open.filter((r) => r.yours).length;
   if (yours) return `${yours} wait${yours === 1 ? 's' : ''} on you`;
-  return open.length ? `${open.length} open` : rows.length ? 'Nothing open' : undefined;
+  return open.length ? `${open.length} open` : rows.some((r) => r.group !== 'work') ? 'Nothing open' : undefined;
 }

@@ -16,6 +16,9 @@ export function askingSide(q: Question, s: Pick<ItemState, 'owner'>, p: Pick<Pri
   return s.owner ? (s.owner.kind === 'user' ? s.owner.id === p.userId : p.teamIds.includes(s.owner.id)) : false;
 }
 
+/** A person's question in their own words alone, as the note box sends it: it needs no header, no reason, and no choices. An agent's always has a shape. */
+export const isPlain = (p: Pick<Principal, 'agent' | 'surface' | 'module'>, shape: object | undefined): boolean => !isAgent(p) && !p.module && Object.values(shape ?? {}).every((v) => v === undefined);
+
 /** The changes that can settle what a question asked: where the item sits, what it says, who holds it, and its state. Talk, claims, and the question's own events never do. */
 const SETTLING: ReadonlySet<EventData['type']> = new Set<EventData['type']>(['changed', 'moved', 'linked', 'unlinked', 'assigned', 'scoped', 'placed', 'planned', 'rekinded', 'delegated', 'ticked', 'split', 'merged']);
 

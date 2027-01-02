@@ -4,7 +4,7 @@ When work cannot go on without you, the item says **Needs your answer**. The sam
 
 ![Answer a question](pictures/practices/answer-a-question.json)
 
-1. Read the question and the line under it, which says why it came up.
+1. Read the question and the words that open it, which say why it came up.
 2. Press an answer. That one press sends it, and the work goes on.
 
 ![A question on an item, with three answers to pick from](pictures/question-card.webp)
@@ -15,7 +15,7 @@ If no answer fits, press **Other** and write your own. You can paste a picture t
 
 ## A question from an agent on your computer {#on-your-computer}
 
-An agent in T3 Code can ask you something there. The same question opens in Vantage, for you alone. Answer it in either place, and it closes in both. It is not in your Inbox. You find it on **Orchestrate**, under **Needs you**.
+An agent in T3 Code can ask you something there. The same question opens for you in Vantage. Answer it in either place, and it closes in both. It is not in your Inbox. You find it on **Orchestrate**, under **Needs you**.
 
 [Start work and follow it](view:start-work#asks-in-its-app) shows how.
 
@@ -24,6 +24,8 @@ An agent in T3 Code can ask you something there. The same question opens in Vant
 Press **More about this**. It says what led here, why one answer is recommended, and what happens if you do not answer.
 
 ![A question with its background open](pictures/question-more.webp)
+
+**For the agent** holds what only an agent needs, such as a file or a command. You can skip it. If Vantage said the question again in plainer words, the first ones are kept there too.
 
 If you still do not understand it, press **Explain**. The question is then written again in plain words. **Something else** opens a talk about it, and the question stays open.
 
@@ -48,7 +50,7 @@ Vantage can check many steps by itself. The card then has no **I did it**. Do th
 
 ## When it asks for a password or a key
 
-Some steps have a box for a secret. What you type goes straight to a safe store. Vantage cannot read it back, and it is not written in any note.
+Some steps have a box for a secret. What you type goes straight to a safe store. Vantage cannot read it back, and it is not written in any note. Your browser does not offer to save it.
 
 Never type a secret into an ordinary answer or a note.
 
@@ -68,7 +70,7 @@ Open the item and look under **Notes**, in **Settled**. If work has already star
 
 If your own item cannot go on until someone decides:
 
-1. Press **+ Add a question that blocks it**, under the facts.
+1. Press **+ Add a question that blocks it**, under the facts. A [request](view:work-the-desk#ask-the-asker) does not have this: there you ask the person who asked for it.
 
    ![The box for a question that holds an item up](pictures/question-block.webp)
 

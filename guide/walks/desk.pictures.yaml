@@ -3,6 +3,36 @@ size: {width: 1300, height: 900}
 of: css main
 hide: ['.rail-recent', 'aside.bn']
 pictures:
+  # The Desk, for the people who work one
+  - name: desk-queue
+    at: /desk
+    size: {width: 1300, height: 1100}
+    crop: {height: 660}
+    marks: [{before: 'css a:has-text("New ticket")'}, {after: 'css .qd-cuts button >> nth=2'}, {after: 'css button:has-text("Take the next one")'}, {before: 'css .qd-who >> nth=0'}]
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: desk-phone
+    at: /desk
+    size: {width: 390, height: 780}
+    of: css body
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: desk-ticket
+    at: /w/shop-support/work/SUP-3
+    size: {width: 1300, height: 900}
+    crop: {height: 780}
+    steps: [{type: 'Thank you, Eve. A red light means the lock has failed, so I am sending a new drawer today. Can you use till 4 until it comes?', into: 'css .tk-box textarea'}]
+    marks: [{after: 'css .tk-pills'}, {after: 'css .tk-by >> nth=0'}, {after: 'css .tk-to button >> nth=1'}, {after: 'css .tk-next'}, {after: 'css .tk-card h2 >> nth=0'}]
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: desk-hand
+    at: /w/shop-support/work/SUP-3
+    size: {width: 1300, height: 900}
+    crop: {height: 330}
+    steps: [{press: 'button "Hand it on"'}, {pick: Fay, from: 'css .tk-hand select'}, {type: 'You fixed this till last month', into: 'css .tk-hand input'}]
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: space-desk
+    at: /settings/spaces/shop-support
+    size: {width: 1100, height: 2400}
+    of: 'css #sp-desk'
+    pad: 8
   # One request, from both sides
   - name: desk-asker
     at: /w/stores/work/STO-1
@@ -46,13 +76,14 @@ pictures:
   - {name: request-person-answer, at: '/w/cy/work/CY-5', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 840}, headers: {x-forwarded-user: cy, x-forwarded-email: cy@example.com, cookie: vt_pass=1}}
   - {name: request-join, at: '/w/stores/work/STO-6', size: {width: 1300, height: 1200}, of: css .item-case, pad: 14, crop: {height: 560}, headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
   - {name: request-approve, at: '/w/stores/work/STO-3', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 840}, headers: {x-forwarded-user: cy, x-forwarded-email: cy@example.com, cookie: vt_pass=1}}
-  - {name: request-note, at: '/w/stores/work/STO-1#notes', size: {width: 1300, height: 2200}, of: 'css #notes', pad: 14, crop: {height: 900}}
+  - {name: request-note, at: '/w/stores/work/STO-1#notes', size: {width: 1300, height: 2200}, of: 'css #notes', pad: 14, crop: {height: 900}, steps: [{type: 'Which stores still have an old printer?', into: 'css #notes textarea >> nth=0'}]}
+  - {name: request-waits, at: '/w/stores/work/STO-14', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 560}, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: request-action, at: '/w/it-desk/flow/it-desk-kind', size: {width: 1300, height: 2400}, of: 'css #fl-types', pad: 14}
   - {name: request-run, at: '/w/it-desk/work/DESK-1', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 760}}
   - {name: request-set, at: /inbox, size: {width: 1300, height: 1200}, of: 'css #desk-stage', pad: 14, steps: [{press: 'css .dq-row:has-text("order is packed")'}]}
   # A request by mail, with what the mail did not say
   - {name: request-look-list, at: '/w/stores?tab=work&view=look', size: {width: 1500, height: 900}, crop: {height: 420}, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
-  - {name: request-look, at: /w/stores/work/STO-15, size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 640}, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: request-look, at: '/w/stores/work/STO-15?all=1', size: {width: 1300, height: 1500}, of: css .item-case, pad: 14, crop: {height: 640}, headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   # The steps of asking
   - {name: desk-new, at: '/inbox?tab=requests', crop: {height: 190}, box: ['css main a:has-text("New request")'], headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}
   - {name: desk-foot, at: /request/stores, size: {width: 1300, height: 1500}, of: 'css form', pad: 14, steps: [{press: 'css input[value="buy"]'}, {type: A second card reader for the till, into: 'css #rq-title'}, {type: 'On Saturday people wait, because both clerks share one reader.', into: 'css #rq-body'}], headers: {x-forwarded-user: eve, x-forwarded-email: eve@example.com, cookie: vt_pass=1}}
@@ -66,6 +97,8 @@ pictures:
   - {name: desk-accept, at: /w/stores/work/STO-6, of: 'css dialog[open]', pad: 0, steps: [{press: 'css .nw button:text-is("Accept") >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: desk-decline, at: /w/stores/work/STO-6, of: css .item-case, pad: 14, crop: {height: 260}, steps: [{press: 'css .nw button:text-is("Decline") >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: desk-same, at: /w/stores/work/STO-6, of: 'css dialog[open]', pad: 0, steps: [{press: 'css .nw button:has-text("It is a duplicate") >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: desk-mail-box, at: '/w/stores/work/STO-4#notes', size: {width: 1300, height: 2200}, of: 'css #notes', pad: 14, steps: [{press: 'css #notes textarea >> nth=0'}, {press: 'css #notes button:has-text("Send by email") >> nth=0'}, {type: lee@vendor.example, into: 'css #notes .nt-to input'}, {type: 'Can your drivers tell the store an hour ahead when a truck runs late?', into: 'css #notes textarea >> nth=0'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: desk-mail-thread, at: '/w/stores/work/STO-5#notes', size: {width: 1300, height: 2200}, of: 'css #notes', pad: 14, steps: [{press: 'css #notes .nt-b >> nth=0'}], marks: [{after: 'css #notes .nt-in .nt-by >> nth=0'}, {after: 'css #notes .nt-in .nt-by >> nth=1'}, {after: 'css #notes .nt-acts button:has-text("More")'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: desk-found, at: /w/beacon/work/BCN-110, size: {width: 1300, height: 2000}, of: css .item-case, pad: 14, steps: [{press: 'css #alignment .fo-t'}]}
   # The steps of setting it up
   - {name: desk-who, at: /settings/spaces/stores, size: {width: 1100, height: 2400}, of: 'css #sp-members', pad: 14, box: ['text "Everyone in the organization"'], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
@@ -73,5 +106,5 @@ pictures:
   - {name: desk-kinds, at: /settings/spaces/it-desk, size: {width: 1100, height: 2400}, of: 'css #sp-kinds', pad: 14, box: ['css #sp-kinds a:has-text("Open the flow editor") >> nth=0']}
   - {name: desk-job, at: /w/stores/jobs, size: {width: 1300, height: 1900}, crop: {height: 760}, steps: [{press: 'css summary:has-text("How it acts")'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   # The steps of saying who takes it, and of asking again
-  - {name: desk-take, at: /w/stores/work/STO-6, of: css .item-case, pad: 14, crop: {height: 400}, box: ['css .it-assign button:text-is("Me")'], steps: [{press: 'css button[aria-label="Change the owner"]'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
+  - {name: desk-take, at: /w/stores/work/STO-6, of: css .item-case, pad: 14, crop: {height: 400}, box: ['css .it-assign button:text-is("Make owner")'], steps: [{press: 'css button[aria-label="Change the owner"]'}], headers: {x-forwarded-user: sam, x-forwarded-email: sam@example.com, cookie: vt_pass=1}}
   - {name: desk-back, at: /w/stores/work/STO-13, of: css .item-case, pad: 14, crop: {height: 350}, steps: [{press: 'css .item-case button:has-text("nswer back") >> nth=0'}], headers: {x-forwarded-user: bob, x-forwarded-email: bob@example.com, cookie: vt_pass=1}}

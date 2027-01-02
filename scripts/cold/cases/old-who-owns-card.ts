@@ -10,5 +10,5 @@ export default {
   what: 'card',
   expect: 'fail',
   text: async () =>
-    ['Item: SW-12 (Cache the prices), in Open.', 'Title of the card: Who owns it?', 'Why now: Nobody moves it until it has an owner.', 'What it asks: Who answers for SW-12? It waits on its owner, and it has none.', 'It offers no choices: the reader answers in their own words.'].join('\n'),
+    ['Item: SW-12 (Cache the prices), in Open.', 'Title of the card: Who owns it?', 'It opens with: Nobody moves it until it has an owner.', 'What it asks: Who answers for SW-12? It waits on its owner, and it has none.', 'It offers no choices: the reader answers in their own words.'].join('\n'),
 } satisfies ColdCase;

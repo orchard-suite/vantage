@@ -20,6 +20,7 @@ import { createTeamWorkspace } from '../workspace-create.ts';
 import { archiveWorkspace } from '../workspace-lifecycle.ts';
 import { transferOwner } from '../workspace-owner.ts';
 import { leadsOf, LEADS_MAX, setLeads } from '../leads.ts';
+import { DESK_MAX, PHONES_MAX, setDesk } from '../service-desk/roster.ts';
 import { setStarters, STARTERS_MAX, startersIn } from '../starters-give.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
@@ -205,6 +206,14 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     const Subjects = z.array(z.string().trim().min(1).max(254)).max(STARTERS_MAX).optional();
     const input = await body(c, z.object({ add: Subjects, remove: Subjects }).strict());
     return c.json(await setStarters(ctx, p, who(p), c.req.param('workspace'), input));
+  });
+
+  reg.add({ method: 'put', path: '/workspaces/:workspace/desk', summary: "Say who works a space's service desk (VAN-5108): its agents work the queue, its managers run the desk, and its readers read its numbers. Someone named again moves to the new standing. A space keeps a desk once it names an agent or a manager. An agent and a manager open and answer the space's requests; no standing opens anything else in it. phones is every phone queue whose missed calls are the desk's. The space's owner and Platform admins only", tag: 'workspaces', params: ['workspace'], body: { agents: 'emails or team:<slug> who work the queue', managers: 'emails or team:<slug> who run the desk', readers: 'emails or team:<slug> who read its numbers', remove: 'emails or team:<slug> to take off the desk', phones: "the phone queues' keys in the estate's catalog, the whole list" }, auth: 'user', responses: { '200': '{ slug, people }', '400': 'nobody named, someone named twice, or a space that takes no requests', '403': 'not the owner or a Platform admin' } });
+  app.put('/workspaces/:workspace/desk', async (c) => {
+    const p = principal(c);
+    const People = z.array(z.string().trim().min(1).max(254)).max(DESK_MAX).optional();
+    const input = await body(c, z.object({ agents: People, managers: People, readers: People, remove: People, phones: z.array(z.string().trim().min(1).max(200)).max(PHONES_MAX).optional() }).strict());
+    return c.json(await setDesk(ctx, p, who(p), c.req.param('workspace'), input));
   });
 
   reg.add({ method: 'put', path: '/workspaces/:workspace/code', summary: "Rename a team space's key code (VAN-3144): every key in it follows, and each key an item held still finds it. Its owner and Platform admins only. 409 for a code other work or a registry holds. A retired code that never named an item is free; one that did answers 409 with details.ends, the old keys taking it would end, until release is true. A personal space and a space that mirrors a tracker keep theirs", tag: 'workspaces', params: ['workspace'], body: { code: '2 to 12 letters and digits, starting with a letter', release: 'true to take a retired code that named items, ending its old keys' }, auth: 'author', responses: { '200': 'slug, code, from, changed, and ended when old keys ended' } });

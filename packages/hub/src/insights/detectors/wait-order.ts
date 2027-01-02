@@ -38,16 +38,15 @@ export const waitOrder: Detector = {
       return [...held.values()].map(({ w, waiters }): Finding => {
         const keys = waiters.map((x) => x.key).sort();
         const one = waiters.length === 1;
-        const them = one ? keys[0]! : 'them';
         // The soonest horizon any of them is planned in: where the item they wait on would have to move to.
         const first = r.horizons[Math.min(...waiters.map((x) => r.horizons.indexOf(x.horizon)))]!;
-        const cannot = `${one ? keys[0]! : 'They'} cannot start before ${w.key}.`;
+        const cannot = `${one ? 'The item that waits' : 'The items that wait'} cannot start before this one is done.`;
         return {
           subject: `${w.key} holds work up`,
           scope: r.scope,
           // The title names only the item to move, so its own title fits whole; the lead and the evidence name what waits.
           title: one ? `${w.key} is planned too late for the item that waits on it` : `${w.key} is planned too late for the ${waiters.length} items that wait on it`,
-          lead: waiters.some((x) => x.later) ? `${cannot} ${first === 'now' ? `Add ${w.key} to the running plan ${them === 'them' ? 'they are' : 'it is'} in` : `Put ${w.key} in the draft plan ${them === 'them' ? 'they are' : 'it is'} in`}, or take ${them} out of ${one ? 'its' : 'their'} plan.` : `${cannot} Place ${w.key} before ${them}.`,
+          lead: waiters.some((x) => x.later) ? `${cannot} Put this one in the ${first === 'now' ? 'running' : 'draft'} plan ${one ? 'it is' : 'they are'} in, or take ${one ? 'it' : 'them'} out of that plan.` : `${cannot} Move this one ahead of ${one ? 'it' : 'them'}.`,
           severity: 'medium',
           evidence: [
             ...keys.slice(0, LISTED).map((k) => ({ line: `${k} waits on ${w.key}`, address: `${k}#links` })),

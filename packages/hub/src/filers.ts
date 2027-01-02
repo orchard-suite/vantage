@@ -24,7 +24,7 @@ import { randomId } from './crypto.ts';
 import { maybe, type Db } from './db/db.ts';
 import { badRequest, forbidden } from './http.ts';
 import { once } from './load/loader.ts';
-import { LANE_READS, laneSql, managersHold, managerStakeSql, ownManagerSql, stakedSpacesSql, stakeholderSql, writerSql } from './tracking/sql-rules.ts';
+import { deskSql, LANE_READS, laneSql, managersHold, managerStakeSql, ownManagerSql, stakedSpacesSql, stakeholderSql, writerSql } from './tracking/sql-rules.ts';
 
 export type SubjectKind = 'user' | 'team' | 'org';
 
@@ -84,6 +84,7 @@ export async function standingIn(db: Db, space: Space, userId: string, teamIds?:
   if (space.kind === 'personal' && (await maybe(db, `select 1 as x where ${ownManagerSql('$1::text', '$2::text')}`, [space.id, userId]))) return 'manager';
   const params = [space.id, space.org_id, userId, [...(teamIds ?? (await memberTeams(db, userId, space.org_id)))]];
   if (await maybe(db, `select 1 as x from grants where workspace_id = $1 and ${SUBJECT} limit 1`, params)) return 'member';
+  if (await maybe(db, `select 1 as x where ${deskSql('$1::text', '$2::text')}`, [space.id, userId])) return 'member';
   const named = await maybe<{ files: boolean; stakes: boolean }>(
     db,
     `select exists (select 1 from filers where workspace_id = $1 and ${SUBJECT}) as files, exists (select 1 from filers where workspace_id = $1 and role = 'stakeholder' and ${SUBJECT}) or ${managerStakeSql('$1::text', '$3::text')} as stakes`,
@@ -114,7 +115,7 @@ export async function refuseStakeholder(db: Db, p: Pick<Principal, 'userId' | 't
 /** How a request's asker stands in the space that holds it, read now (VAN-2027). */
 export async function askerStanding(db: Db, workspaceId: string, userId: string): Promise<AskerStanding> {
   // Asked once a request for each space and asker, so a page of cards with the same asker reads it once.
-  return once(`asker-standing\n${workspaceId}\n${userId}`, ['workspaces', 'grants', 'filers', 'team_members', 'person_managers', 'users'], async () => {
+  return once(`asker-standing\n${workspaceId}\n${userId}`, ['workspaces', 'grants', 'filers', 'team_members', 'person_managers', 'users', 'desk_people'], async () => {
     const space = await maybe<Space>(db, 'select id, org_id, kind, owner_user_id from workspaces where id = $1', [workspaceId]);
     return space ? standingIn(db, space, userId) : 'neither';
   });

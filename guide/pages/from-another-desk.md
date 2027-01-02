@@ -43,7 +43,7 @@ The list on the left has the views. **Waits on the team** is yours to answer. **
 
 ![A request as the team sees it](pictures/request-note.webp)
 
-The two buttons under the box are the old choice between a public and a private comment. Look at which one is on before you send.
+The first two buttons under the box are the old choice between a private and a public comment. The third one, **Ask and wait for the answer**, is the old "waiting for customer".
 
 ## Know what you get that is new {#what-is-new}
 
@@ -61,7 +61,7 @@ The two buttons under the box are the old choice between a public and a private 
 ## Know what works in another way {#in-another-way}
 
 - **You do not move cards to show progress.** A request takes its state from the work it became.
-- **"Waiting for customer" is not a state.** [Have Sprout ask the question](view:work-the-desk#ask-the-asker) on the request. It moves to **Waits on the asker** by itself, and back when they answer.
+- **"Waiting for customer" is not a state.** Write your question on the request and press [Ask and wait for the answer](view:work-the-desk#ask-the-asker). The request moves to **Waits on the asker** by itself, and back when they answer.
 - **There is no separate portal.** The person who asks opens the same Vantage, and sees only what is theirs.
 - **Nothing closes only because time passed**, unless your space has a rule for it.
 - **Someone outside your organization cannot open a ticket.** See [who can ask](view:service-desk#who-can-ask). If customers write to you today, keep that mailbox for now.
@@ -113,7 +113,7 @@ Coming from Jira? [The words of a Jira service desk](view:from-jira#service-desk
   wrong:
     - 'A reply to the asker'
     - 'A private request'
-  why: 'Only your team reads it.'
+  why: 'Your team reads it. The asker does not get it.'
   part: 'same-job'
 - ask: 'Two tickets are about the same problem. What do you do with the second one?'
   right: 'Mark it as a duplicate of the first'

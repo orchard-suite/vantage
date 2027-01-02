@@ -276,6 +276,6 @@ export async function endPlans(ctx: AppContext, orgId: string, day: string): Pro
     [orgId, day],
   );
   let ended = 0;
-  for (const r of rows) if (await finish(ctx, orgId, r.id, `Finished by the hub: its end day, ${r.end}, passed, and its cadence makes the next one.`)) ended++;
+  for (const r of rows) if (await finish(ctx, orgId, r.id, `Finished: its last day, ${r.end}, passed. The next plan takes what is left.`)) ended++;
   return ended;
 }

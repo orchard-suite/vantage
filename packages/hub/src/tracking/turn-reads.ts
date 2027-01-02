@@ -19,6 +19,7 @@ import { shipsWaitedOn, type WaitedShip } from './ship-waits.ts';
 import { heldNames } from './held.ts';
 import { heldOf } from './ground.ts';
 import type { SomeLevels } from './steps.ts';
+import { keepsDesk } from '../service-desk/roster.ts';
 import { stepsFor, stepsOf } from './lanes.ts';
 import { anyCovering, anyInForce } from './standing.ts';
 import { factWhere, openPartsOf } from './facts.ts';
@@ -48,6 +49,8 @@ export interface TurnReads {
   openParts(item: ItemState): Promise<string[]>;
   /** The commits made for it that are not merged yet (VANW-1456). */
   unmerged(item: ItemState): Promise<string[]>;
+  /** Whether its space keeps a service desk, whose queue a request nobody has stands in. */
+  desk(item: ItemState): Promise<boolean>;
   /** Owners' labels, by `kind:id`. */
   labels(owners: readonly (Owner | null)[]): Promise<Map<string, string>>;
   people(ids: readonly (string | null)[]): Promise<Map<string, string>>;
@@ -104,6 +107,7 @@ export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
     orphan: async (item) => (await byId('orphan', item.id, PART_READS, (ids) => orphansIn(ctx.dbRead, ids))) === true,
     openParts: async (item) => (await byId('open-parts', item.id, PART_READS, (ids) => openPartsIn(ctx.dbRead, ids))) ?? [],
     unmerged: async (item) => (await unmergedIn(ctx.dbRead, [item])).get(item.id) ?? [],
+    desk: (item) => keepsDesk(ctx.dbRead, item.orgId, item.workspaceId),
     // Names and the body read the primary, as the card always has: a read straight after a write sees it.
     labels: (owners) => ownerLabels(ctx.db, owners),
     people: (ids) => people(ctx, ids),
@@ -178,6 +182,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     orphan: async (item) => orphans.has(item.id),
     openParts: async (item) => parts.get(item.id) ?? [],
     unmerged: async (item) => unmerged.get(item.id) ?? [],
+    desk: one.desk,
     labels: async (owners) => (owners.every((o) => !o || labels.has(`${o.kind}:${o.id}`)) ? labels : one.labels(owners)),
     people: async (want) => (known(names, want) ? names : one.people(want)),
     newest: async (item, which) => newestBy[which].get(item.id),

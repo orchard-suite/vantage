@@ -43,6 +43,8 @@ domains:
   title: Plans and builders
 - id: programs
   title: Programs and roadmaps
+- id: desk
+  title: Service desk
 - id: sprout
   title: Sprout
 - id: journals
@@ -97,8 +99,6 @@ features:
     - POST /api/v1/cards/:item/back
     - GET /api/v1/cards/:item/explain
     - POST /api/v1/cards/:item/explain
-    - POST /api/v1/cards/:item/read
-    - GET /api/v1/cards/unread
     - POST /api/v1/desk/look
     pages: [/inbox, /mine, /work]
     tools: [vantage_queue]
@@ -441,6 +441,7 @@ features:
     - GET /api/v1/decisions/:ref/citations
     - POST /api/v1/decisions/:ref/discard
     - GET /api/v1/decisions/:ref/history
+    - GET /api/v1/decisions/:ref/history/:revision
     - POST /api/v1/decisions/:ref/move
     - POST /api/v1/decisions/:ref/strike
     - POST /api/v1/decisions/:ref/suggest
@@ -537,6 +538,7 @@ features:
     - PUT /api/v1/items
     - DELETE /api/v1/items/:item
     - GET /api/v1/items/:item
+    - GET /api/v1/items/:item/around
     - POST /api/v1/items/:item/discard
     - GET /api/v1/items/:item/features
     - POST /api/v1/items/:item/files
@@ -879,6 +881,24 @@ features:
     - POST /api/v1/steering/:scope/lineup
     - PUT /api/v1/workspaces/:workspace/scope
     jobs: [steering-lift]
+- id: desk-queue
+  title: The Desk and its queue
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/service-desk/calls
+    - POST /api/v1/service-desk/hand
+    - POST /api/v1/service-desk/take
+    pages: [/desk]
+- id: desk-roster
+  title: Who works a desk
+  domain: desk
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/service-desk/phones
+    - PUT /api/v1/workspaces/:workspace/desk
 - id: program-pages
   title: Program status
   domain: programs
@@ -905,7 +925,7 @@ features:
     - GET /api/v1/requests/:space
     - POST /api/v1/requests/:space/answers
     pages: [/request, /request/:at, "/catalog/:kind/:key{.+}"]
-    jobs: [job-intake, target-notice]
+    jobs: [job-intake, note-mail, target-notice]
 - id: insights
   title: Insights
   domain: programs

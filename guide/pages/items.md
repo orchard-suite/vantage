@@ -2,8 +2,8 @@
 
 ![An item's page, with its six parts numbered](pictures/item-page.webp)
 
-1. **What it is**: a bug, a feature, or another kind of work, then how much it matters and its size. Under the title you see what it is part of.
-2. **What is happening**, in one line, and the button for the next step.
+1. **What it is**: a bug, a feature, or another kind of work, then how much it matters and its size.
+2. **What is happening**, in one line, and the button for the next step. Under it you see [where the work sits](#see-where-it-sits).
 3. **What the work is**, and why it matters.
 4. [Done when](view:proof): the list of what must be true at the end.
 5. [Notes](view:comments): what people and agents said, with what is still open first. **History**, under them, is everything that happened to the item.
@@ -12,6 +12,23 @@
 ![From an ask to the proof that it is done](view:slides-an-item)
 
 Every item also has a **key**, here `PAY-101`. Say the key to a teammate, or type it in search, to get to the item.
+
+## See where it sits
+
+The box at the top shows the work around this item. Each small square is one piece of work.
+
+![An item that waits: what it waits on, its epic, the feature it changes, and how the work went](pictures/item-crossing.webp)
+
+1. **Waits on** names the work that must finish first, and says if it is being built now. The next line says what waits on this item in turn.
+2. **Part of the epic** names the bigger work this item belongs to. The line under the squares counts them.
+3. **Changes this part** names the feature the item changes, with every other item on that feature. Press its name to go to the feature. **Read its guide** tells you how it works.
+4. **How it went** shows how an agent's work went so far. Press it to see [each part with its time](view:start-work#pulse).
+
+The bigger square is this item. It has an amber outline while it waits.
+
+A green square shipped, a blue square is under way, and an empty square is still to do. **Private** counts the items you may not open. Hold the pointer over a square to read its title. Press it to open that item.
+
+You see only the lines that the item has. An item with no epic, no feature, and nothing to wait for shows none of them.
 
 ## Have it summed up
 
@@ -171,6 +188,9 @@ An agent job that works only for you may drop your own tasks too. It never drops
 | Starts by itself | It is started, and begins when its turn comes. You have nothing to do. **Start ahead of its turn**, behind the three dots, begins it now |
 | Its plan has not started | Open the [plan](view:plans) and start it, and this gets in line. **Start only this one** begins it alone |
 | Building | Someone, or an agent, is on it |
+| Waiting on other work | It was begun, and other work must finish first. It starts again by itself, and the box says when that is likely. You have nothing to do. **Start it anyway**, behind the three dots, does not wait |
+| Stuck behind other work | The work it waits on stopped, or needs you. The button opens that work. This item starts again by itself once that is done |
+| Paused | Nobody is on it, and nothing will start it again by itself. Press **Resume** |
 | Needs your answer | It stopped on [a question for you](view:questions) |
 | Needs you | Its agent stopped and waits for you. Press **Open the conversation** and answer it there. |
 | Needs your step | You have to do something with your own hands |

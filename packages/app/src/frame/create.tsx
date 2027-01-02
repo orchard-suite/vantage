@@ -154,7 +154,9 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!spaces.length) return null;
   const s = spaces.find((x) => x.slug === space) ?? NEW_SPACE;
-  const kindRow = s.kinds.find((x) => x.address === kind) ?? s.kinds[0];
+  // A list its owner closed takes nothing new.
+  const lists = s.kinds.filter((x) => !x.closed);
+  const kindRow = lists.find((x) => x.address === kind) ?? lists[0];
   const k = kindRow?.address ?? '';
   // Work says what it is before it is made (VAN-3211): the person picks, and nothing is picked for them.
   const types = form === 'item' ? kindRow?.types : undefined;
@@ -268,7 +270,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
         </label>
         <textarea className="desc" id="create-desc" name="desc" rows={2} maxLength={20000} placeholder={form === 'page' && startsFrom ? 'What the page is about, in a sentence or two' : PLACEHOLDER[form]} value={desc} onChange={(e) => setDesc(e.target.value)} />
         <div className="chips">
-          {form === 'item' ? <Pick label="kinds of work" list={s.kinds.map((x) => ({ value: x.address, name: x.name }))} cur={k} space={s.name} onPick={setKind} /> : null}
+          {form === 'item' ? <Pick label="kinds of work" list={lists.map((x) => ({ value: x.address, name: x.name }))} cur={k} space={s.name} onPick={setKind} /> : null}
           {types ? (
             <div className="whoseg" id="create-type" role="group" aria-label="What it is">
               {types.map((t) => (

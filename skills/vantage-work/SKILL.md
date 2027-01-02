@@ -170,7 +170,7 @@ Bad:  step "Check the page loads after the deploy" (your test is proof)
 Bad:  step "Compare the two builds and say if they differ" (compare them
       yourself; file each difference)
 Good: step "Plug the new disk into the build host", needs body,
-      because "The build host is in their closet.", blocks 1
+      because "The build host is in your closet.", blocks 1
 ```
 
 Ask where your person is. Work they handed you in this conversation:

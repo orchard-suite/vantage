@@ -2,15 +2,42 @@
 
 You can take requests right away. A new space has a form, three types, and three groups. These steps make the desk yours. Each one is its own part of this page.
 
-1. [Choose who can ask](#choose-who-can-ask). Most teams leave it open to everyone.
-2. [Choose what people can ask for](#types). Five to ten types is enough to start.
-3. [Write your help pages](#help-pages). Three pages are a good start: the three things people ask most.
-4. [Take requests by email](#by-email), if people write to you today.
-5. [Promise how fast you answer](#promises).
-6. Ask a colleague to send you a request by form and one by email. Answer both, and let them show you the emails they got.
-7. Tell people where to ask. Send them the link to your form.
+1. [Say who works the desk](#who-works-it). They get the page that lists every request.
+2. [Choose who can ask](#choose-who-can-ask). Most teams leave it open to everyone.
+3. [Choose what people can ask for](#types). Five to ten types is enough to start.
+4. [Write your help pages](#help-pages). Three pages are a good start: the three things people ask most.
+5. [Take requests by email](#by-email), if people write to you today.
+6. [Promise how fast you answer](#promises).
+7. Ask a colleague to send you a request by form and one by email. Answer both, and let them show you the emails they got.
+8. Tell people where to ask. Send them the link to your form.
 
 The space's owner does most of this in the space's **Settings**. An agent can do most of it for you: tell it what you want in your own words.
+
+## Say who works the desk {#who-works-it}
+
+The people you name open a page called [Desk](view:work-the-desk#the-desk). It lists every request your space gets.
+
+1. Open the space's **Settings**, then **Service desk**.
+2. Type a person's email. For a team, type **team:** and its short name.
+3. Pick what they do, and press **Add**.
+
+   ![The people on a desk, in the settings of its space](pictures/space-desk.webp)
+
+| Pick | What they can do |
+|---|---|
+| **Works the desk** | Open every request of the space, and answer it |
+| **Runs the desk** | The same. They are the manager of the desk |
+| **Reads its numbers** | See how the desk is doing. They cannot open a request |
+
+None of them can open anything else in the space because of this. To let someone read the rest too, [make them a member](view:who-can-open).
+
+From then on, a new request belongs to nobody until someone takes it. A [type](#types) that names an owner still goes to that person.
+
+### Name your phone queues {#phone-queues}
+
+Do people also call you? Then a missed call can wait on the Desk, next to the requests.
+
+Under **Phone queues**, press **Add a phone queue** and pick yours. You see this when your hub reads your calls. If you don't, ask your admin.
 
 ## Choose who can ask
 

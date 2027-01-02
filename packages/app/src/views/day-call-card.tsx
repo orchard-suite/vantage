@@ -11,7 +11,7 @@ import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
 import type { CallCard as Card, CallMine } from '../../../hub/src/day/calls/card.ts';
 import type { Candidate } from '../../../hub/src/day/calls/name.ts';
-import { reachedText } from '../../../hub/src/day/phone.ts';
+import { dialHref, reachedText } from '../../../hub/src/day/phone.ts';
 import { get, send } from '../lib/api.ts';
 import { Alert } from '../kit/alert.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -19,8 +19,6 @@ import { Fact, Head, whenOn } from './day-cards.tsx';
 import { plural, waitWord } from './day-bits.tsx';
 
 const callUrl = (part: string, key: string, more: Readonly<Record<string, string>> = {}): string => `/api/v1/day/call${part}?${new URLSearchParams({ key, ...more })}`;
-/** Opens a call to a number in Teams, which asks before it dials. */
-const dial = (number: string): string => `https://teams.microsoft.com/l/call/0/0?users=${encodeURIComponent(`4:${number}`)}`;
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 /** Who a caller was: a pick of the likely ones, a search for any other, or none of them. */
@@ -137,7 +135,7 @@ export function QueueCall({ a, m, now }: { readonly a: Activity; readonly m: Day
       {said ? <p className="rb-while" role="status">{said}</p> : null}
       <div className="rb-pa">
         {number && missed ? (
-          <a className={`btn${p.owed ? ' primary' : ''}`} href={dial(number)} target="_blank" rel="noreferrer">
+          <a className={`btn${p.owed ? ' primary' : ''}`} href={dialHref(number)} target="_blank" rel="noreferrer">
             <Icon name="phone" size={13} />
             Call back
           </a>

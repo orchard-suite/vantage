@@ -24,6 +24,7 @@ import { connectorCards, journalModel, membersModel, publicationLines, type Conn
 import { generalModel, spaceNotifyModel, type GeneralModel, type ScopeChoice, type SpaceNotifyModel } from './space-settings-general.ts';
 import type { BuilderLimitsModel } from './builder-limits.ts';
 import type { StepLevels } from '@vantage/model';
+import type { DeskPerson } from '../service-desk/roster.ts';
 import type { HelpDocument } from '../tracking/help-pages.ts';
 import type { LaneView } from '../tracking/lanes.ts';
 import { instructionsAddress } from '../sprout/layers-text.ts';
@@ -96,6 +97,8 @@ export interface SpaceSettingsModel {
   readonly general: GeneralModel;
   /** Its members and invites, for an author. */
   readonly members?: MembersModel;
+  /** Who works, runs, and reads its service desk, for a team that takes requests (VAN-5108). */
+  readonly desk?: DeskSettings;
   /** Its kinds of work, and whether the reader may add one. */
   readonly kinds?: { readonly add: boolean; readonly list: readonly KindSetup[] };
   readonly connectors?: { readonly approval: boolean; readonly cards: readonly ConnectorCard[] };
@@ -119,6 +122,13 @@ export interface SpaceSettingsModel {
   readonly move?: MoveModel;
 }
 
+export interface DeskSettings {
+  readonly owner: boolean;
+  readonly people: readonly DeskPerson[];
+  /** The phone queues it names; none where the estate keeps no calls in its catalog. */
+  readonly phones?: readonly string[];
+}
+
 export interface HelpModel {
   readonly owner: boolean;
   readonly now?: HelpDocument & { readonly href: string };
@@ -139,6 +149,7 @@ export interface SpaceSettingsData {
   readonly workspaces: readonly AccessibleWorkspace[];
   readonly members?: readonly Member[];
   readonly invites?: readonly PendingInvite[];
+  readonly desk?: Omit<DeskSettings, 'owner'>;
   readonly sources: readonly WorkspaceSource[];
   readonly publications: readonly WorkspacePublication[];
   /** PUBLICATION_APPROVAL and CONNECTOR_APPROVAL: new ones wait for an admin. */
@@ -179,6 +190,7 @@ export interface SpaceSettingsData {
 const SECTIONS: readonly SettingsSection[] = [
   { label: 'General', id: 'sp-general' },
   { label: 'Members', id: 'sp-members' },
+  { label: 'Service desk', id: 'sp-desk' },
   { label: 'Kinds of work', id: 'sp-kinds' },
   { label: 'Who does each step', id: 'sp-steps' },
   { label: 'Who asks', id: 'sp-lanes' },
@@ -201,6 +213,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
   const has: Readonly<Record<string, boolean>> = {
     'sp-general': true,
     'sp-members': m.members !== undefined,
+    'sp-desk': m.desk !== undefined,
     'sp-kinds': m.kinds !== undefined,
     'sp-steps': m.steps !== undefined,
     'sp-lanes': m.lanes !== undefined,
@@ -237,6 +250,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
     ...(lock ? { lock } : {}),
     general: generalModel({ workspace: ws, name, owner, scopes: d.scopes, setup: d.setup, guestLinks: d.guestLinks, ...(d.code ? { code: d.code } : {}), ...(d.ownerPerson ? { ownerPerson: d.ownerPerson } : {}), ...(d.scope ? { scope: d.scope } : {}), ...(d.program ? { program: d.program } : {}) }),
     ...(!area && d.members ? { members: membersModel(ws, d.members, d.invites ?? [], owner, d.user.id, ws.kind !== 'personal' && d.setup.some((k) => k.door)) } : {}),
+    ...(d.desk && ws.kind === 'team' && d.setup.some((k) => k.door) ? { desk: { owner, ...d.desk } } : {}),
     ...(area
       ? // An area of a team's space holds a layer of its own; a person's own area holds none.
         ws.owner_user_id ? {} : { sprout }

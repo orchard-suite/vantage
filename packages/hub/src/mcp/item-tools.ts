@@ -2,6 +2,8 @@
  * vantage_item: the actions on tracked items, many in one call. Each
  * action commits alone through the tracking verbs every door calls, with a
  * key the door makes when the caller brings none, and answers one line.
+ * What an agent's action says to a person is read before it runs
+ * (item-door.ts).
  */
 import type { QuestionField } from '@vantage/mcp';
 import type { Asks } from '../tracking/question-shape.ts';
@@ -11,11 +13,11 @@ import { ITEM, LEASE, QUEUE, WORK_IMPORT, importText } from '@vantage/mcp';
 import { leaseAct, type LeaseAct } from '../leases/verb.ts';
 import { runImport } from '../tracking/import-verb.ts';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
-import { badRequest } from '../http.ts';
+import { badRequest, HttpError } from '../http.ts';
 import { namedFile } from '../uploads.ts';
-import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
+import { attach, hold, link, move, note, put, release, repeat, watch, type WriteAnswer } from '../tracking/write.ts';
 import { abort } from '../tracking/abort.ts';
 import { join } from '../tracking/asker-join.ts';
 import { startItem } from '../tracking/start.ts';
@@ -47,6 +49,9 @@ import type { HandOutInput } from '../tracking/handout.ts';
 import { commandText, runCommand } from '../tracking/command.ts';
 import type { Place } from '../tracking/rank.ts';
 import { queue, queueText } from '../tracking/queue.ts';
+import { readAtDoor } from '../desk/card-pass.ts';
+import { keepFirst } from '../writing/words-door.ts';
+import { noteIsForPerson, throughDoor, type Through } from './item-door.ts';
 import { guardFor, refusalText, text } from './run.ts';
 import { keysIn, parseDecisionRef } from '@vantage/model';
 import { registryByPrefix } from '../decisions/repo.ts';
@@ -56,7 +61,7 @@ import { recordUrl } from '../decisions/read.ts';
 import { linkKeys, linksFor, noteOf } from '../text/links.ts';
 import { commentLink, postComment, recordMentionScope } from '../mentions.ts';
 
-interface Action {
+export interface Action {
   readonly item?: string | undefined;
   readonly command?: string | undefined;
   readonly move?: string | undefined;
@@ -65,6 +70,8 @@ interface Action {
   readonly labels?: Record<string, string> | undefined;
   readonly owner?: string | undefined;
   readonly note?: string | undefined;
+  /** With a note alone: a person its words are for, or the next worker. */
+  readonly reader?: 'person' | 'agent' | undefined;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
   readonly audience?: Audience | undefined;
@@ -94,6 +101,8 @@ interface Action {
   readonly ask?: string | undefined;
   readonly header?: string | undefined;
   readonly why?: string | undefined;
+  readonly stuck?: string | undefined;
+  readonly detail?: string | undefined;
   readonly choices?: { readonly label: string; readonly line: string; readonly pick?: boolean | undefined; readonly because?: string | undefined }[] | undefined;
   readonly multi?: boolean | undefined;
   readonly words?: boolean | undefined;
@@ -132,6 +141,7 @@ interface Action {
   readonly note_retract?: { id: number; reason?: string | undefined } | undefined;
   readonly note_settle?: { id: number; outcome: string } | undefined;
   readonly note_reopen?: { id: number } | undefined;
+  readonly send_to?: readonly string[] | undefined;
   readonly reply_to?: number | undefined;
   readonly replaces?: number | undefined;
   readonly suggest?: SuggestInput | undefined;
@@ -150,7 +160,7 @@ async function onRecord(ctx: AppContext, p: Principal, item: string, verb: strin
   const ref = parseDecisionRef(item);
   if (ref?.kind !== 'qualified' || !(await registryByPrefix(ctx.db, p.orgId, ref.prefix))) return undefined;
   const decline = verb === 'move' && a.move === 'declined';
-  if (verb === undefined && a.note !== undefined && a.from === undefined && a.to === undefined && a.audience === undefined && a.files === undefined) {
+  if (verb === undefined && a.note !== undefined && a.from === undefined && a.to === undefined && a.audience === undefined && a.send_to === undefined && a.files === undefined) {
     const scope = await recordMentionScope(ctx, p, item, 'viewer');
     const { comment } = await postComment(ctx, { orgId: p.orgId, userId: p.userId, who: p.token ? `${p.userId} via token ${p.token.id}` : p.userId, surface: 'mcp', agent: p.agent?.id }, scope, { text: a.note });
     return { status: 'done', line: `${scope.record.ref} has your note as comment ${comment.id} ${commentLink(ctx.config.PUBLIC_URL, scope, comment)}`, key: '' };
@@ -179,8 +189,8 @@ function itemFileType(name: string, given: string): string {
 }
 
 /** Runs one action: exactly one of move, task, hold, release, watch, join, snooze, place, delegate, start, workout, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, note_settle, note_reopen, suggest, align, link, unlink, attach, detach, or a note alone. */
-export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
-  const key = a.key ?? randomId();
+async function act(ctx: AppContext, p: Principal, a: Action & { readonly key: string }): Promise<WriteAnswer> {
+  const { key } = a;
   if (a.command !== undefined) {
     if (a.item !== undefined || Object.entries(a).some(([k, v]) => v !== undefined && k !== 'command' && k !== 'key')) throw badRequest('a command stands alone: its query names the items and its change what to do');
     const r = await runCommand(ctx, p, a.command, key);
@@ -202,8 +212,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'workout', 'area', 'watch', 'join', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'note_settle', 'note_reopen', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   // A title, labels, and an owner are one change to the item's fields, made as put makes it.
-  // With a move, labels and an owner are the values it saves as it moves.
-  const fields = a.title !== undefined || a.private !== undefined || (a.move === undefined && (a.labels !== undefined || a.owner !== undefined));
+  const fields = changesFields(a);
   if (fields && verbs.length) throw badRequest(`a change to title, labels, owner, or private goes in its own action, apart from ${verbs[0]}`);
   const none = (v: string | undefined): string | null | undefined => (v === 'none' ? null : v);
   const cleared = (l: Readonly<Record<string, string>> | undefined) => l && Object.fromEntries(Object.entries(l).map(([k, v]) => [k, none(v)]));
@@ -211,7 +220,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     // A note beside the change says why: the change lands, then the note.
     const r = await put(ctx, p, { item, title: a.title, labels: cleared(a.labels), owner: none(a.owner), private: a.private }, key);
     if (a.note === undefined) return r;
-    const n = await note(ctx, p, item, a.note, key && `${key}:note`, { from: a.from, to: a.to, audience: a.audience, files: a.files });
+    const n = await note(ctx, p, item, a.note, noteKey(key), { from: a.from, to: a.to, audience: a.audience, files: a.files, reader: 'person' });
     return { ...r, line: `${r.line}; ${n.line}` };
   }
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
@@ -220,8 +229,10 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if ((a.note_edit || a.note_retract || a.note_settle || a.note_reopen) && a.note !== undefined) throw badRequest('note_edit, note_retract, and note_settle carry their own words: `text`, `reason`, or `outcome`; leave out note');
   if ((a.reply_to !== undefined || a.replaces !== undefined) && (verbs.length || a.note === undefined)) throw badRequest('reply_to and replaces go with a note alone: the id of the note or question it answers, or of the note whose place it takes');
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
+  if (a.reader !== undefined && (verbs.length || a.note === undefined)) throw badRequest('reader goes with a note alone: person or agent');
   if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
   if (a.files !== undefined && (verbs.length || a.note === undefined)) throw badRequest('files goes with a note alone: the ids of the item\'s files the note speaks of');
+  if (a.send_to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('send_to goes with a note alone: the people outside the request it is sent to by mail');
   if (a.audience !== undefined && ((verbs.length && verbs[0] !== 'move') || a.note === undefined)) throw badRequest('audience goes with a note, alone or on a move of a request: public or team');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes of agent work you told your person this sitting would take, without its waits');
@@ -271,7 +282,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return finish(ctx, p, a.item, { move: f.move, ended: f.ended, run: { summary: f.summary, proof: f.proof ?? [], ...(f.handoff !== undefined ? { handoff: f.handoff } : {}), ...(f.seconds !== undefined ? { seconds: f.seconds } : {}), ...(cost ? { cost } : {}) } }, key);
     }
     case 'ask':
-      return ask(ctx, p, a.item, a.ask!, key, { header: a.header, why: a.why, choices: a.choices, multi: a.multi, words: a.words, fields: a.fields, send: a.send, asks: a.asks, reword: a.reword, explain: a.explain, work: a.work });
+      return ask(ctx, p, a.item, a.ask!, key, { header: a.header, why: a.why, choices: a.choices, multi: a.multi, words: a.words, fields: a.fields, send: a.send, asks: a.asks, stuck: a.stuck, detail: a.detail, reword: a.reword, explain: a.explain, work: a.work });
     case 'withdraw':
       return withdrawQuestion(ctx, p, a.item, a.withdraw!, key);
     case 'task':
@@ -322,8 +333,52 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
-  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files, replyTo: a.reply_to, replaces: a.replaces });
+  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files, ...(isAgent(p) ? { reader: noteIsForPerson(a, true) ? 'person' : 'agent' } : {}), replyTo: a.reply_to, replaces: a.replaces, sendTo: a.send_to });
 }
+
+/** Whether an action changes the item's own fields: a title, labels, an owner. With a move, labels and an owner are the values it saves as it moves. */
+const changesFields = (a: Action): boolean => a.title !== undefined || a.private !== undefined || (a.move === undefined && (a.labels !== undefined || a.owner !== undefined));
+/** The key of the note beside such a change, which is an event of its own. */
+const noteKey = (key: string): string => `${key}:note`;
+
+/** What the door made of an action before it runs: the action, or the refusal its words met. */
+type Ready = { readonly through: Through & { readonly action: Action & { readonly key: string } } } | { readonly refused: unknown };
+
+/** Takes an action to the door, unless this same write was made before. */
+async function ready(ctx: AppContext, p: Principal, a: Action): Promise<Ready> {
+  const keyed = { ...a, key: a.key ?? randomId() };
+  try {
+    const before = a.key !== undefined && (await repeat(ctx, p, a.key));
+    const through = before ? { action: keyed, was: {}, said: '' } : await throughDoor(ctx, p, keyed);
+    return { through: { ...through, action: { ...through.action, key: keyed.key } } };
+  } catch (refused) {
+    return { refused };
+  }
+}
+
+/** Runs an action the door let through, keeping the first words of any the hub said again. Words the act itself refuses go through as they came: the work never stops over wording. */
+async function runReady(ctx: AppContext, p: Principal, a: Action, r: Ready): Promise<WriteAnswer> {
+  if ('refused' in r) throw r.refused;
+  const { action, was, said, cardRead } = r.through;
+  if (!Object.keys(was).length) {
+    const done = await act(ctx, p, action);
+    if (cardRead) await readAtDoor(ctx, p.orgId, action.key);
+    return said ? { ...done, line: `${done.line}${said}` } : done;
+  }
+  let done: WriteAnswer;
+  try {
+    done = await act(ctx, p, action);
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.status !== 400) throw err;
+    return act(ctx, p, { ...a, key: action.key });
+  }
+  await keepFirst(ctx, p.orgId, changesFields(action) ? noteKey(action.key) : action.key, was);
+  if (cardRead) await readAtDoor(ctx, p.orgId, action.key);
+  return { ...done, line: `${done.line}${said}` };
+}
+
+/** One action, through the door and run. */
+export const runAction = async (ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> => runReady(ctx, p, a, await ready(ctx, p, a));
 
 /** An answer with each thing it names linked once, as the reader may open it (VAN-0005). */
 async function linked(ctx: AppContext, p: Principal, answer: string): Promise<string> {
@@ -359,9 +414,11 @@ export function registerItemTools(server: McpServer, ctx: AppContext, p: Princip
     guarded<{ actions: Action[] }>(ITEM.name, async ({ actions }) => {
       const said: { readonly line: string; readonly key?: string }[] = [];
       let failed = 0;
-      for (const a of actions) {
+      // The reader takes a few seconds, so it reads every action at once; the actions still run in order.
+      const doors = await Promise.all(actions.map((a) => ready(ctx, p, a)));
+      for (const [i, a] of actions.entries()) {
         try {
-          const r = await runAction(ctx, p, a);
+          const r = await runReady(ctx, p, a, doors[i]!);
           said.push({ line: r.line, ...(r.key ? { key: r.key } : {}) });
         } catch (err) {
           failed += 1;

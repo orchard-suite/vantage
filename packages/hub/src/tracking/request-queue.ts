@@ -15,6 +15,7 @@ import { LOOK_TEXT, type Blank } from './look-shape.ts';
 import { looksOf } from './needs-look.ts';
 import { natureOf } from './request-types.ts';
 import { isRequest } from './risk.ts';
+import { WAITS_SQL } from './next-step.ts';
 import type { ItemState } from './state.ts';
 import { nearest, requestTargets, TARGET_WORDS, type Target, type TargetName } from './targets.ts';
 
@@ -55,20 +56,21 @@ async function workForecasts(db: Db, orgId: string, ids: readonly string[]): Pro
   return out;
 }
 
+/** Which of these requests wait on their asker: a question stands to them, other than the hub's own of whether it is solved, or their team said it waits for them. */
+export async function onTheirAsker(db: Db, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = await db.query<{ id: string }>(
+    `select i.id from item_rows i where i.id = any($1::text[]) and (${WAITS_SQL} or exists (select 1 from jsonb_array_elements(i.questions) q cross join jsonb_array_elements(q -> 'to') o
+        where o ->> 'kind' = 'user' and o ->> 'id' = i.asker_id and not (q ->> 'by' is null and coalesce(q ->> 'header', '') = $2)))`,
+    [[...ids], SOLVED_HEAD],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
 /** What the queue says of each of these open requests, by id. */
 export async function queueFacts(db: Db, orgId: string, ids: readonly string[], now = Date.now()): Promise<Map<string, QueueFact>> {
   if (!ids.length) return new Map();
-  const [lanes, targets, looks, asking] = await Promise.all([
-    itemLanes(db, ids),
-    requestTargets(db, orgId, ids, now),
-    looksOf(db, ids),
-    db.query<{ id: string }>(
-      `select i.id from item_rows i where i.id = any($1::text[]) and exists (select 1 from jsonb_array_elements(i.questions) q cross join jsonb_array_elements(q -> 'to') o
-          where o ->> 'kind' = 'user' and o ->> 'id' = i.asker_id and not (q ->> 'by' is null and coalesce(q ->> 'header', '') = $2))`,
-      [[...ids], SOLVED_HEAD],
-    ),
-  ]);
-  const onAsker = new Set(asking.map((r) => r.id));
+  const [lanes, targets, looks, onAsker] = await Promise.all([itemLanes(db, ids), requestTargets(db, orgId, ids, now), looksOf(db, ids), onTheirAsker(db, ids)]);
   const owed = new Map(ids.flatMap((id) => { const t = nearest(targets.get(id)); return t ? [[id, t] as const] : []; }));
   const likely = await workForecasts(db, orgId, ids.filter((id) => !owed.has(id)));
   return new Map(
@@ -113,7 +115,7 @@ export interface TargetLine {
 const lineOf = (t: Target, dayHours: number): TargetLine => ({
   what: t.what,
   state: t.state,
-  text: t.ended === undefined ? `${leftText(t, dayHours)}${t.state === 'waiting' ? ', stopped while a question waits on its asker' : ''}` : t.state === 'met' ? 'Met' : `Missed by ${workingText(-t.left, dayHours)}`,
+  text: t.ended === undefined ? `${leftText(t, dayHours)}${t.state === 'waiting' ? ', stopped while it waits on its asker' : ''}` : t.state === 'met' ? 'Met' : `Missed by ${workingText(-t.left, dayHours)}`,
   ...(t.state === 'missed' ? { late: true as const } : {}),
 });
 

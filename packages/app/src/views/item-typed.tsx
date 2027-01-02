@@ -5,14 +5,13 @@
  * the page says it needs a look and which ones; the last one filled ends it.
  */
 import { useState, type FormEvent } from 'react';
-import { LOOK_TEXT } from '../../../hub/src/tracking/look-shape.ts';
+import { blankSays, LOOK_TEXT } from '../../../hub/src/tracking/look-shape.ts';
 import { LABEL_TEXT_MAX } from '../../../hub/src/tracking/item-limits.ts';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { everyone } from '../lib/people.ts';
 import { useWrite } from '../lib/write.ts';
 import { Fact } from './item-lead.tsx';
-import { and } from './orchestrate-model.ts';
 
 type Field = ItemModel['choices'][number];
 
@@ -75,7 +74,7 @@ export function LookFact({ look }: { readonly look: NonNullable<ItemModel['look'
   return (
     <Fact label={LOOK_TEXT}>
       <span className="it-look">
-        {and(look.map((b) => b.title))} {look.length === 1 ? 'is' : 'are'} blank: the request did not say.
+        {blankSays(look.map((b) => b.title))}: the request did not say.
       </span>
     </Fact>
   );

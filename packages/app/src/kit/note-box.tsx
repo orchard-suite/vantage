@@ -4,7 +4,8 @@
  * then says who will read what they write. Typing `@` offers the people who
  * may read the place. On a request whoever works it says each time who a
  * note is for, by the button they press: neither comes first and neither is
- * picked for them (VAN-3155). Files go up first and the note names them, so
+ * picked for them (VAN-3155). A third button asks whoever asked for it a question,
+ * and the request waits for their answer. Files go up first and the note names them, so
  * a file is read by whoever reads its note.
  */
 import { flushSync } from 'react-dom';
@@ -17,12 +18,14 @@ import { encodeMentions, matchPeople, mentionQuery, peopleAt, SPROUT, type Namea
 import { useWrite, type Write } from '../lib/write.ts';
 import { WriteError } from './controls.tsx';
 import { Icon } from './icon.tsx';
+import { QUESTION_MAX } from '../../../hub/src/tracking/item-limits.ts';
+import { MailButtons, useMailing, type Mailing } from './note-mail.tsx';
 
 /** What a box that writes to a builder says while it is empty. */
 export const TO_BUILDER = 'Tell the builder something';
 
 /** The most words a note takes, as each store holds it. */
-const WORDS_MAX = { item: 4000, comments: 10_000 } as const;
+export const WORDS_MAX = { item: 4000, comments: 10_000 } as const;
 /** How many files one note takes, as the hub holds it. */
 const FILES_MAX = 10;
 
@@ -33,6 +36,10 @@ export interface NotePlace {
   /** Who a note on a request is for; a plain note asks nothing. */
   readonly as: NoteWrite['as'];
   readonly to?: NoteWrite['to'];
+  /** A request's asker can be asked a question here. */
+  readonly ask?: true;
+  /** A note here may go by mail to people outside the request. */
+  readonly mails?: NoteWrite['mails'];
   /** What a new note says beside its words: the boxes it points at. */
   readonly extra?: Readonly<Record<string, unknown>>;
   /** Runs once a write landed, in place of reading the page again. */
@@ -40,7 +47,7 @@ export interface NotePlace {
 }
 
 /** The people a note here may name; an asker writes to the team, whom they cannot list. */
-const peopleUrl = (at: NotePlace): string | undefined => (at.as === 'own' ? undefined : at.port === 'item' ? `${at.api}/people` : at.api.replace(/\/comments$/, '/people'));
+export const peopleUrl = (at: NotePlace): string | undefined => (at.as === 'own' ? undefined : at.port === 'item' ? `${at.api}/people` : at.api.replace(/\/comments$/, '/people'));
 
 /** Grows a field with its words where the browser does not do it by itself. */
 function useGrow(text: string) {
@@ -156,8 +163,8 @@ export function useWords(at: NotePlace, draft: string, first = '', names: readon
   };
 }
 
-/** The buttons that send a note: on a request each says who reads it. */
-function SendButtons({ as, label, off, primary = false }: { readonly as: NoteWrite['as']; readonly label: string; readonly off: boolean; readonly primary?: boolean }) {
+/** The buttons that send a note: on a request each says who reads it. `ask` is the one that asks a question: `no` says why it cannot go as it is. */
+function SendButtons({ as, label, off, ask, primary = false }: { readonly as: NoteWrite['as']; readonly ask?: { readonly no?: string | undefined } | undefined; readonly label: string; readonly off: boolean; readonly primary?: boolean }) {
   if (as === 'own')
     return (
       <button className="btn sm primary" disabled={off}>
@@ -173,6 +180,11 @@ function SendButtons({ as, label, off, primary = false }: { readonly as: NoteWri
         <button className="btn sm" name="audience" value="public" disabled={off}>
           Reply to the asker
         </button>
+        {ask ? (
+          <button className="btn sm" name="audience" value="ask" disabled={off || !!ask.no} title={ask.no ?? 'They get it by email, and the request waits until they answer'}>
+            Ask and wait for the answer
+          </button>
+        ) : null}
       </span>
     );
   return (
@@ -183,26 +195,30 @@ function SendButtons({ as, label, off, primary = false }: { readonly as: NoteWri
 }
 
 /** Sends a note's words; on a request, for whom its button says. */
-function useSay(at: NotePlace, words: Words, w: Write, { replyTo, done, files }: { readonly replyTo?: string; readonly done?: (() => void) | undefined; /** The ids of its files, once they are up. */ readonly files?: () => Promise<readonly string[]> }) {
+export function useSay(at: NotePlace, words: Words, w: Write, { replyTo, replaces, mail, done, files }: { readonly replyTo?: string; /** The note it stands in place of. */ readonly replaces?: string; /** Whom it goes to by mail, while that is open. */ readonly mail?: Mailing; readonly done?: (() => void) | undefined; /** The ids of its files, once they are up. */ readonly files?: () => Promise<readonly string[]> }) {
   const [busy, setBusy] = useState(false);
   return {
     off: busy || w.busy,
     submit: async (e: FormEvent<HTMLFormElement>): Promise<void> => {
       e.preventDefault();
       const by = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-      const audience = at.as === 'asks' ? by?.value : undefined;
-      if ((at.as === 'asks' && !audience) || !words.text.trim()) return;
+      const mailed = mail?.on === true;
+      const audience = at.as === 'asks' && !mailed ? by?.value : undefined;
+      if ((at.as === 'asks' && !audience && !mailed) || !words.text.trim()) return;
+      const sendTo = mailed ? mail.take() : undefined;
+      if (mailed && !sendTo) return;
       setBusy(true);
       try {
         const ids = (await files?.()) ?? [];
         const text = await words.said();
-        const body = { text, ...(replyTo ? { replyTo: at.port === 'item' ? Number(replyTo) : replyTo } : (at.extra ?? {})), ...(audience ? { audience } : {}), ...(ids.length ? { files: ids } : {}), ...(at.to && !replyTo ? { to: at.to } : {}) };
+        const body = { text, ...(replyTo ? { replyTo: at.port === 'item' ? Number(replyTo) : replyTo } : (at.extra ?? {})), ...(replaces ? { replaces: Number(replaces) } : {}), ...(sendTo ? { sendTo } : {}), ...(audience ? { audience } : {}), ...(ids.length ? { files: ids } : {}), ...(at.to && !replyTo ? { to: at.to } : {}) };
         const landed = (): void => {
           words.set('');
           done?.();
         };
+        const [url, sent] = audience === 'ask' ? [`${at.api}/move`, { ask: text }] : [`${at.api}${at.port === 'item' ? '/notes' : ''}`, body];
         // The box empties before the page reads again, so a slow read never shows words that are sent.
-        const ok = at.after ? await w.run('POST', `${at.api}${at.port === 'item' ? '/notes' : ''}`, body, () => (landed(), at.after!())) : await w.run('POST', `${at.api}${at.port === 'item' ? '/notes' : ''}`, body);
+        const ok = at.after ? await w.run('POST', url, sent, () => (landed(), at.after!())) : await w.run('POST', url, sent);
         if (ok && !at.after) landed();
       } catch (x) {
         w.fail(x instanceof Error ? x.message : 'The file did not go up. Try again.');
@@ -227,7 +243,9 @@ export function NoteBox({ at, reach, placeholder, label = 'Add note', about, onD
   const picker = useRef<HTMLInputElement>(null);
   // A file that went up is not sent again when the note itself is refused.
   const up = useRef(new Map<File, string>());
+  const mail = useMailing(at);
   const say = useSay(at, words, w, {
+    mail,
     files: async () => {
       for (const f of files) {
         if (up.current.has(f)) continue;
@@ -238,6 +256,7 @@ export function NoteBox({ at, reach, placeholder, label = 'Add note', about, onD
     },
     done: () => {
       setFiles([]);
+      mail.clear();
       up.current.clear();
       onDone?.();
     },
@@ -245,7 +264,7 @@ export function NoteBox({ at, reach, placeholder, label = 'Add note', about, onD
   const plain = at.as === 'note';
   const hint = placeholder ?? (at.as === 'own' ? 'Write to the people who work on it' : 'Write a note');
   return (
-    <form className={words.text || files.length || about?.on ? 'nt-say on' : 'nt-say'} onSubmit={(e) => void say.submit(e)}>
+    <form className={words.text || files.length || about?.on || mail.on ? 'nt-say on' : 'nt-say'} onSubmit={(e) => void say.submit(e)}>
       {words.field({ id, label: hint, placeholder: hint, rows: 1, max: WORDS_MAX[at.port], describedBy: plain && reach ? `${id}-reach` : undefined })}
       {files.length ? (
         <ul className="nt-files" aria-label="Files on this note">
@@ -260,11 +279,14 @@ export function NoteBox({ at, reach, placeholder, label = 'Add note', about, onD
         </ul>
       ) : null}
       {about?.el}
+      {mail.on ? mail.field : null}
       <div className="nt-foot">
-        {plain ? (
+        {mail.on ? (
+          <span />
+        ) : plain ? (
           <span id={`${id}-reach`}>{reach}</span>
         ) : (
-          <>
+          <span className="nt-two">
             <input
               ref={picker}
               type="file"
@@ -278,16 +300,22 @@ export function NoteBox({ at, reach, placeholder, label = 'Add note', about, onD
             <button type="button" className="btn sm ghost" disabled={say.off || files.length >= FILES_MAX} onClick={() => picker.current?.click()}>
               Add files
             </button>
-          </>
+            {/* A mail carries words alone. */}
+            {at.mails && !files.length ? (
+              <button type="button" className="btn sm ghost" disabled={say.off} onClick={() => mail.set(true)}>
+                Send by email
+              </button>
+            ) : null}
+          </span>
         )}
-        <SendButtons as={at.as} label={label} off={say.off} />
+        {mail.on ? <MailButtons off={say.off} onClose={mail.clear} /> : <SendButtons as={at.as} label={label} off={say.off} ask={at.ask && { no: files.length ? 'A question is words only. Send the files with a reply first.' : words.text.trim().length > QUESTION_MAX ? `A question has room for ${QUESTION_MAX} letters. Say the rest in a reply.` : undefined }} />}
       </div>
       <WriteError text={w.error} />
     </form>
   );
 }
 
-const Cancel = ({ onClick }: { readonly onClick: () => void }) => (
+export const Cancel = ({ onClick }: { readonly onClick: () => void }) => (
   <button type="button" className="btn sm ghost" onClick={onClick}>
     Cancel
   </button>

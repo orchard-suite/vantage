@@ -13,6 +13,8 @@ The narrow bar on the left is on every page.
 7. **Sprout** opens your agent beside the page.
 8. Your initials or your picture open your own menu: preferences, tokens, the theme, and signing out.
 
+Do you work a [service desk](view:work-the-desk)? Then **Desk** is at the top, above **Today**, and it is your start page.
+
 Under **Recent** are the last things you opened.
 
 ## Open a space

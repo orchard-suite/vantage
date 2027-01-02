@@ -64,6 +64,7 @@ import type { SproutTabbed } from './sprout-paths.ts';
 import type { SproutRecordsView } from '../sprout/record-routes.ts';
 import type { RecordsView } from './records-page.ts';
 import type { RecordView } from './record-view.ts';
+import type { RecordTiesView } from './record-ties.ts';
 import type { DocView } from './doc-page.ts';
 import type { NewView } from './new-page.ts';
 import type { StandardView } from './standard-page.ts';
@@ -87,6 +88,8 @@ import type { SpaceActivityPage } from './space-activity.ts';
 import type { BadgesPage, PersonPage } from './profile-page.ts';
 import type { NamedList } from '../identity/linked.ts';
 import type { Asked } from '../tracking/asked.ts';
+import type { ServiceDeskPage } from './service-desk-page.ts';
+import type { TicketPage } from './ticket-page.ts';
 import type { StakeholderPage } from './stakeholder-page.ts';
 import type { ThingPage } from './thing-page.ts';
 import type { AdminBadgesModel } from './admin-badges.ts';
@@ -111,6 +114,9 @@ export type View =
   | { readonly kind: 'asked'; readonly ask: PublicItemModel }
   /** A space as its stakeholder opens it (VAN-3155). */
   | ({ readonly kind: 'stakeholder' } & StakeholderPage)
+  /** The queue of a service desk's people (VAN-5108). */
+  | ({ readonly kind: 'service-desk' } & ServiceDeskPage)
+  | ({ readonly kind: 'ticket' } & TicketPage)
   /** Everything a person asked for, the home of one who writes in no space (VAN-3155 point 14). */
   | ({ readonly kind: 'your-requests' } & Asked)
   | { readonly kind: 'work'; readonly head: SpaceHead; readonly work: WorkView }
@@ -173,7 +179,8 @@ export type View =
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'sprout-console'; /** The tabs it leads. */ readonly tab?: SproutTabbed } & ConsolePage)
   | ({ readonly kind: 'records' } & RecordsView)
-  | ({ readonly kind: 'record'; /** What names it and does not cite it. */ readonly named?: NamedList; /** What it rests on, and what of that moved (VAN-3221). */ readonly rests?: Rests } & RecordView)
+  | ({ readonly kind: 'record-ties' } & RecordTiesView)
+  | ({ readonly kind: 'record'; /** What it rests on, and what of that moved (VAN-3221). */ readonly rests?: Rests } & RecordView)
   | ({ readonly kind: 'doc' } & DocView)
   | ({ readonly kind: 'new' } & NewView)
   | ({ readonly kind: 'standard' } & StandardView)

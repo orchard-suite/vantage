@@ -3,8 +3,8 @@
  * open part by what can happen to it now (at work, next, ready, starting
  * by itself later, or the reader's own to do), then the ones set aside,
  * shipped, and dropped, each group in the order the parts run. The item's
- * card counts the same groups, block for block, so the card and the list
- * never disagree. An item with no parent is an epic, and says so.
+ * card says the same counts, so the card and the list never disagree. An
+ * item with no parent is an epic, and says so.
  *
  * It decides from what the hub already answered: the item's own plan
  * (tracking/schedule.ts), the steps in its way (item-start.ts), and the
@@ -14,6 +14,8 @@ import { runOf, startingWords, type ScheduleData } from '@vantage/layout';
 import { calendarDay, shortDay } from '../day.ts';
 import { runHref } from '../floor/words.ts';
 import type { Card } from '../tracking/read.ts';
+import { titleOf } from '../tracking/card-box.ts';
+import type { EpicRoute } from './epic-graph.ts';
 import type { PartRow } from '../tracking/related.ts';
 import type { OpenPart } from '../tracking/schedule.ts';
 import { escapeHtml } from './html.ts';
@@ -62,13 +64,6 @@ export interface SplitGroup {
   readonly rows: readonly SplitRow[];
 }
 
-/** One run of blocks on the card's bar, and its word in the legend. */
-export interface SplitBlock {
-  readonly at: Exclude<SplitAt, 'dropped'>;
-  readonly n: number;
-  readonly words: string;
-}
-
 /** One thing the whole item needs before it can finish, that no start of a part gives it. */
 export interface SplitLast {
   readonly id: string;
@@ -90,7 +85,6 @@ export interface Split {
   readonly shipped: number;
   readonly groups: readonly SplitGroup[];
   readonly folds: readonly SplitGroup[];
-  readonly blocks: readonly SplitBlock[];
   /** The parts that start by themselves once what they wait on ships, when the item is started. */
   readonly follow: number;
   /** Those of them, and any other waiting part a builder takes, that nobody started yet. */
@@ -143,7 +137,8 @@ function owed(steps: readonly StartStep[], keys: ReadonlySet<string>): StartStep
 export function headerOf(s: { readonly card?: { readonly header: string; readonly text: string } | undefined }): string {
   const c = s.card;
   if (!c) return '';
-  if (c.header && !/^(Question|Step|A step for you)$/.test(c.header)) return c.header;
+  const title = titleOf(c);
+  if (title) return title;
   const line = c.text.trim().split('\n')[0]!.replace(/\*\*/g, '').replace(/^(?:[-*]|\d+[.)])\s+/, '');
   return low(/^(.+?)[.!?](?:\s|$)/.exec(line)?.[1] ?? line);
 }
@@ -281,8 +276,6 @@ export function splitOf(f: SplitFrom): Split | undefined {
   const shipped = Math.max(rel.partsDone, rows.shipped.length);
   const count = (where: SplitAt): number => (where === 'shipped' ? shipped : rows[where].length);
   const group = (where: SplitAt): SplitGroup[] => (count(where) ? [{ at: where, title: TITLES[where], ...(SUBS[where] ? { sub: SUBS[where]! } : {}), n: count(where), rows: rows[where] }] : []);
-  const gone = rows.aside.length + rows.dropped.length;
-  const block = (where: SplitBlock['at'], n: number, words: string): SplitBlock[] => (n ? [{ at: where, n, words: `${n} ${words}` }] : []);
   const waiting = rows.later.filter((r) => r.after?.length && !r.says);
   return {
     epic: !rel.chain.length,
@@ -291,15 +284,6 @@ export function splitOf(f: SplitFrom): Split | undefined {
     shipped,
     groups: (['working', 'next', 'ready', 'later', 'yours'] as const).flatMap(group),
     folds: (['aside', 'shipped', 'dropped'] as const).flatMap(group),
-    blocks: [
-      ...block('shipped', shipped, 'shipped'),
-      ...block('working', rows.working.length, 'working'),
-      ...block('next', rows.next.length, 'next'),
-      ...block('ready', rows.ready.length, 'ready'),
-      ...block('later', rows.later.length, 'later'),
-      ...block('yours', rows.yours.length, 'yours'),
-      ...block('aside', gone, rows.aside.length && rows.dropped.length ? 'set aside or dropped' : rows.aside.length ? 'set aside' : 'dropped'),
-    ],
     follow: waiting.length,
     unstarted: waiting.filter((r) => !open.get(r.key)?.stands).length,
     ...(spend ? { spend: true as const } : {}),
@@ -341,10 +325,18 @@ export const goesOn = (s: Split): boolean => s.groups.some((g) => g.at === 'work
 export interface SplitSays {
   readonly pill: readonly [string, 'work' | 'plain' | 'ready' | 'blocked' | 'ask'];
   readonly say: string;
-  readonly say2?: string;
   readonly note?: string;
   /** How many parts its Start starts: the ones that can start now, or, with none, the ones that then start by themselves. */
   readonly starts: number;
+}
+
+/** A shipped epic's card says what shipped: its day, its proof, and its commits stand in its facts. An epic with no parts has no card of its own. */
+export function shippedEpic(m: { readonly key: string; readonly route?: EpicRoute | undefined }) {
+  const parts = m.route?.nodes.find((n) => n.key === m.key)?.parts;
+  if (!parts?.length) return undefined;
+  const [total, shipped] = [parts.length, parts.filter((p) => p === 'shipped').length];
+  const say = shipped < total ? `${shipped} of ${plural(total, 'part')} shipped.` : total === 1 ? 'Its one part shipped.' : `All ${total} parts shipped.`;
+  return { at: 'shipped', pill: ['Epic shipped', 'done'], say, bar: [], ends: 'none' } as const;
 }
 
 /** An epic's card in words: what moves, what can start, and what a start brings with it. */
@@ -359,7 +351,7 @@ export function splitSays(s: Split, o: { readonly begun: boolean; readonly queue
     : next
       ? `${plural(next, 'part')} ${is(next)} next.${ready ? ` ${ready} more ${is(ready)} ready to start.` : ' Nobody is on it yet.'}`
       : ready
-        ? `${plural(ready, 'part')} ${is(ready)} ready to start. Nobody is on it now.`
+        ? `${plural(ready, 'part')} ${is(ready)} ready to start.`
         : yours
           ? `Nothing else can start now. ${yours === 1 ? '1 step is' : `${yours} steps are`} yours.`
           : `Nothing can start now. ${plural(later, 'part')} ${later === 1 ? 'waits' : 'wait'}.`;
@@ -368,14 +360,13 @@ export function splitSays(s: Split, o: { readonly begun: boolean; readonly queue
   const note = !ready && starts
     ? `${starts === 1 ? 'It starts' : 'They start'} when what ${starts === 1 ? 'it waits' : 'they wait'} for ships.`
     : ready
-    ? [o.queue, follow && !o.asks ? `${follow} more ${follow === 1 ? 'starts by itself' : 'start by themselves'} after ${ready === 1 ? 'it' : 'these'}.` : ''].filter(Boolean).join(' ')
+    ? (o.queue ?? (ready === 1 ? 'It gets a builder of its own.' : 'Each one gets a builder of its own.'))
     : moving
       ? `Nothing to press. ${next ? `The next part starts when ${s.spend ? 'spend allows' : 'a builder is free'}.` : follow ? 'The next part starts by itself when what it waits on ships.' : ''}`.trim()
       : '';
   return {
     pill: moving ? ['Epic moving', 'work'] : ready ? (o.begun ? ['Epic paused', 'plain'] : ['Epic ready', 'ready']) : yours ? ['Epic needs you', 'ask'] : ['Epic blocked', 'blocked'],
     say,
-    ...(working && !s.people ? { say2: 'Each part has a builder of its own.' } : {}),
     ...(note ? { note } : {}),
     starts,
   };

@@ -23,10 +23,10 @@ They do not have to open this page. They get an email at each step, and they can
 
 1. The same words, with the name of the person who wrote them.
 2. What an agent found out about the request.
-3. Every note: the ones to the person who asked, and the ones only the team reads.
+3. Every note: the ones to the person who asked, and the ones for the team.
 4. Who asked, and who on the team answers for it.
 
-The person who asked never sees a note that is only for the team.
+A note for the team is not on the page of the person who asked, and not in their email.
 
 ## Follow one request from start to end
 
@@ -65,8 +65,10 @@ All of this is there as soon as your space exists. What needs a switch or a sett
 
 | You can | Where to read more |
 |---|---|
+| Work from one list, and take the next one with one press | [Open the Desk](view:work-the-desk#the-desk) |
 | See what to answer first, with the time left on each | [Answer the most urgent one first](view:work-the-desk#queue) |
 | Write to the person, or only to your team | [Write a note](view:work-the-desk#write-a-note) |
+| Ask a vendor or another team by email, and get the answer on the request | [Ask someone outside](view:work-the-desk#send-by-email) |
 | Send a help page as the answer, in one press | [Write a note](view:work-the-desk#write-a-note) |
 | Turn a request into planned work, and have it close by itself | [What happens after you accept](view:work-the-desk#what-happens-after-you-accept) |
 | Send a request on to another team | [Send it on](view:work-the-desk#send-it-on) |
@@ -122,7 +124,7 @@ There are [badges](view:badges) for what you learn and do here. Open your profil
 | **Triage** | Sorting a new request: what is it, who takes it, and did anyone ask before |
 | **Group** | Which people the asker belongs to, such as managers. A group can have its own promise |
 | **Promise** | How many working hours your team gives itself to answer, and to finish |
-| **Note for the team** | A note the asker never sees |
+| **Note for the team** | A note your team reads. It is not on the asker's page |
 | **Reply to the asker** | A note the asker gets by email |
 | **Help pages** | Pages of your space that answer what people ask most |
 
@@ -157,8 +159,8 @@ Someone your organization does not know cannot ask. An email from a customer or 
     - 'Only people an admin added'
   why: 'They do not have to be in your space.'
   part: 'who-can-ask'
-- ask: 'What does the person who asked never see?'
-  right: 'A note that is only for the team'
+- ask: 'What is not on the page of the person who asked?'
+  right: 'A note for the team'
   wrong:
     - 'Where the request stands'
     - 'The reason you said no'

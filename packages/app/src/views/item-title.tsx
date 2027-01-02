@@ -63,7 +63,7 @@ export function ItemTitle({ m, title: t, acts, under }: { readonly m: ItemModel;
   return (
     <header className="it-top">
       <div className="it-mark">
-        {epic ? <EpicMark n={m.parts!.total} /> : m.mark ? <TypeChip t={m.mark.type} /> : null}
+        {epic ? <EpicMark n={m.route?.nodes.find((n) => n.key === m.key)?.parts.length ?? m.parts!.total} /> : m.mark ? <TypeChip t={m.mark.type} /> : null}
         {m.mark?.facts.map((f) => (
           <span key={f}>{f}</span>
         ))}

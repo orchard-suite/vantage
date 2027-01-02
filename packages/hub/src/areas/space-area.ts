@@ -150,7 +150,7 @@ export async function areaAct(ctx: AppContext, p: Principal, spaceSlug: string, 
   const lines: string[] = [];
   if (!area) {
     area = await makeArea(ctx, p, space, name!, wide ? null : (steward?.id ?? space.owner_user_id ?? p.userId));
-    lines.push(wide ? `opened ${area.area_name} in ${space.slug} as ${area.slug}: every signed-in person of the organization reads it, and the authors of ${space.slug} write it. It is empty until an author moves a thing in, saying why, or writes one there` : `added ${area.area_name} to ${space.slug} as ${area.slug}, which only the people it clears see`);
+    lines.push(wide ? `opened ${area.area_name} in ${space.slug} as ${area.slug}: every signed-in person of the organization reads it, and the authors of ${space.slug} write it. It is empty until an author moves a thing in, saying why, or writes one there` : `added ${area.area_name} to ${space.slug} as ${area.slug}, shared with the people it clears`);
   } else if (steward) {
     await ctx.db.transaction(async (tx) => {
       await setRole(tx, area!, 'user', steward.id, 'author');

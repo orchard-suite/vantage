@@ -71,6 +71,8 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
         return item(b.label, starts.later, 'It goes on by itself once what it waits on is done');
       case 'first':
         return item(b.label, starts.first);
+      case 'resume':
+        return item(b.label, () => void w.run('POST', `/api/v1/runs/${encodeURIComponent(b.run)}/resume`, {}));
       case 'sprout':
         return <SproutStart key="sprout" about={{ item: m.key, step: true }} label={b.label} says={STEP_SAYS} menu={shut} opens={m.sprout?.open?.id} />;
       case 'talk':

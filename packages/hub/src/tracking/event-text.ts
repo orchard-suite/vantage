@@ -7,10 +7,11 @@ import type { JoinedEvent } from './asker-shape.ts';
 import { sharesText } from './shares.ts';
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
+import type { NextStep } from './next-step.ts';
 import { STEP_FOUND, stepOfCheck } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import type { Grade } from './grade.ts';
-import { clockOf } from '../day.ts';
+import { clockOf, whenText } from '../day.ts';
 import { plainText } from '../decisions/lead.ts';
 import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
@@ -54,6 +55,9 @@ export const DONE: Readonly<Record<Grade, string>> = { proven: 'confirmed it is 
 
 /** How a person's act on an agent's try reads. */
 export const RUN_ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', refine: 'changed and retried', withdraw: 'withdrawn' };
+
+/** What someone said they do next on a ticket, and by when. */
+export const nextText = (s: NextStep): string => (s.what === 'write' ? `said they write again by ${whenText(s.at)}` : `waits for the one who asked until ${whenText(s.at)}`);
 
 /** What opening a request, or making it private again, says it did (VAN-3155). */
 export const openedText = (open: boolean): string => (open ? 'opened it to everyone who may file here' : 'made it private');
@@ -127,7 +131,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'unwatched':
       return 'stopped watching it';
     case 'noted':
-      return `${d.re !== undefined ? `answered note ${d.re}` : d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note'}${d.replaces !== undefined ? ` in place of note ${d.replaces}` : ''}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}`;
+      return `${d.re !== undefined ? `answered note ${d.re}` : d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note'}${d.replaces !== undefined ? ` in place of note ${d.replaces}` : ''}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}${d.sent ? ` (by email to ${d.sent.map((x) => x.to).join(', ')})` : ''}${d.outside ? ` (by email from ${d.outside})` : ''}`;
     case 'note-edited':
       return `edited note ${d.note}: ${line(d.text)}${d.was ? ` (it said: ${line(d.was)})` : ''}`;
     case 'note-settled':
@@ -136,6 +140,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `opened note ${d.note} again`;
     case 'note-audience':
       return d.audience === 'public' ? `made note ${d.note} public` : `kept note ${d.note} for the team`;
+    case 'next':
+      return nextText(d.step);
     case 'opened':
       return openedText(d.open);
     case 'joined':
@@ -219,12 +225,12 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'go-off':
       return `stopped carrying it: ${line(d.note)}`;
     case 'go-kept':
-      return d.paused ? 'paused it' : d.held ? (d.held === 'right' ? 'held its start for a yes from someone who may start builders here' : `held its start: ${line(d.held)}`) : d.move ? `made it the move of ${d.move === 'machine' ? 'its machine' : d.move === 'proof' ? 'its proof' : d.move === 'held' ? 'a limit' : d.move === 'run' ? 'a run' : 'its person'}` : 'kept where it stands';
+      return d.paused ? 'paused it' : d.held ? (d.held === 'right' ? 'waits for a yes from someone who may start builders here' : `waits to start: ${line(d.held)}`) : d.move ? `made it the move of ${d.move === 'machine' ? 'its machine' : d.move === 'proof' ? 'its proof' : d.move === 'held' ? 'a limit' : d.move === 'run' ? 'an agent' : 'its person'}` : 'kept where it stands';
     case 'review':
       return `${d.act === 'open' ? 'opened its review' : d.act === 'skip' ? 'skipped its review' : `finished its review${d.made?.length ? `, and ${d.made.length} comment${d.made.length === 1 ? '' : 's'} became work` : ''}${d.kept?.length ? `, and ${d.kept.length} became ${d.kept.length === 1 ? 'a rule' : 'rules'}` : ''}`}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'woke':
-      if (d.words) return `sent the run that left it back to work${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and held it for that run until ${clockOf(d.until)}`;
-      return `woke the session that waited on it${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and held it for that session to resume until ${clockOf(d.until)}`;
+      if (d.words) return `sent the agent that left it back to work${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and kept it for that agent until ${clockOf(d.until)}`;
+      return `woke the session that waited on it${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and kept it for that session until ${clockOf(d.until)}`;
     case 'split':
       return `split it off from ${d.key}${d.links.length ? `, with ${d.links.length} of its links` : ''}`;
     case 'merged':

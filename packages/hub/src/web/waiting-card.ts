@@ -22,7 +22,7 @@ export async function recordCard(ctx: AppContext, p: Principal, ref: string): Pr
   const found = await requireDecision(ctx, p, ref, 'viewer').catch(() => undefined);
   if (!found || !waits(found.row) || !(await mayRule(ctx.dbRead, p, found.row))) return undefined;
   const [d] = await present(ctx, p, [found.row]);
-  return d?.ask && d.status === 'proposed' ? askCard({ ref: d.ref, ask: d.ask }) : undefined;
+  return d?.ask && d.status === 'proposed' ? askCard({ ref: d.ref, ask: d.ask, askFirst: d.askFirst }) : undefined;
 }
 
 /** An item's open question as its card; `put` keeps only a question put to the reader. */

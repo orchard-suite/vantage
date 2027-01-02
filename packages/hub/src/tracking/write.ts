@@ -12,7 +12,6 @@ import { intakeAsker } from './intake-asker.ts';
 import { kindToFile } from './projects.ts';
 import { rekind } from './rekind.ts';
 import { mint } from './codes.ts';
-import { tooLong } from '@vantage/model/too-long';
 import { queueGrant } from '../jobs/grant.ts';
 import type { Marks } from './footing.ts';
 import { applyMarks, shakenWork } from './shaken.ts';
@@ -25,8 +24,8 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
-import { kindNamed, rootOf, type KindRow } from './kinds.ts';
-import { askerWhoOwns, filedByTeam, startOf } from './took-on.ts';
+import { kindNamed, rootOf, takesNew, type KindRow } from './kinds.ts';
+import { defaultsAt, filedByTeam, startOf } from './took-on.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_RULE, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
@@ -68,12 +67,12 @@ import { refuseLockedWork } from './lock.ts';
 import { itemTransaction } from './feed.ts';
 import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
-import { keepTitles } from '../writing/title.ts';
+import { keepFirst } from '../writing/words-door.ts';
+import { keepWords, type Heard } from './put-words.ts';
 import { keepDoorRead } from '../writing/title-reads.ts';
 import { provable } from '../writing/prove-judge.ts';
 import { filedForOther } from './asker-person.ts';
 import { refuseAgentFiling } from './filing.ts';
-import { shapeOfKind } from '../writing/title-judge.ts';
 import type { LifecycleMove } from '@vantage/model';
 import { shapeLines } from './roadmap-shape.ts';
 import { stillAsked } from './still-asked.ts';
@@ -282,37 +281,26 @@ const onlyDelegates = (input: PutInput): boolean => input.delegate !== undefined
 
 /** Makes an item or changes the fields it names, and says what in its words reads hard for a person (VAN-3150). Fields it does not name stay as they are. */
 export async function put(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
-  // What the hub said of the title it kept, when it reworded the agent's.
-  const heard: { said: string; made: boolean; read?: string | undefined } = { said: '', made: false };
-  const a = await putItem(ctx, p, input, key, heard);
+  // What the hub said of the words it kept, when it reworded the agent's.
+  const heard: Heard = { said: '', made: false, was: {} };
+  const a = await putItem(ctx, p, input, (key ??= isAgent(p) ? `put:${randomId()}` : undefined), heard);
+  if (a.status === 'done' && key) await keepFirst(ctx, p.orgId, key, heard.was);
   if (a.status === 'done' && heard.read) await keepDoorRead(ctx.db, p.orgId, a.key, heard.read);
   if (a.status !== 'done' || p.mirror || p.module || p.rule || input.copied) return a;
   const near = heard.made && isAgent(p) ? await closeTo(ctx, p, a.key, { title: input.title ?? '', body: input.body }) : '';
   return { ...a, line: `${a.line}${heard.said}${await readsHard(ctx, p, a.key, heard.said ? { ...input, title: undefined } : input)}${near}` };
 }
 
-async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined, heard: { said: string; made: boolean; read?: string | undefined }): Promise<WriteAnswer> {
+async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined, heard: Heard): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   let found: Found | undefined;
   if (input.item) found = await findReadable(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${ownerKind(input.kind)}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
-  // An agent's new or changed title is one a newcomer can read, read by what its kind is, and reworded by the hub when it is not (VAN-0023); then it fits its line. A plan's title is its name.
-  const judged = async (k: KindRow): Promise<void> => {
-    if (input.title?.trim() && !input.copied && !input.byHub && input.title !== found?.item.title && rootOf(k.definition) !== 'plan') {
-      const kept = await keepTitles(ctx, p, [input.title], shapeOfKind(k.definition), input.body ?? (found ? ((await bodyOf(ctx, found.item)) ?? '') : ''));
-      Object.assign(heard, { said: kept.said, read: kept.read ? kept.titles[0] : undefined });
-      input = { ...input, title: kept.titles[0] };
-    }
-    // A long title is saved, and the answer says it runs long: only one past what is stored is refused (VAN-3150).
-    if (input.title !== undefined && (!input.title.trim() || input.title.length > TITLE_MAX)) {
-      const rule = input.copied ? `a title is 1 to ${TITLE_MAX} characters` : WRITTEN_TITLE_RULE;
-      throw badRequest(input.title.trim() ? tooLong('title', input.title.length, rule) : rule);
-    }
-  };
+  // An agent's words are ones a newcomer can read, and said again by the hub when they stay unclear (VAN-0023).
   if (found) {
     if (input.for !== undefined) throw badRequest(`for names whom a new request is filed for; add a person to ${found.item.key} with join`);
-    await judged(found.kind);
+    input = await keepWords(ctx, p, input, found.kind, found, heard);
     await refuseOpenAsk(ctx.db, found.item.workspaceId, input.private);
     // An item named with another kind becomes that kind, and moves when the kind is another space's (VAN-3144): its team's to do, whoever asked.
     const next = input.item && input.kind ? ((await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/')))) ?? (isRequest(found.kind.definition) ? await sentTo(ctx, p, found, input.kind) : undefined)) : undefined;
@@ -339,7 +327,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   // A new item an agent may not file is refused before its words are weighed: a better title would still be refused (VAN-3201). The store checks again as it lands.
   const actor = actorOf(p);
   if (actor.kind === 'agent' && !input.copied) await refuseAgentFiling(ctx.db, kind.id, actor);
-  await judged(kind);
+  input = await keepWords(ctx, p, input, kind, undefined, heard);
   let writes = false;
   // A person's own space takes requests from their manager alone (VAN-3155 point 19), whoever else it opens to.
   const own = isRequest(kind.definition) && (await inOwnSpace(ctx.db, kind.workspace_id));
@@ -368,7 +356,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const labels = input.copied && !bare ? withRequired(def, given) : given;
   if (!ctx.loose && !p.mirror && !bare) needsLabels(def, labels, `a new ${kind.address} item`);
   goalLabels(def, `a new ${kind.address} item`, labels);
-  if (rootOf(def) === 'order' && !input.copied) throw badRequest(NO_NEW_ORDER);
+  if (!takesNew(def) && !input.copied) throw badRequest(def.closed ? `${def.name} is closed and takes no new item; file it in another list of the space` : NO_NEW_ORDER);
   checkDates(def, labels);
   // What a copy brings in (an import, a mirror) stays with the team until its asker opens it.
   const open = opensNew(def, labels, input.private) && !input.copied && !own;
@@ -380,7 +368,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const forOther = await filedForOther(ctx, p, kind, input, writes);
   const askerId = forOther ? forOther.askerId : p.module || p.rule ? (input.asker ?? null) : (brought ?? p.userId);
   if (!input.copied && !p.mirror) await checkNamedApprovers(ctx.db, p.orgId, def, labels, askerId);
-  const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, await askerWhoOwns(ctx.db, def, kind.workspace_id, askerId));
+  const at = await defaultsAt(ctx.db, def, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module && !p.rule ? { kind: 'user' as const, id: p.userId } : ((p.mirror ? undefined : await typeOwner(ctx.db, p.orgId, def, labels)) ?? at.owner));
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
   // The titles an agent proposes are read as an item's are, since accepting one makes the item.

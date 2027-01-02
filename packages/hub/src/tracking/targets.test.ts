@@ -1,6 +1,6 @@
 /** Targets on a request (VAN-3155 point 16): the clock runs in working time alone, stops for the asker, ends on a person's word, and its team is told in time. */
 import { describe, expect, test } from 'bun:test';
-import { world } from '../testing.ts';
+import { itemPage, pageModel, world } from '../testing.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { replaceManagers } from '../people/managers.ts';
 import { TimeSettingSchema } from '../time/settings.ts';
@@ -86,6 +86,12 @@ describe('working time', () => {
     expect([waits.onAsker, waits.targets[0]!.state, waits.targets[0]!.left / HOUR_MS, waits.targets[0]!.due]).toEqual([true, 'waiting', 3, undefined]);
     expect(on(log([filed, ask, told]), '2026-10-14T10:00').targets[0]).toMatchObject({ state: 'running', left: 2 * HOUR_MS, due: t('2026-10-14T12:00') });
 
+    // The team said it waits for the asker: the clock stands still until the time it set, then runs again with nobody's press, and the asker's word starts it sooner.
+    const hold = ['2026-10-09T16:00', { type: 'next', step: { what: 'wait', at: '2026-10-13T10:00:00Z' } }, bob] as const;
+    expect(on(log([filed, hold]), '2026-10-13T09:30')).toMatchObject({ onAsker: true, targets: [{ state: 'waiting', left: 3 * HOUR_MS }, {}] });
+    expect(on(log([filed, hold]), '2026-10-13T12:00')).toMatchObject({ onAsker: false, targets: [{ state: 'running', left: HOUR_MS }, {}] });
+    expect(on(log([filed, hold, ['2026-10-13T09:00', { type: 'noted', text: 'The blue one' }, asker]]), '2026-10-13T10:00')).toMatchObject({ onAsker: false, targets: [{ state: 'running', left: 2 * HOUR_MS }, {}] });
+
     // A person's private note, an agent's public one, and a public one taken back answer nobody; a person's public word does.
     const note = (at: string, who: string | null, kind: ActorKind, audience?: string) => [at, { type: 'noted', text: 'It ships today', ...(audience ? { audience } : {}) }, who, kind] as const;
     const quiet = [filed, note('2026-10-09T15:10', bob, 'person'), note('2026-10-09T15:20', bob, 'agent', 'public'), note('2026-10-09T15:30', bob, 'person', 'public'), ['2026-10-09T15:31', { type: 'note-retracted', note: 4 }, bob]] as const;
@@ -150,6 +156,35 @@ describe('the team of a request', () => {
     await targetNotice(ctx, made.org, {});
     expect(await job()).toBeUndefined();
     expect([await said('ada'), await said('bob')].map((x) => x.length)).toEqual([1, 1]);
+  });
+
+  test('a person asks the asker in plain words: the clock stands still, its page says it waits on them, they are told, and their answer starts it again', async () => {
+    const s = await seeded();
+    const { ctx, made } = s;
+    await setOrgSetting(ctx.db, made.org, 'time', ALWAYS);
+    const { key, id } = await s.file('cy', 'Where is my order');
+    const as = (who: string) => ({ 'x-forwarded-user': who, 'x-forwarded-email': `${who}@example.com` });
+    const page = (who: 'ada' | 'bob') => itemPage(s, `/w/shop/work/${key}`, as(who));
+    const theirs = async () => (await pageModel(s, `/w/shop/work/${key}`, as('cy'), 'asked')).view.ask;
+    const before = await page('bob');
+    expect([before.card.at, before.card.bar.map((b) => b.kind).slice(-2), before.notes.write?.ask]).toEqual(['request', ['write', 'take'], true]);
+    expect(before.question).toBeUndefined();
+
+    expect((await s.as('bob')('POST', `/items/${key}/move`, { ask: 'Which order is it?' })).status).toBe(200);
+    expect((await s.at(id)).targets[0]!.state).toBe('waiting');
+    // Bob and the rest of the team wait on Cy, and owe nobody an answer.
+    const [bobs, adas, cys] = [await page('bob'), await page('ada'), await theirs()];
+    expect([bobs.card.at, bobs.card.rows[0]?.html, bobs.card.bar.map((b) => b.kind)]).toEqual(['asker', 'Which order is it?', ['take', 'write', 'unask']]);
+    expect([adas.card.at, adas.agents?.runs.question, adas.card.say2]).toEqual(['asker', undefined, 'The time you promised stands still until then.']);
+    expect(JSON.stringify(cys)).toContain('Which order is it?');
+    const told = await ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1", [made.cy.principal.userId]);
+    expect(JSON.stringify(told)).toContain('Which order is it?');
+
+    expect((await s.as('cy')('POST', `/items/${key}/answer`, { text: 'The blue one', question: bobs.desk!.asked![0]!.id })).status).toBe(200);
+    expect((await s.at(id)).targets[0]!.state).toBe('running');
+    expect((await page('bob')).card.at).toBe('request');
+    // An agent's question still takes its whole shape.
+    expect((await s.as('bob')('POST', `/items/${key}/move`, { ask: 'And which size?', words: true })).status).toBe(400);
   });
 });
 

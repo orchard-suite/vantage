@@ -11,7 +11,7 @@ import { stillHub } from '../../../scripts/preview-still.ts';
 import type { Idle } from '../../hub/src/web/orchestrate-page-model.ts';
 
 const root = join(import.meta.dir, '../../..');
-const PAGETOPS = 'github.com/orchard-suite/platformkit/v3/cmd/pagetops@v3.19.6';
+const PAGETOPS = 'github.com/orchard-suite/platformkit/v3/cmd/pagetops@v3.22.2';
 /** The views the app has, one to a line of its table. */
 const VIEWS = String.raw`packages/app/src/views/index.tsx=(?m)^  '?([\w-]+)'?: [A-Z]\w+,$`;
 
@@ -60,6 +60,7 @@ test('nothing is added above what a page is for', async () => {
   const child = Bun.spawn(['bun', 'scripts/preview-hub.ts', new URL(hub).port], { cwd: root, env: { ...process.env, ...stillHub() }, stdout: 'ignore', stderr: 'pipe' });
   const eve = as('eve', hub);
   const bob = as('bob', hub);
+  const gus = as('gus', hub);
   const free = as('ada', hub, idle);
   try {
     while (!(await fetch(hub, { method: 'HEAD' }).then((r) => r.ok, () => false))) {
@@ -69,7 +70,7 @@ test('nothing is added above what a page is for', async () => {
     const agent = await idIn(`${hub}/w/beacon`, /"agent":"(agt_[^"]+)"/);
     const person = await idIn(`${hub}/admin/friction`, /people\/([^"\\]+)/);
     const shots = process.env['PAGE_TOPS_SHOTS'];
-    const args = ['-base', hub, '-on', `eve=${eve.url.origin}`, '-on', `bob=${bob.url.origin}`, '-on', `free=${free.url.origin}`, '-file', join(root, 'packages/app/page-tops.json'), '-var', `agent=${agent}`, '-var', `person=${person}`, '-views', VIEWS];
+    const args = ['-base', hub, '-on', `eve=${eve.url.origin}`, '-on', `bob=${bob.url.origin}`, '-on', `gus=${gus.url.origin}`, '-on', `free=${free.url.origin}`, '-file', join(root, 'packages/app/page-tops.json'), '-var', `agent=${agent}`, '-var', `person=${person}`, '-views', VIEWS];
     if (process.env['PAGE_TOPS'] === 'write') args.push('-write');
     if (shots) args.push('-shots', shots);
     const run = Bun.spawn(['go', 'run', PAGETOPS, ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
@@ -77,6 +78,7 @@ test('nothing is added above what a page is for', async () => {
     expect(await run.exited, said.join('\n')).toBe(0);
   } finally {
     child.kill();
-    await Promise.all([eve.stop(true), bob.stop(true), free.stop(true)]);
+    await Promise.all([eve.stop(true), bob.stop(true), gus.stop(true), free.stop(true)]);
   }
-}, 300_000);
+  // The bound is for a hang: a machine with other work on it seeds the preview many times slower.
+}, 1_200_000);

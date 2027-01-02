@@ -341,9 +341,10 @@ case only when it stays below its own recent scores (VAN-5014). A fault of
 the machinery (the Claude usage limit, a failed API or judge call, a
 hub the eval hub could not seed) is never a score: the run counts as none
 and its case runs again. A fault of a plugin case on that second look, or
-a plugin suite cut short, stops the run before it judges a case; it keeps
-no score, moves nothing, and exits 75, and the next run judges the same
-change. A fault of the hub's own cases, even a crash of their whole suite,
+a plugin suite cut short, or a picked case that never loaded (Claude Code
+skips a plugin whose name a managed setting turns off), stops the run
+before it judges a case; it keeps no score, moves nothing, and exits 75,
+and the next run judges the same change. A fault of the hub's own cases, even a crash of their whole suite,
 never stops the run: a case of theirs that finished no run is not judged.
 Every run keeps what it spent, a stopped one too. The judge keeps each
 case's scores on the runner's machine, in
@@ -407,7 +408,6 @@ any case, and picks them when the hub's code, the app's, or a case
 changed, so a day main moved is a day they run. `old-who-owns-card` is the
 card that must fail: it fails its case when the judge passes it.
 `bun scripts/cold-eval.ts --text <case>` shows what the judge would read,
-with no model call. After it judged main, the daily run reads the day's
-cards from agents (`scripts/cold-cards.ts`) on the hub the runner is
-signed in to: each open card an agent wrote is judged once, and one that
-fails is a miss against its writer. A fault there is never the run's.
+with no model call. What agents write on a hub is judged by that hub, as
+it is written (`packages/hub/src/writing/words-door.ts`), and never by
+this run.

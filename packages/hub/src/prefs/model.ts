@@ -67,8 +67,8 @@ export const PREFS = {
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
   /** How wide a page of text grows on a large screen: a comfortable column, a wider one, or the whole page. */
   'look.read': { schema: z.enum(['comfortable', 'wide', 'full']), fallback: 'comfortable' },
-  /** What opening the hub shows (VAN-5044): Today, the Inbox, Orchestrate, or one program's space by slug (`space:<slug>`). */
-  'start.page': { schema: z.string().regex(/^(today|inbox|orchestrate|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
+  /** What opening the hub shows (VAN-5044): Today, the Inbox, Orchestrate, the Desk for someone who works one, or one program's space by slug (`space:<slug>`). */
+  'start.page': { schema: z.string().regex(/^(today|inbox|orchestrate|desk|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
   /** Today's widgets the person hid, and the size they picked for each (prefs/today.ts, VAN-5058). */
   'today.widgets': { schema: TodayWidgetsSchema, fallback: { hidden: [], sizes: {}, shown: [] } },
   /** What each lane of Your day shows: mail and Teams in and out, real people only, and each other lane's kinds (day/lanes.ts, VAN-5056). Today, its full day, and the day an agent reads all follow it. */

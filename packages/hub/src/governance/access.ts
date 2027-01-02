@@ -7,6 +7,7 @@
  * own `authorityOf`, so the page shows what the hub does.
  */
 import { stakeholdersIn } from '../filers.ts';
+import { desksOf, rosters, type DeskRole } from '../service-desk/roster.ts';
 import type { Db } from '../db/db.ts';
 import { memberTeams } from '../auth/identity.ts';
 import type { Principal, SystemRole } from '../auth/principal.ts';
@@ -44,7 +45,7 @@ export interface GrantRow {
   readonly workspace: string;
   readonly workspaceName: string;
   /** A stakeholder is no grant (VAN-3155): they read the space's open requests and its roadmap in public. */
-  readonly role: 'stakeholder' | 'viewer' | 'author';
+  readonly role: 'stakeholder' | 'viewer' | 'author' | DeskRole;
   readonly to: 'user' | 'team' | 'org';
   readonly who: string;
   /** They may start builders there, by this grant or as its owner (VAN-2045). */
@@ -118,7 +119,8 @@ export async function access(db: Db, orgId: string): Promise<Access> {
   const slugs = new Map(spaces.map((w) => [w.id, w.slug]));
   const spaceNames = new Map(spaces.map((w) => [w.id, w.name]));
   const stakes = (await stakeholdersIn(db, orgId)).map((s): GrantRow => ({ workspace: slugs.get(s.workspaceId)!, workspaceName: spaceNames.get(s.workspaceId)!, role: 'stakeholder', starts: false, to: s.kind, who: whoIs(s.kind, s.id), ...(s.manages ? { manages: true as const } : {}) }));
-  const grants = [...granted, ...stakes].sort((a, b) => (a.workspaceName < b.workspaceName ? -1 : a.workspaceName > b.workspaceName ? 1 : 0));
+  const desks = (await rosters(db, orgId)).map((d): GrantRow => ({ workspace: d.slug, workspaceName: d.name, role: `desk ${d.standing}`, starts: false, to: d.kind, who: whoIs(d.kind, d.id) }));
+  const grants = [...granted, ...stakes, ...desks].sort((a, b) => (a.workspaceName < b.workspaceName ? -1 : a.workspaceName > b.workspaceName ? 1 : 0));
   const tokens = (
     await db.query<{ id: string; name: string; kind: string; user_id: string | null; agent: string | null; scope: { workspaceId?: string; workspaceIds?: string[]; reach?: string; role?: string }; last_used_at: Date | null; expires_at: Date | null }>(
       `select t.id, t.name, t.kind, t.user_id, a.name || coalesce(' on ' || a.host, '') as agent, t.scope, t.last_used_at, t.expires_at from tokens t left join agents a on a.id = t.agent_id
@@ -165,10 +167,12 @@ export async function reachOf(db: Db, orgId: string, a: Access, userId: string):
   const starts = await startsIn(db, as);
   // A person stands one way in a space, so one it opens to is told by that alone.
   const stakes = new Map(a.grants.filter((x) => x.role === 'stakeholder' && (x.to === 'org' || (x.to === 'user' ? x.who === person.label : person.teams.includes(x.who))) && !open.some((w) => w.slug === x.workspace)).map((x) => [x.workspace, x]));
+  // A place on a service desk stands beside whatever else the space gives them.
+  const desks = (await desksOf(db, as)).map((d) => ({ slug: d.slug, name: d.name, role: `desk ${d.standing}`, via: 'named on its service desk', starts: false }));
   const g = await governance(db, orgId);
   return {
     person,
-    workspaces: [...open.map((w) => ({ slug: w.slug, name: w.name, role: w.role, via: w.kind === 'personal' ? 'their own' : w.granted ? `a ${w.granted} grant` : 'owner', starts: starts(w) })), ...[...stakes.values()].map((x) => ({ slug: x.workspace, name: x.workspaceName, role: x.role, via: x.manages ? 'managing its owner' : 'named a stakeholder', starts: false }))],
+    workspaces: [...open.map((w) => ({ slug: w.slug, name: w.name, role: w.role, via: w.kind === 'personal' ? 'their own' : w.granted ? `a ${w.granted} grant` : 'owner', starts: starts(w) })), ...[...stakes.values()].map((x) => ({ slug: x.workspace, name: x.workspaceName, role: x.role, via: x.manages ? 'managing its owner' : 'named a stakeholder', starts: false })), ...desks],
     rules: g.workspaces.filter((w) => w.rulers.includes(person.label) || w.lineRulers.includes(person.label)).map((w) => ({ workspace: w, plain: w.rulers.includes(person.label), lines: w.lineRulers.includes(person.label) })),
     delegations: a.delegations.filter((d) => d.forPerson === person.label || d.grantedBy === person.label),
     tokens: a.tokens.filter((t) => t.maker === person.label),

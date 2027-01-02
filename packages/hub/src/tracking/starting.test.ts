@@ -281,6 +281,25 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect((await now()).resume?.woke).toBe(true);
   });
 
+  test('begun work its person made wait on other work is never said to need a Resume: its start stands, so it comes back by itself, until they pause it', async () => {
+    const w = await pressed();
+    await w.press(w.two);
+    await claim(w.t.ctx, w.session, w.two, undefined, 'c1');
+    await link(w.t.ctx, w.p, w.two, { rel: 'waits-on', target: w.one }, 'wait');
+    await release(w.t.ctx, w.session, w.two, undefined, 'r1');
+    await w.t.ctx.db.query("update item_rows set state = 'building', class = 'in-progress' where key = any($1::text[])", [[w.one, w.two]]);
+    const back = async () => backOf(w.t.ctx, (await findItem(w.t.ctx, w.p, w.two)).item, w.p);
+    expect((await findItem(w.t.ctx, w.p, w.two)).item.waiter).toBeNull();
+    expect(await back()).toMatchObject({ soon: false, on: 'work' });
+    // The work it waits on is begun, and its builder let it go with no start that stands: it is stopped, and says so.
+    await claim(w.t.ctx, w.session, w.one, undefined, 'c2');
+    expect(await back()).toMatchObject({ now: [w.one] });
+    await release(w.t.ctx, w.session, w.one, undefined, 'r2');
+    expect(await back()).toMatchObject({ stopped: [w.one] });
+    await w.t.ctx.db.query(`update item_rows set go = go || '{"paused": true}' where key = $1`, [w.two]);
+    expect(await back()).toBeUndefined();
+  });
+
   test('past the builder limit each start says its place, the newest press first, and takes the room in that order', async () => {
     const w = await pressed();
     await w.t.ctx.db.query("insert into scopes (org_id, id, name, kind, facets, profile, origin) values ($1, 'shop', 'Shop', 'department', '{}', '{}', 'hub')", [w.p.orgId]);

@@ -322,11 +322,11 @@ export function start(repo: Repo, commit: string, home: string): string {
   return log;
 }
 
-/** The cases a run takes of each suite: every case of a suite when all of them were picked. */
+/** The cases a run takes of each suite. */
 function takesOf(picked: readonly Case[], all: readonly Case[]): Take[] {
   return [...new Set(picked.map((c) => c.dir))].map((dir) => {
     const mine = picked.filter((c) => c.dir === dir).map((c) => c.name);
-    return mine.length === all.filter((c) => c.dir === dir).length ? { suite: suiteIn(dir) } : { suite: suiteIn(dir), cases: mine };
+    return { suite: suiteIn(dir), cases: mine, whole: mine.length === all.filter((c) => c.dir === dir).length };
   });
 }
 
@@ -376,7 +376,7 @@ async function after(commit: string, gitDir: string): Promise<number> {
         console.log(`eval run: main moved its eval inputs past ${short(commit)}; a run of ${short(head)} judges both. Its log is ${start(repo, head, HOME)}`);
         return undefined;
       }
-      const judgedMain = await runAfter(tree, commit, {
+      return await runAfter(tree, commit, {
         repo,
         home: HOME,
         judge: (t, picked, reports) => {
@@ -385,9 +385,6 @@ async function after(commit: string, gitDir: string): Promise<number> {
         },
         file: (text) => fileItem(tree, text),
       });
-      // The day's cards from agents are read on the same turn (VAN-0014 point 5); a fault there is never the run's.
-      await (await import('./cold-cards.ts')).readDayCards().catch((e: unknown) => console.log(`eval run: the day's cards were not read: ${e instanceof Error ? e.message : String(e)}`));
-      return judgedMain;
     });
   } finally {
     // What is left to do needs no tree, and nothing may run from a folder that is gone.
@@ -491,7 +488,7 @@ async function hand(root: string, argv: readonly string[]): Promise<number> {
       return { verdicts: result.verdicts, outcome: result.verdicts.every((v) => v.ok) ? 'passed' : 'held', usd: result.usd };
     } catch (e) {
       if (!(e instanceof Fault)) throw e;
-      return { verdicts: [], outcome: 'fault', faults: e.faults, usd: 0 };
+      return { verdicts: [], outcome: 'fault', faults: e.faults, usd: e.usd };
     }
   });
   const record: RunRecord = { at: started.toISOString(), by: 'hand', commit: git({ dir: root, remote: 'origin' }, 'rev-parse', 'HEAD'), base, changed, picked: names, ...rest, seconds: Math.round((Date.now() - started.getTime()) / 1000) };

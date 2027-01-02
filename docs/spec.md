@@ -1606,7 +1606,8 @@ export interface IndexTarget {
   controls (More widgets, which lists what is hidden and what does not
   apply yet, then Undo and Reset) sit on the date line beside Done, and
   its one line of help closes for good on that browser. The start page (`start.page`) is Today
-  by default; a person may pick the Inbox, Orchestrate, or a program's space,
+  by default, and the Desk for someone who works a service desk
+  (VAN-5108); a person may pick the Inbox, Orchestrate, or a program's space,
   which opens when they come from outside the hub. A first visit meets
   Today too, with what applies and each empty spot's words.
 - Dashboards sit beside Today (VAN-5058 as VAN-5059 points 5, 11,
@@ -4347,6 +4348,19 @@ the systems they decide about (VAN-3001).
   list each document (with its boxes and pages), each record, and what it
   governs. A reader sees only sources in workspaces and registries they
   can open; the rest are a count, never a name.
+- **Read point by point.** A record's page numbers each point of its
+  Decision, puts the records a point cites beside it, and marks a point
+  that says something other than it did on the day it was decided. One
+  card beside the title counts what the record leans on, what cites it,
+  what was built on it, and what breaks it now: the catalog's failing
+  checks that name the record, and the open items a weighing put against
+  one of its lines. `?view=ties` opens each count: the citing part of
+  every record, each service that fails a check with its features, each
+  exception in force, and the work by domain and feature.
+- **Found by any word.** A search of a registry's records reads every part
+  of them, best match first, and quotes the passage with the part it is
+  in. The record then opens with the words marked, and J and K step
+  through what was found.
 - **Moves.** A record takes a new number, the next number in another
   category, or a number in another registry, and keeps its ULID. Its old
   citation stays an alias that resolves (`thing_aliases`): old links
@@ -5388,8 +5402,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for. It never takes one back: it says a step may not be needed and
   notes whoever asked.
   The top of an item's page is three lines over its card (VAN-5084): its
-  type, priority, and size; its title; and what it is part of. The card is
-  a dot and one line, with its buttons under it. Start on work that
+  type, priority, and size; its title; and what it is part of, which one
+  piece of work says inside its card instead (`web/item-crossing.ts`). The
+  card is a dot and one line, with its buttons under it. Start on work that
   something blocks starts everything unstarted in its way, in order, with
   the item last (`startChain`, `tracking/start-first.ts`): each keeps its
   waits, so each begins when the one before it is done. Start this one
@@ -5427,7 +5442,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   names who wrote the card. Misses are counted (VAN-0014 point 9,
   `tracking/card-misses.ts`): an Explain press, a card left for a
   conversation (`POST /cards/<item>/back`), an ask the hub refused
-  as written, and a card the daily cold reader failed each keep a row in `card_misses` against the card's
+  as written, words the reader stopped on at the door, and an open card
+  it stopped on each keep a row in `card_misses` against the card's
   writer, an agent, a job, a person, or a line of the hub's own by its
   title. The telemetry carries the last seven days as
   `vantage.cards.questions` and `vantage.cards.misses`, by kind of
@@ -5585,6 +5601,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   job, at most 10 MB. `vantage.answers` counts each by kind, outcome, and
   reason. Dispatch reads the mailbox, drops what a machine sent, and
   takes the quoted text off.
+- **A note sent to someone outside** (VAN-3155 point 10,
+  `tracking/note-mail.ts`). Whoever writes a request may send a team note
+  to at most ten addresses, such as a vendor or another team, on a hub
+  that takes answers. The `noted` event names each mail and its address
+  (`sent`), `note_mails` keeps where each stands, and the `note-mail` job
+  hands each to Dispatch with the request's title, the note's words, and
+  its writer's name: no key, no link, and no file. Each mail carries a
+  token of its own (`reply_tokens.mail_id`). An answer on it is a team note
+  in the same thread that names the address it came from (`outside`), with
+  its files, which are the team's (`attached` names the `note`). It is
+  taken from the address the note went to, or from the same person by
+  another address the hub holds for them, and from nobody else; one the
+  hub does not know stays unknown, so the mail is all they ever read. A
+  later note in the thread goes out only when its writer sends it. A note
+  never goes to an asker of its request, to an address a space takes mail
+  at, or past the organization's notice list, and neither a sent note nor
+  its answer can be made public. A sent note keeps its words. An agent
+  sends only to people who have signed in: what goes to anyone else, a
+  person sends. A mail Dispatch does not take says so on the page and to
+  the note's writer.
 - **A job that does what was asked** (VAN-3155 point 20). The jobs are a
   source of that same read (`jobs/answers.ts`): the installs in the spaces
   the asker opens, the ones that name them, and the templates that fit
@@ -5601,6 +5637,41 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   request that cannot be resolved leaves the job as it was. The act asks
   the powers the switch and the install ask anyway, and no agent is
   offered it.
+- **What a desk does with a request.** A request's card leads with what
+  its desk does: reply or ask, and take it (`web/item-desk.ts`). Every
+  start is in the card's menu, for whoever may start one, and never on
+  its bar. From the note box a person on the team asks its asker a
+  question in plain words alone (`POST /items/:key/move` with `ask`),
+  with none of the shape an agent's question needs (`isPlain` in
+  `tracking/still-asked.ts`). It is the question every item uses
+  (VAN-3137): a fact, never a state, public with its answer, mailed to
+  the asker, and answered by mail or on the page. To the team such a
+  question is a wait and never theirs to answer; whoever asked it may
+  take it back. A request offers no question that blocks it.
+- **Who works a desk** (VAN-5108, `service-desk/roster.ts`). A team
+  space's owner names its desk's agents, managers, and readers, people or
+  teams, on a roster of its own (`desk_people`, `PUT
+  /workspaces/:workspace/desk`). It is no grant: an agent and a manager
+  read the space's requests whole and write them as an author does, and
+  open nothing else of it. A space keeps a desk once its roster holds an
+  agent or a manager; from then a request with no owner named by its type
+  starts with nobody.
+- **The Desk** (`/desk`, `web/service-desk-page.ts`). One page for the
+  people who work a desk, and a 404 for everyone else. Its queue is every
+  open request of every desk they work, ordered by the target that runs
+  out first (`service-desk/rows.ts`), and the missed calls of the phone
+  queues those desks name, read from the estate's catalog as the person
+  who looks and kept nowhere (VAN-3224, `GET /service-desk/calls`). Its
+  cuts are mine and nobody's, everyone's, and what waits on its asker.
+  Take the next one (`POST /service-desk/take`) writes the owner in the
+  act that opens the page, and hands the second of two who press at once
+  the next one. It is where a desk's people start, until they pick
+  another start page.
+- **A list that is finished.** A kind with `closed: true` takes no new
+  item and is offered nowhere one is filed, accepting a request among
+  them; its items keep their states and their history, and one moved or
+  copied in with its history still lands. A kind built on it is open
+  unless it says so itself.
 - **Targets.** A lane may name a first answer and a resolve, in working
   hours (`targets: {answer, resolve}`, VAN-3155 point 16). Working time
   is the day `time` names (`workday`), on each weekday that expects
@@ -5610,7 +5681,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a person on the team, or the first move its asker is told of, answers
   it; the hub's own answer does only when the asker confirms it; closing
   it resolves it; and the clock stands still while a question waits on
-  the asker. A change has no resolve target, and shows the forecast of
+  the asker, whoever asked it, and while the team said it waits for
+  them, until the time it set. A change has no resolve target, and shows the forecast of
   the work it became. Each open request with a target has one delayed
   job (`target-notice`), which works the target out again when it fires,
   tells whoever works the request, else its owner, else the space's
@@ -5620,6 +5692,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `#targets` part counts targets met and missed by lane and type, and
   the counter `vantage.request.targets` counts each as it is met or
   missed. Only readers of the whole request learn any of it.
+- **A ticket's next step** (VAN-3094 point 9). On a service desk every
+  open ticket says what happens next, who it is with, and when. A reply
+  may end with it (`then` on a note): the writer writes again at a time,
+  or waits for whoever asked until one. That is a `next` event, which
+  the fold keeps in `next` until the asker's word, a word by mail from
+  outside the team, a close, or a send-on ends it. Where nobody chose,
+  the step is worked out as the queue is read, from who spoke last
+  (`service-desk/step.ts`) and the desk's usual times
+  (`service-desk/rules.ts`), and nothing of it is kept. A public reply
+  by someone on the desk puts a ticket nobody has in their name. A
+  ticket is handed on with a line of why (`POST
+  /api/v1/service-desk/hand`): to someone else on its desk, or to
+  another desk, where it goes as any request sent on does.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, in no plan, with no go and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet
@@ -6360,6 +6445,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   opening, code in the opening, a long or coded Done when line, a bare
   key a person cannot read); the body is never refused, and the org may
   turn the warning off. Mirrored items and copies are not warned on.
+- **Words at the door** (VAN-0014 point 5). What an agent writes for a
+  person is read by the cold reader (`desk/cold-reader.md`) before it is
+  saved, while the title judge is on: a question, a step, a Start card,
+  an item's text above its section for the agent, a run summary, a note
+  for a person, a comment, a record's ask, and the why beside an act.
+  `ITEM_READERS` (`packages/mcp/src/item-readers.ts`) says who reads each
+  text field of the item tool, and a test fails on one it does not name.
+  Words that stop the reader go back to the agent once with what the
+  reader took them to mean (`writing/words-door.ts`). The second time the
+  hub's writer says them again, the write goes in, and the first words are
+  kept in `words_first` and shown one press away. A judge that is off,
+  down, or slow holds no write. The card pass (`desk/card-pass.ts`) reads
+  each open card an agent wrote that the door did not, once for each
+  wording (`card_reads`), and says again one that stops the reader, as
+  the hub's own act. Each stop is a `cold-write` or `cold-read` miss
+  against its writer.
 - **How a title is written** (VAN-3150). Every title of an item, a goal,
   and a record is one plain sentence: the first line under it, said
   short, that a person back from a month away understands in one read
@@ -6526,7 +6627,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   checklist with a meter and each met line's proof under it; the work
   itself; and then its notes (what is open, what was settled, the rest, the
   agent's turns and runs, then its history), links, fields, and files. The trail of what it is
-  part of names each step by its title. Every date and time reads on the
+  part of names each step by its title. The page of one piece of work (an
+  item with no parts) shows where it sits inside its card, as lines that
+  cross at the item: its epic, each feature it names, and what comes
+  before and after it. What shipped stands at the left and what has not at
+  the right, one square for each item the reader may open. A feature's
+  line names its product and opens the feature and its guide. Every item
+  that names the feature counts, whatever epic it is in
+  (`tracking/feature-keys.ts`). Its words fill the page's width, with Done
+  when beside them where there is room. Every date and time reads on the
   hub's clock, and every sentence is worked out from what the hub keeps.
 - **Item notices.** An item event becomes a notification for the people
   the item names for it, stored on the workspace and sent to Dispatch
@@ -6660,7 +6769,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   waits on others starts them with it, in order (VAN-5063). With no parent
   it is an epic: its page says so above the title, and its card counts the
   same groups, starts every open part that is not set aside, and names
-  what the whole of it still needs. `GET
+  what the whole of it still needs. The card draws the epic's route, the
+  epics before it and after it with a square for each part, from waits
+  between parts (`packages/hub/src/web/epic-route.ts`), and its parts zoom
+  out to its neighbors, its program, and every program the reader works
+  in. `GET /items/<key>/around` reads the epics further out. `GET
   /schedule?item=<key>` reads it, with that item as an epic of
   its own: it holds the item, its open parts, and what they wait on or
   what waits on them, never the program's other work. Ranked, a roadmap view's look, is each program's open work as
@@ -8895,10 +9008,8 @@ Required additions, in order:
   writes by. A page the judge cannot act on fails its case like any
   other, and the old "Who owns it?" card is kept as the case the judge
   must fail. The hub's code and the app's are their input, so they run
-  each day main moved. The same run then reads the day's open cards
-  from agents (`GET /cards/unread`), judges each once, and sends the
-  verdict back (`POST /cards/<item>/read`, kept in `card_reads`); a
-  card that fails is a `cold-read` miss against its writer.
+  each day main moved. What agents write is read by the hub itself,
+  before a person sees it ("Words at the door").
 
 ### Agent cost
 

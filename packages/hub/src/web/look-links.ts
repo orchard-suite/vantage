@@ -21,10 +21,10 @@ svg.lm-i,.lm-o{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:rou
 .hc-away b{min-width:0;overflow-wrap:anywhere}
 .hc-away span{flex:none;color:var(--muted)}
 ul.nm{list-style:none;margin:0;padding:0}
-.nm li{display:flex;gap:10px;padding:7px 0}
-.nm svg{flex:none;margin-top:3px;color:var(--muted)}
+.nm li{display:flex;gap:10px;padding:4px 0}
+.nm svg{flex:none;margin-top:6px;color:var(--muted)}
 .nm li>div{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;min-width:0}
-.nm a{color:var(--ink);font-weight:var(--w-medium);text-decoration:none;overflow-wrap:anywhere}
+.nm a{padding:3px 0;color:var(--ink);font-weight:var(--w-medium);text-decoration:none;overflow-wrap:anywhere}
 .nm a:hover{text-decoration:underline;text-underline-offset:2px}
 .nm span,.nm-more{color:var(--ink2);font-size:var(--fs-s)}
 `;

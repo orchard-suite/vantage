@@ -63,7 +63,7 @@ function here(m: Pick<ItemFacts, 'agents' | 'author'>, card: CardSays): string |
 type CardSays = Pick<OneCard, 'at' | 'pill' | 'say' | 'bar'> & { readonly rows: readonly Pick<CardRow, 'html'>[] };
 
 /** What the reader does next, as HTML with its links; "Nothing right now." when nothing waits on them. A goal is reached by the work under it, so its start is no act of theirs. */
-export function todoOf(m: Pick<ItemFacts, 'agents' | 'blockers' | 'author' | 'goal'>, card: CardSays): string {
+export function todoOf(m: Pick<ItemFacts, 'agents' | 'blockers' | 'author' | 'goal' | 'owner' | 'me'>, card: CardSays): string {
   // Work in line starts by itself, and so does what it waits on: none of it is the reader's to start.
   // A start that brings in what is in its way starts the rest too.
   const brings = card.bar.some((b) => b.kind === 'chain');
@@ -72,6 +72,8 @@ export function todoOf(m: Pick<ItemFacts, 'agents' | 'blockers' | 'author' | 'go
   const own = steps.length && card.rows.length ? undefined : here(m, card);
   const said = [...(own ? [own] : []), ...steps];
   if (said.length) return said.join(' ');
+  // A request is its desk's to answer: its owner's, or the team's while nobody has it.
+  if (card.at === 'desk' && card.bar.some((b) => b.kind === 'write') && (!m.owner || m.owner === m.me)) return m.owner ? 'Reply or ask a question, on the card below.' : 'Nobody has it yet. Take it, reply, or ask a question, on the card below.';
   const [start] = m.goal ? [] : card.bar.flatMap((b) => ((b.kind === 'start' || b.kind === 'chain' || b.kind === 'later') && b.tone === 'primary' ? [b.label] : []));
   return start ? `Nothing waits on you. Press “${escapeHtml(start)}” on the card below to set it going.` : NOTHING;
 }

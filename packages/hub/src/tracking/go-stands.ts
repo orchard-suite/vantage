@@ -9,7 +9,7 @@ import type { AppContext } from '../context.ts';
 import { itemLink, titledLink, workspaceSlug } from '../text/links.ts';
 import { people } from './item-turn.ts';
 import { waitsLeft } from './go.ts';
-import { HUB_QUEUE } from './mover.ts';
+import { DESK_QUEUE, HUB_QUEUE } from './mover.ts';
 import { moversOf, type ItemMover } from './movers.ts';
 
 /** How far down a chain of waits the walk goes; past it, the item it reached stands for the rest. */
@@ -92,6 +92,7 @@ function whoOf(m: ItemMover, person: string | null, names: ReadonlyMap<string, s
   if (v.kind === 'machine') return words(false, true, 'is under way', `which ${v.who === person ? 'your machine' : `the machine of ${name(v.who)}`} works now`);
   if (v.kind === 'nobody') return words(false, false, `waits on nobody: ${v.fault === 'orphan' ? 'its work shipped and nothing says what is left' : 'it has no owner'}`, `which nobody moves: ${v.fault === 'orphan' ? 'its work shipped and nothing says what is left' : 'it has no owner'}`);
   if (v.who === HUB_QUEUE) return words(false, false, `waits on ${m.turn.text}`, `which waits on ${m.turn.text}`, true);
+  if (v.who === DESK_QUEUE) return words(false, false, 'waits on its service desk', 'which its service desk takes next');
   if (v.who.startsWith('agents:')) {
     const id = v.who.slice('agents:'.length);
     return id === person ? words(false, true, 'is under way', 'which your agents work next') : words(false, false, `waits on the agents acting for ${name(id)}`, `which the agents acting for ${name(id)} move next`);

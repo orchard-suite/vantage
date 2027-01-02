@@ -34,6 +34,7 @@ import { seedDocuments } from './preview-seed-docs.ts';
 import { rendererEndpoint, seedComments } from './preview-seed-comments.ts';
 import { seedShared } from './preview-seed-shared.ts';
 import { seedConflicts } from './preview-seed-conflicts.ts';
+import { recordsEndpoint, seedRecords } from './preview-seed-records.ts';
 import { seedRevision } from './preview-seed-revision.ts';
 import { seedStandard } from './preview-seed-standard.ts';
 import { seedTime, timeEndpoint } from './preview-seed-time.ts';
@@ -75,7 +76,8 @@ import { MONEY_ENV, moneyEndpoint, seedMoney } from './preview-seed-money.ts';
 import { declareBuilders, SHED_ENV, seedLayers, seedPlaces, seedReads, seedToolUses, seedTrackerNames, shedEndpoint } from './preview-seed-shed.ts';
 import { seedSpend } from './preview-seed-spend.ts';
 import { seedSearches } from './preview-seed-searches.ts';
-import { EPIC_RUNS, seedEpics } from './preview-seed-epic.ts';
+import { EPIC_RUNS, seedEpicPlan, seedEpics } from './preview-seed-epic.ts';
+import { seedCrossing } from './preview-seed-crossing.ts';
 import { seedBadges } from './preview-seed-badges.ts';
 import { seedInsights } from './preview-seed-insights.ts';
 import { seedHolds } from './preview-seed-holds.ts';
@@ -87,9 +89,10 @@ import { seedMirror } from './preview-seed-mirror.ts';
 import { seedClaims } from './preview-seed-claims.ts';
 import { seedLinks } from './preview-seed-links.ts';
 import { seedBoard } from './preview-seed-board.ts';
-import { MAIL_ENV, mailEndpoint } from './preview-seed-mail.ts';
+import { MAIL_ENV, mailEndpoint, seedSentNote } from './preview-seed-mail.ts';
 import { deskEndpoint, seedDesk } from './preview-seed-desk.ts';
 import { seedServiceDesk } from './preview-seed-service-desk.ts';
+import { seedSupport } from './preview-seed-support.ts';
 import { approvalsEndpoint, seedApprovals } from './preview-seed-approvals.ts';
 import { createHubApp, sproutParts } from '../packages/hub/src/web/app.ts';
 import { holdStage, seedStage, STAGE_MODELS, type Stage } from './preview-agent.ts';
@@ -231,12 +234,16 @@ async function seed(t: TestApp): Promise<Stage> {
   // 0-11 stay open; 12-19 doing; 20-23 in review; 24-26 wait on Ada with a question; 27-31 done; 32-33 dropped.
   for (let i = 12; i < 34; i++) if (i < 32) await start(keys[i]!, holders[i % holders.length]!);
   for (let i = 20; i < 24; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'review', note: 'Ready for a look.' });
-  const questions = ['Should a handed topic keep the old lines until the team writes its own?', 'Is a week the right window for the Floor\'s spend?', 'Do mirrors count toward the space\'s item total?'];
+  const questions = ['Should the page keep showing the old rules until the new team writes its own?', 'Is a week the right window for the Floor\'s spend?', 'Do mirrors count toward the space\'s item total?'];
   // The first offers three choices with a pick, as most questions do; the others ask for a fact in words.
-  await call(t, holders[0]!.headers, 'POST', `/items/${keys[24]}/move`, { ask: `**${questions[0]}**`, header: 'Keep the old lines?', why: 'The handover is half done, and the next step differs for each answer.', asks: 'choice', choices: [{ label: 'Keep them', line: 'The team sees the old lines until it writes its own.', pick: true, because: 'A page with no lines reads as broken.' }, { label: 'Drop them', line: 'The topic starts empty for the new team.' }, { label: 'Keep them a month', line: 'The old lines show for 30 days, then go.' }] });
-  for (let i = 25; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], header: 'A question for you', why: 'The work waits on the answer.', words: true, asks: 'yours' });
+  await call(t, holders[0]!.headers, 'POST', `/items/${keys[24]}/move`, { ask: `**${questions[0]}**`, header: 'Should a team that takes over a topic keep its old rules?', why: 'A topic page lists its rules. When a new team takes the topic over, those rules were written by someone else.', asks: 'choice', choices: [{ label: 'Keep them', line: 'People see the old rules until the team writes its own.', pick: true, because: 'an empty page looks broken.' }, { label: 'Drop them', line: 'The page starts empty for the new team.' }, { label: 'Keep them a month', line: 'People see the old rules for 30 days. Then they go.' }] });
+  const facts = [
+    { header: 'How many days of agent spending should the Floor page show?', why: 'The Floor page shows what each agent has spent. An agent is building it, and needs to know how far back to count.' },
+    { header: 'Should a copied page count as one more item in the space?', why: 'A space says how many items it holds. Some of its pages are copies of pages kept somewhere else.' },
+  ];
+  for (let i = 25; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], ...facts[i - 25]!, words: true, asks: 'yours' });
   // A step only Ada can do, as a card on the work it blocks (VAN-3188).
-  await fileStep(t.ctx, ada.principal, keys[4]!, { steps: [{ title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, unseen: 'Only the build host knows who is signed in.', verify: 'Try what the step was for, and see it work.' }] }, crypto.randomUUID());
+  await fileStep(t.ctx, ada.principal, keys[4]!, { steps: [{ title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.', needs: 'sign-in', because: 'Only you have the sign-in.', blocks: 1, unseen: 'Only the build host knows who is signed in.', verify: 'Try what the step was for, and see it work.' }] }, crypto.randomUUID());
   for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
   for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
   for (const k of partKeys.slice(0, 3)) await start(k, ada);
@@ -454,7 +461,7 @@ async function seed(t: TestApp): Promise<Stage> {
   // One more with a number nobody measured yet, so her pack marks it to look at first (VAN-3161).
   await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Two store managers mentor a new hire', owner: ada.email, labels: { year, weight: 10, baseline: 0, target: 2 } });
   // Two epics with their parts, for the page of work made of smaller parts (VAN-3181).
-  await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug);
+  const epics = await seedEpics(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage, payments.slug, platform.slug);
   await seedDepartment(t, (h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-teams'), technology.slug);
   await seedOrder((h, m, path, b) => call(t, h, m, path, b), ada, ember.slug);
   await seedReturns((h, m, path, b) => call(t, h, m, path, b), ada, sam);
@@ -520,6 +527,7 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedStakeholder((h, m, path, b) => call(t, h, m, path, b), sam, bob, [cy, dee]);
   await seedRequestList((h, m, path, b) => call(t, h, m, path, b), sam, bob, eve);
   await seedEveryone((h, m, path, b) => call(t, h, m, path, b), sam);
+  await seedSentNote(t, (m, path, b) => call(t, sam.headers, m, path, b), 'Count the stock without closing the store', 'lee@vendor.example');
   const [own] = await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [cy.id]);
   await seedOwnDesk((h, m, path, b) => call(t, h, m, path, b), own!.slug, cy, dee);
   await seedLinks((m, path, b) => call(t, ada.headers, m, path, b), beacon.slug, { item: 'BCN-10', record: 'BEA-3001', person: 'Sam Sample' });
@@ -532,6 +540,11 @@ async function seed(t: TestApp): Promise<Stage> {
   await seedServiceDesk(t, (h, m, path, b) => call(t, h, m, path, b), ada, { orgId: DEFAULT_ORG, userId: bob.id, principal: bob.principal }, triage('run-mail'));
   await seedNotes(t, (h, m, path, b) => call(t, h, m, path, b), { ada, bob, sam }, vantage, beacon.slug);
   await seedPulse(t, DEFAULT_ORG, sam.id);
+  await seedRecords((h, m, path, b) => call(t, h, m, path, b), { ada, sam }, beacon.slug, 'BCB');
+  await seedSupport(t, (h, m, path, b) => call(t, h, m, path, b), ada, { gus, fay, hal }, { bob, cy, dee, eve });
+  // Last of all: their items take numbers after every one a picture names.
+  await seedCrossing(t, (h, m, path, b) => call(t, h, m, path, b), ada);
+  await seedEpicPlan(t, (h, m, path, b) => call(t, h, m, path, b), ada, epics);
   return stage;
 }
 
@@ -539,7 +552,7 @@ async function seed(t: TestApp): Promise<Stage> {
 const chrome = findChrome();
 const RENDERER = process.env['SLIDE_RENDERER_URL'] ?? (chrome ? `http://127.0.0.1:${serveRenderer({ port: 0, chrome, browsers: 2 }).port}` : undefined);
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...MAIL_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(mailEndpoint(timeEndpoint)))))))))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...CALLS_ENV, ...MONEY_ENV, ...SHED_ENV, ...SPROUT_ENV, ...MAIL_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, recordsEndpoint(guideEndpoint(deskEndpoint(approvalsEndpoint(shedEndpoint(moneyEndpoint(panelsEndpoint(callsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(mailEndpoint(timeEndpoint))))))))))))) });
 // The pages' own app offers the models a person may pick, which no credential here could list.
 const app = createHubApp(t.ctx, { sprout: { ...sproutParts(t.ctx), models: async () => STAGE_MODELS } });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.

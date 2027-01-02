@@ -37,7 +37,7 @@ async function retireIn(tx: Db, orgId: string, taskId: string, workId: string): 
   const workNamed = (x: ItemState) => namedBy(workKind.definition, x, workMembers);
   const freed = await append(tx, { orgId, itemId: work.id, before: work, data: { type: 'unlinked', rel: 'waits-on', target: task.id }, actor: HUB, key: undefined, answer: `${work.key}: its step is a card on it now, not ${task.key}`, named: workNamed });
   const told = long ? await append(tx, { orgId, itemId: work.id, before: freed, data: { type: 'noted', text: `How to do the step "${task.title}":\n\n${body}` }, actor: HUB, key: undefined, answer: `${work.key}: kept how to do its step`, named: workNamed }) : freed;
-  await append(tx, { orgId, itemId: work.id, before: told, data: askedEvent(asker, text, [task.owner], stepShape(work.key)), actor: HUB, key: undefined, answer: `${work.key}: asked its person to do the step`, named: workNamed });
+  await append(tx, { orgId, itemId: work.id, before: told, data: askedEvent(asker, text, [task.owner], stepShape()), actor: HUB, key: undefined, answer: `${work.key}: asked its person to do the step`, named: workNamed });
   const taskMembers = await membersOf(tx, orgId, taskKind.definition);
   await append(tx, { orgId, itemId: task.id, before: task, data: { type: 'discarded', by: task.askerId ?? task.owner.id, note: `This step is a card on ${work.key} now: what waits on a person is on the work it blocks, never an item of its own (VAN-3188).`, to: work.id }, actor: HUB, key: undefined, answer: `${task.key} discarded; see ${work.key}`, named: (x) => namedBy(taskKind.definition, x, taskMembers) });
   return true;

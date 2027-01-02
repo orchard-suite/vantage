@@ -19,7 +19,7 @@ import { claimHolds } from './liveness.ts';
 import { ownerKey, ownerLabels } from './owner.ts';
 import type { ItemState } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
-import { HUB_QUEUE, type Mover } from './mover.ts';
+import { DESK_QUEUE, HUB_QUEUE, type Mover } from './mover.ts';
 import type { Heard, OnWorks } from '../sprout/on-item.ts';
 import type { ConversationState } from '../sprout/contract.ts';
 
@@ -141,6 +141,7 @@ export async function moverLine(ctx: AppContext, m: Mover): Promise<string> {
   if (m.kind === 'nobody') return `nobody, ${since}: a fault (${m.fault === 'orphan' ? 'orphan: its work shipped and nothing says what is left' : 'unowned: it waits on its owner and has none'})`;
   if (m.kind === 'run') return `run ${m.who.replace(/^(user|agent):/, '').slice(0, 8)}, ${since}`;
   if (m.kind === 'queue' && m.who === HUB_QUEUE) return `queue: the hub, ${since}`;
+  if (m.kind === 'queue' && m.who === DESK_QUEUE) return `queue: its service desk, ${since}`;
   const [kind, id] = m.kind === 'queue' ? (m.who.split(':') as [string, string]) : ['user', m.who];
   const owner = kind === 'team' ? ({ kind: 'team', id } as const) : ({ kind: 'user', id } as const);
   const name = (await ownerLabels(ctx.db, [owner])).get(ownerKey(owner)) ?? (kind === 'team' ? 'a team' : 'a person');

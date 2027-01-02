@@ -15,6 +15,12 @@ export const FIELDS_MAX = 8;
 
 /** The longest a choice's line or a pick's reason may be: what it does and what it costs, in a sentence or two. */
 export const CHOICE_LINE_MAX = 300;
+/** A card's title at its longest: one plain line. */
+export const HEADER_MAX = 80;
+/** What led to a card at its longest: one to three short sentences. */
+export const WHY_MAX = 320;
+/** What only the next worker needs of a card, at its longest. */
+export const DETAIL_MAX = 4000;
 
 /** The longest value one field takes. */
 export const FIELD_VALUE_MAX = 2_000;
