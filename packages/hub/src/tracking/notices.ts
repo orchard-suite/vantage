@@ -19,6 +19,7 @@ import type { SomeLevels } from './steps.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 import { STEP_FOUND } from './question-shape.ts';
+import { selfStartHeld } from './plan-auto.ts';
 import type { ItemNoticeKind } from './notice-kinds.ts';
 import { asks } from './questions.ts';
 import type { CitedLine } from './align-shape.ts';
@@ -84,6 +85,12 @@ export interface NoticeInput {
   /** For a request this write resolved: the question whether it is solved that asks each person, by their id. */
   readonly solves?: ReadonlyMap<string, string>;
 }
+
+const STARTED = ' has started';
+/** The title of the news that a plan started by itself. */
+export const planStarted = (title: string): string => `${clip(title, 120)}${STARTED}`;
+/** Whether a notice is that news. */
+export const isPlanStarted = (title: string): boolean => title.endsWith(STARTED);
 
 /** The longest text a notice carries, so a card shows it whole. */
 export const NOTICE_TEXT_MAX = 280;
@@ -318,7 +325,10 @@ function eventNotices(input: NoticeInput): Notice[] {
         // A proposal the hub closed is told by its own news, never as work that shipped.
         // Work that came off the shelf is news to its people: the hub brought it back, and nothing started it (VAN-3180).
         if (stateOf(def, data.from)?.aside) out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: `${k} came off the shelf: ${title}`, text: clip(data.note ?? `Vantage moved it back to ${into}.`) });
-        else if (rootOf(def) !== 'proposal' && ((after.class !== 'not-started' && !stateOf(def, data.to)?.rest) || before?.class === 'done')) out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
+        else if (rootOf(def) === 'plan' && after.auto?.ran && after.class === 'in-progress') {
+          // A plan that started by itself with nothing to change is the morning's news; one with changes to approve asks for them, and that ask is the news.
+          if (selfStartHeld(after)) out.push({ kind: 'proof', to: [after.auto.by], title: planStarted(after.title), text: clip(data.note ?? '') });
+        } else if (rootOf(def) !== 'proposal' && ((after.class !== 'not-started' && !stateOf(def, data.to)?.rest) || before?.class === 'done')) out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
         out.push(...waits);
       } else out.push(...waiting('moved it to', data.note));
       // One notice to a person: whoever a waiting move already told hears no second one.

@@ -42,6 +42,8 @@ export interface TurnReads {
   /** The waiting decisions that hold it, by name (VAN-0025). */
   heldBy(item: ItemState): Promise<string[]>;
   steps(item: ItemState): Promise<SomeLevels | undefined>;
+  /** The day its plan starts by itself, while that is still to come. */
+  planDay(item: ItemState): Promise<string | undefined>;
   /** Whether a standing delegation in force covers it. */
   covered(item: ItemState): Promise<boolean>;
   orphan(item: ItemState): Promise<boolean>;
@@ -67,6 +69,12 @@ const itemWaits = (item: ItemState): string[] => waitsLeft(item).filter((l) => !
 
 /** What an item's parts and its proof stand on, so a request that wrote one of them reads it again. */
 const PART_READS = ['items', 'item_rows', 'item_links', 'item_kinds', 'item_events', 'item_facts', 'item_bodies'];
+
+/** The day each of these plans starts by itself, by id; one that has started, or that a person starts, has none. */
+export async function selfDaysIn(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  const rows = await db.query<{ id: string; day: string }>("select id, labels ->> 'start' as day from items where id = any($1::text[]) and auto is not null and not (auto ? 'ran') and class = 'not-started' and labels ? 'start'", [[...ids]]);
+  return new Map(rows.map((r) => [r.id, r.day]));
+}
 
 /** Which of these items are orphans. */
 async function orphansIn(db: Db, ids: readonly string[]): Promise<Map<string, true>> {
@@ -103,6 +111,7 @@ export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
     shipsWaitedOn: async (item) => (await shipsWaitedOn(ctx.dbRead, [item.id], waitsLeft(item))).get(item.id) ?? [],
     heldBy: (item) => heldOf(ctx, item.id),
     steps: (item) => stepsOf(ctx.dbRead, item),
+    planDay: async (item) => (item.plan && item.class === 'not-started' ? byId('plan-day', item.plan.id, ['items', 'item_rows'], (ids) => selfDaysIn(ctx.dbRead, ids)) : undefined),
     covered: (item) => anyCovering(ctx.dbRead, item),
     orphan: async (item) => (await byId('orphan', item.id, PART_READS, (ids) => orphansIn(ctx.dbRead, ids))) === true,
     openParts: async (item) => (await byId('open-parts', item.id, PART_READS, (ids) => openPartsIn(ctx.dbRead, ids))) ?? [],
@@ -135,11 +144,12 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   const ids = items.map((i) => i.id);
   const links = items.flatMap(waitsLeft);
   const waited = [...new Set(items.flatMap(itemWaits))];
+  const plans = [...new Set(items.flatMap((i) => (i.plan && i.class === 'not-started' ? [i.plan.id] : [])))];
   const bodies = items.flatMap((i) => (i.bodyId ? [i.bodyId] : []));
   // The fold asks when a claim was made only of a claimed item, and when its check moved it only of a started item with a move; nothing else is read.
   const asked = { claim: items.filter((i) => i.claim).map((i) => i.id), move: items.filter((i) => i.go?.move).map((i) => i.id) };
   const newest = (which: 'claim' | 'move') => (asked[which].length ? db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [asked[which]]) : Promise.resolve([]));
-  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships, standing, parts, unmerged] = await Promise.all([
+  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships, standing, parts, unmerged, days] = await Promise.all([
     waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),
     runsWaitedOn(db, orgId, links),
     recordsWaitedOn(db, orgId, links),
@@ -156,6 +166,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     anyInForce(db, orgId),
     openPartsIn(db, ids),
     unmergedIn(db, items.filter((i) => i.ticks.length && i.class !== 'done')),
+    plans.length ? selfDaysIn(db, plans) : new Map<string, string>(),
   ]);
   const openKey = new Map(open.map((r) => [r.id, r.key]));
   const runBy = new Map(runs.map((r) => [r.target, r]));
@@ -173,6 +184,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     shipsWaitedOn: async (item) => ships.get(item.id) ?? [],
     heldBy: async (item) => held.get(item.id) ?? [],
     steps: async (item) => steps.get(item.id),
+    planDay: async (item) => (item.plan ? days.get(item.plan.id) : undefined),
     covered: (item) => {
       if (!standing) return Promise.resolve(false);
       const key = `${item.workspaceId} ${item.kindId}`;

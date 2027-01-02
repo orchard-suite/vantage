@@ -7,6 +7,7 @@
  * them, every builder at work now, by the plan its work is in, and the
  * started work that needs the reader or waits.
  */
+import { selfStartDay, type SelfStart } from '../tracking/plan-auto.ts';
 import { minutesText } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -20,7 +21,7 @@ import type { AtWork } from '../tracking/fuse.ts';
 import { openWaits, type OpenWait } from '../tracking/facts.ts';
 import { asks } from '../tracking/questions.ts';
 import { askTitle } from '../tracking/question-shape.ts';
-import type { Question } from '../tracking/state.ts';
+import type { ItemState, Question } from '../tracking/state.ts';
 import { startedOn } from '../tracking/started.ts';
 import { asksOf, type RunAskRow } from '../tracking/run-asks.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
@@ -28,7 +29,7 @@ import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { timeSetting } from '../time/settings.ts';
-import { dayOf, dayText, minuteText, nearDay } from '../day.ts';
+import { dayName, dayOf, dayText, minuteText, nearDay } from '../day.ts';
 import { seenEnds, type HeldEnd } from '../tracking/held-up.ts';
 import { waitOnIt, YOUR_TURN } from './go-words.ts';
 import { runHref } from '../floor/words.ts';
@@ -52,6 +53,7 @@ interface Row {
   readonly class: string;
   readonly aside: boolean;
   readonly labels: Record<string, unknown>;
+  readonly auto: SelfStart | null;
   readonly since: Date;
   readonly workspace: string;
   readonly workspace_id: string;
@@ -79,7 +81,7 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
   const list = own ? [...(p.teamIds ?? [])] : [...new Set(places.flatMap((x) => x.workspaces))];
   const read = (part: string, limit: number): Promise<Row[]> =>
     ctx.dbRead.query<Row>(
-      `select i.id, i.key, i.title, i.class, ${ASIDE} as aside, i.labels, i.state_since as since, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.review, (i.owner_kind = 'user' and i.owner_id = $2) is true as yours, c.items, c.shipped, c.open,
+      `select i.id, i.key, i.title, i.class, ${ASIDE} as aside, i.labels, i.auto, i.state_since as since, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.review, (i.owner_kind = 'user' and i.owner_id = $2) is true as yours, c.items, c.shipped, c.open,
               case when i.labels ? 'checked' and i.class = 'not-started' then (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'changed' and e.data -> 'labels' ? 'checked') end as checked
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
          cross join lateral (select count(*) filter (where x.class <> 'parked')::int as items, count(*) filter (where x.class = 'done')::int as shipped, count(*) filter (where x.class not in ('done', 'parked'))::int as open from items x where x.plan_id = i.id) c
@@ -170,6 +172,8 @@ export const checkedWords = (day: string, at: Date | null | undefined, today: st
 /** Where a plan came from, and when its work was last read. */
 function readyWords(r: Row, saved: ReadonlyMap<string, string>, today: string): string {
   if (!r.items) return 'Nothing in it yet';
+  const day0 = selfStartDay({ auto: r.auto, class: r.class as ItemState['class'], labels: r.labels as ItemState['labels'] });
+  if (day0) return `${r.title === dayName(day0) ? 'Starts' : `Starts ${dayName(day0)},`} by itself, once it is checked that morning`;
   const [, kind, what = ''] = /^(view|epic|query):([\s\S]+)$/.exec(text(r.labels['from']) ?? '') ?? [];
   const view = kind === 'view' ? (viewNamed(what)?.name ?? saved.get(`view:${what}`) ?? what) : undefined;
   // A plan named for its view says it once.

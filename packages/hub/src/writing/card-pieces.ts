@@ -39,7 +39,7 @@ export const askPieces = (a: AskSaid): Piece[] => [
   ...one('stuck', 'With no answer', a.stuck, LINE_MAX),
 ];
 
-/** What the hub draws on that card itself: a Start card's own two choices when its asker sent none, what no answer does, and the box. */
+/** What the hub draws on that card itself: a Start card's own one choice when its asker sent none, what no answer does, and the box. */
 export const askBeside = (a: { readonly plain: boolean; readonly start: boolean; readonly stuck?: string | undefined; readonly choices: readonly Choice[] }): string[] => [
   ...(a.plain ? PLAIN_CHOICES.map((c, i) => `Choice ${i + 1}${c.pick ? ' (marked Recommended)' : ''}: ${c.label}. ${c.line}${c.because ? ` Why it is recommended: ${c.because}` : ''}`) : []),
   ...(a.stuck ? [] : [WAITS]),

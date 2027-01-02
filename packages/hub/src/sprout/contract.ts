@@ -262,7 +262,7 @@ export type Send =
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
   /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */
   | { readonly type: 'act'; readonly act: string; readonly send: boolean }
-  /** The person's click on a card of work (ORC-0069): Start with each line as they left it, or Not now. */
+  /** The person's click on a card of work (ORC-0069): Start with each line as they left it, or the press that puts it away. */
   | { readonly type: 'offer'; readonly offer: string; readonly start: OfferPress | null }
   /** The person picked another voice on a held draft (VAN-5097): its reader moves to that group, the draft is dropped, and Sprout is asked to write it again. */
   | { readonly type: 'voice'; readonly act: string; readonly to: string }

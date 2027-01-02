@@ -68,7 +68,7 @@ export const ORCHESTRATE_CSS = `
 .oz .oz-work{overflow:auto;min-width:0;position:relative}
 .oz .ph{padding:18px var(--gap) 14px;display:grid;gap:8px}
 .oz .ph .r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.oz .ph h2{font:400 30px/1.1 var(--display);letter-spacing:0;margin:0;flex:1 1 300px;overflow-wrap:anywhere}
+.oz .ph h2{font:400 30px/1.1 var(--display);letter-spacing:0;margin:0;flex:1 1 220px;overflow-wrap:anywhere}
 .oz .ph .pl-acts{display:contents}
 .oz .ph p{margin:0;color:var(--ink2);max-width:78ch}
 .oz .ph p a,.oz .olink{color:var(--accent-ink)}

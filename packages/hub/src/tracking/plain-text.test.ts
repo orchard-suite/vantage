@@ -63,6 +63,6 @@ describe('plain work text', () => {
     expect(namedLinks('Approve the apply (https://ci.example.com/runs/12)? See [Run 12](https://ci.example.com/runs/12).')).toBe('Approve the apply ([ci.example.com](https://ci.example.com/runs/12))? See [Run 12](https://ci.example.com/runs/12).');
     expect((await ask(t.ctx, me.principal, 'AUTH-1', 'Approve the apply (https://ci.example.com/runs/12)?', 'q3', { header: 'A question', why: 'The work waits on it.', words: true })).line).toContain('waits on their answer');
     const shaped = '**Please approve the cache change:**\n[Run 12](https://ci.example.com/runs/12)\n\nIt moves the cache to Redis.\n\n**Risk is small.** Undo it by applying the commit before.';
-    expect((await ask(t.ctx, me.principal, 'AUTH-1', shaped, 'q4', choose('Approved', 'Not yet'))).line).toContain('waits on their answer');
+    expect((await ask(t.ctx, me.principal, 'AUTH-1', shaped, 'q4', choose('Approved', 'Keep the old cache'))).line).toContain('waits on their answer');
   });
 });

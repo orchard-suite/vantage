@@ -145,7 +145,7 @@ export const DESK_CSS = `
 .dq-told{margin:0;padding:0 0 10px;font-size:var(--fs-s);color:var(--muted)}
 .dq-told ul{list-style:none;margin:4px 0 0;padding:0 18px;display:flex;flex-direction:column;gap:10px}
 .dq-told li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
-.dq-told-t{color:var(--ink2);overflow-wrap:anywhere}.dq-told-w{grid-column:1;overflow-wrap:anywhere}.dq-told time{grid-column:2;grid-row:1}.dq-told li>.ib{grid-column:2;grid-row:2;justify-self:end}
+.dq-told-t{color:var(--ink2);overflow-wrap:anywhere}.dq-told-w{grid-column:1;overflow-wrap:anywhere}.dq-told time{grid-column:2;grid-row:1}.dq-told li>.btn{grid-column:3;grid-row:1/span 2;align-self:center}.dq-told li>.ib{grid-column:2;grid-row:2;justify-self:end}
 .dq-snoozed li{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}.dq-snoozed .dq-told-w{grid-column:2}.dq-snoozed li>.btn{grid-column:3;grid-row:1/span 2}
 .sg-end{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:var(--fs-s);line-height:1.45}
 .sg-end>span{color:var(--ink2)}.sg-end>svg{flex:none;margin-top:2px}
