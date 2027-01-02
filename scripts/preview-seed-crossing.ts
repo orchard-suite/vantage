@@ -18,14 +18,14 @@ const FEATURES: Readonly<Record<string, { readonly title: string; readonly guide
 const [TAGS, TILL] = ['shop/shelf-tags', 'shop/till-prices'];
 
 /** What the catalog answers a question about its features; nothing for any other. */
-export function featuresAnswer(asked: { readonly sources: readonly { readonly blueprint: string; readonly filter?: unknown }[]; readonly columns?: readonly string[] }): Response | undefined {
+export function featuresAnswer(asked: { readonly sources: readonly { readonly blueprint: string; readonly clauses?: unknown }[]; readonly columns?: readonly string[] }): Response | undefined {
   const src = asked.sources[0];
   if (src?.blueprint !== 'sw_feature' && src?.blueprint !== 'sw_domain') return undefined;
-  if (src.blueprint === 'sw_domain') return Response.json({ columns: [], rows: [] });
-  const said = JSON.stringify(src.filter ?? '');
+  if (src.blueprint === 'sw_domain') return Response.json({ rows: [] });
+  const said = JSON.stringify(src.clauses ?? '');
   const keys = Object.keys(FEATURES).filter((k) => !said.includes('"$key"') || said.includes(k));
   const cell = (k: string, c: string): unknown => ({ $key: k, title: FEATURES[k]!.title, status: 'released', since: '2026.10', surfaces: [], 'r:domain@$key': ['shop/prices'], 'r:domain': ['Prices'], 'r:domain.program': ['Acme Shop'], 'r:<-vantage_guide_page:features@url': FEATURES[k]!.guide ? [FEATURES[k]!.guide] : null })[c] ?? null;
-  return Response.json({ columns: [], rows: keys.map((k) => ({ key: k, values: (asked.columns ?? []).map((c) => cell(k, c)) })) });
+  return Response.json({ rows: keys.map((k) => ({ key: k, values: (asked.columns ?? []).map((c) => cell(k, c)) })) });
 }
 
 const BODY = `A clerk scans a shelf tag with the store phone and sees whether its price is right. A wrong tag prints again from the same screen.

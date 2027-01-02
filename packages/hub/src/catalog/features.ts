@@ -124,7 +124,7 @@ export async function featureDoors(ctx: AppContext, p: Principal, features: read
   const r = features.length ? await readerFor(ctx, p) : undefined;
   if (!r) return new Map();
   try {
-    const rows = await ask(r, FEATURE_KIND, { field: '$key', op: 'in', value: [...new Set(features)] }, ['$key', 'r:domain.program', `r:<-${GUIDE_KIND}:features@url`]);
+    const rows = await rowsOf(r.call, FEATURE_KIND, [among('$key', [...new Set(features)])], ['$key', 'r:domain.program', `r:<-${GUIDE_KIND}:features@url`]);
     return new Map(rows.map(([key, product, guide]) => [String(key), { ...(text(guide) ? { guide: text(guide)! } : {}), ...(text(product) ? { product: text(product)! } : {}) }]));
   } catch (e) {
     ctx.log.warn('catalog.doors', { error: e instanceof Error ? e.message : String(e) });
