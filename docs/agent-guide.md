@@ -5015,8 +5015,8 @@ views: []
   work under another one. Do what the refusal says: file it under the
   epic it names, or take its parent out of its epic first, so it is an
   epic of its own (`unlink` its `part-of`). Where one epic needs another,
-  link it `waits-on` the other, and it cannot finish first. A goal still
-  sits under a goal, and what a tracker mirrors or an import brings
+  link it `waits-on` the other, and the hub does not finish it first. A
+  goal still sits under a goal, and what a tracker mirrors or an import brings
   stands as it came.
 
 - A label is `text`, `number`, `money`, `date`, or `choice`. A number
@@ -6466,7 +6466,8 @@ the item that replaced it.
   the hub makes the item's finish move: its report-done move, or the move
   that asks for the check. The check itself it makes only where proof
   makes it (guide#who-does-each-step). An item with no Done when is never
-  finished this way, and none is while it waits on a run or a ruling.
+  finished this way, and none is while it waits on a run or a ruling, nor
+  is an epic while an item it waits on is open.
   Nor is one before its code is merged, whatever ticked its lines: the
   hub waits while a commit a session made for it is not merged, and its
   next turn names that commit. A commit made after it that names the
