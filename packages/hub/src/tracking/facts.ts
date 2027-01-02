@@ -44,6 +44,7 @@
  *   now and holds a blank its type asks (VAN-3163): a person fills it.
  *   Only a kind built on request has it.
  */
+import { holdingAsk } from './question-shape.ts';
 import type { Db } from '../db/db.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { rootOf, type KindDef } from './kinds.ts';
@@ -124,7 +125,7 @@ export const PASSED = "coalesce(i.go -> 'past' ? l.target, false)";
 export const WAITS = waitsSql();
 
 /** The item (aliased `i`) cannot go on now: it waits, or it asks its person. A builder has nothing to do on it until that ends. */
-export const CANNOT_GO_ON = `(jsonb_array_length(i.questions) > 0 or ${WAITS})`;
+export const CANNOT_GO_ON = `(${holdingAsk('i')} or ${WAITS})`;
 
 /** The waits rule, leaving out a wait on the item whose id is `beside`: what still holds the item once that one closes. */
 export function waitsSql(beside?: string): string {
@@ -156,7 +157,7 @@ export const STARTED = "(i.class = 'in-progress' or (i.class = 'not-started' and
 export const UNCLAIMED = "(i.holders = '[]'::jsonb and not (i.claim_until is not null and i.claim_until > now()))";
 
 /** A question is open on the item (aliased `i`) (VAN-3137): the person it asks has the turn. */
-export const ASKED = "(i.class <> 'done' and jsonb_array_length(i.questions) > 0)";
+export const ASKED = `(i.class <> 'done' and ${holdingAsk('i')})`;
 
 /** All that is open on the item (aliased `i`) is steps someone does: it waits for an act, never an answer. */
 export const ON_STEP = `(${ASKED} and not exists (select 1 from jsonb_array_elements(i.questions) q where not coalesce((q ->> 'step')::boolean, false)))`;

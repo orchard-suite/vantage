@@ -87,13 +87,13 @@ function stepCard(a: Action, shown: readonly Question[]): Pick<AtDoor, 'what' | 
 const NAMES = /(?:^|[\s(])@[\w.]/;
 
 /** Whether an action's note is for a person. Beside an act, a note says why and people read it. Alone, it is for the next worker unless it says otherwise, answers someone, names someone, or is public. One sent out by mail always is. */
-export function noteIsForPerson(a: Pick<Action, 'note' | 'reader' | 'to' | 'audience' | 'reply_to' | 'send_to'>, alone: boolean): boolean {
-  if (!alone || a.send_to?.length) return true;
+export function noteIsForPerson(a: Pick<Action, 'note' | 'reader' | 'to' | 'audience' | 'reply_to' | 'send_to' | 'answer_from'>, alone: boolean): boolean {
+  if (!alone || a.send_to?.length || a.answer_from) return true;
   if (a.reader) return a.reader === 'person';
   return a.to === undefined && (a.audience === 'public' || a.reply_to !== undefined || NAMES.test(a.note ?? ''));
 }
 
-const QUIET = new Set(['item', 'key', 'note', 'from', 'to', 'audience', 'files', 'reader', 'reply_to', 'replaces', 'send_to']);
+const QUIET = new Set(['item', 'key', 'note', 'from', 'to', 'audience', 'files', 'reader', 'reply_to', 'replaces', 'send_to', 'answer_from']);
 
 /** Whether the note an edit changes is one people read. */
 async function editsForPerson(ctx: AppContext, f: Found, a: NonNullable<Action['note_edit']>): Promise<boolean> {

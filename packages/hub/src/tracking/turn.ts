@@ -48,7 +48,7 @@ export interface TurnInput {
 
 /** Whom its open questions ask, by name (VAN-3137). */
 async function answerer(r: TurnReads, item: ItemState): Promise<string> {
-  const open = item.questions.filter((q) => !q.gate);
+  const open = item.questions.filter((q) => !q.gate && !q.helped);
   const all = open.length ? open : item.questions;
   const to = all.flatMap((q) => q.to);
   const labels = await r.labels(to);

@@ -11,6 +11,11 @@ import { liveInstalls } from './install.ts';
 import { check, jobPass } from './fire.ts';
 import { waitingOnMe } from '../tracking/mine.ts';
 import { find } from '../tracking/read.ts';
+import { findItem } from '../tracking/access.ts';
+import { NOT_SOLVED, SOLVED } from '../tracking/hub-questions.ts';
+import { helpGaps } from '../insights/help-gaps.ts';
+import { helpGap } from '../insights/detectors/help-gap.ts';
+import { runDetectors } from '../insights/run.ts';
 import { put } from '../tracking/write.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 
@@ -219,6 +224,85 @@ views: []
     await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
     await removeInstall(s.t.ctx, s.ada.principal, triage.id);
     expect((await s.card('REQ-1')).state).toBe('new');
+  });
+
+  test("the hub's own answer rests on words no help page has, goes out twice, closes the request, or leaves the page it lacked unsaid (VAN-3155)", async () => {
+    const s = await shop();
+    const ada = s.as(s.ada.headers);
+    const yaml = `title: Shop requests
+kind:
+  prefix: REQ
+  name: Shop requests
+  base: request
+  types: [{ name: how-to, nature: question, answers: true }, { name: policy, nature: question }]
+views: []
+`;
+    expect((await ada('PUT', '/workspaces/shop-floor/documents/shop-requests', { yaml: yaml.replace('nature: question, answers', 'nature: problem, answers'), expectedVersion: await headVersionOf(s.t, 'shop-floor', 'shop-requests') })).status).toBe(400);
+    expect((await ada('PUT', '/workspaces/shop-floor/documents/shop-requests', { yaml, expectedVersion: await headVersionOf(s.t, 'shop-floor', 'shop-requests') })).status).toBe(200);
+    const help = ((await ada('POST', '/workspaces/shop-floor/documents', { yaml: 'title: Shop help\nviews:\n  - { id: refunds, kind: doc, title: Refunds, file: pages/refunds.md }\n', pages: { 'pages/refunds.md': '# Refunds\n\nA refund takes **five working days** to reach a card.\n' } })).body['document'] as { slug: string }).slug;
+    const team = ((await ada('POST', '/workspaces/shop-floor/documents', { yaml: 'title: Team notes\nviews:\n  - { id: till, kind: doc, title: Till, file: pages/till.md }\n', pages: { 'pages/till.md': '# Till\n\nThe till opens with the blue key behind the desk.\n' } })).body['document'] as { slug: string }).slug;
+    expect((await ada('PATCH', '/workspaces/shop-floor', { settings: { help } })).status).toBe(200);
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage', itself: true } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await jobPass(s.t.ctx, s.org);
+    const cy = s.as(s.cy.headers);
+    const file = async (title: string) => (await cy('PUT', '/items', { kind: 'REQ', title, labels: { type: 'how-to' } })).body['key'] as string;
+    const key = await file('When does my refund reach my card?');
+    await jobPass(s.t.ctx, s.org);
+    expect((await s.card(key)).state).toBe('triaging');
+    const agent = await agentOf(s, triage.id);
+    const page = `shop-floor/${help}/pages/refunds.md`;
+    const answer = (k: string, text: string, from: { page: string; quote: string }) => agent('POST', `/items/${k}/notes`, { text, answerFrom: [from] });
+    const good = { page, quote: 'A refund takes five working days to reach a card.' };
+
+    // Nothing the help pages do not say goes out: not the team's page, and not words the agent made up.
+    expect((await answer(key, 'Use the blue key.', { page: `shop-floor/${team}/pages/till.md`, quote: 'The till opens with the blue key' })).status).toBe(400);
+    expect((await answer(key, 'Two days.', { page, quote: 'A refund takes two working days' })).status).toBe(400);
+    expect((await ada('POST', `/items/${key}/notes`, { text: 'Five days.', answerFrom: [good] })).status).toBe(400);
+    await agent('PUT', '/items', { item: key, labels: { type: 'policy' } });
+    expect((await answer(key, 'Five days.', good)).status).toBe(403);
+    await agent('PUT', '/items', { item: key, labels: { type: 'how-to' } });
+
+    const sent = await answer(key, 'Your refund reaches your card in five working days.', good);
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    const open = await s.card(key);
+    expect(open.state).toBe('new');
+    // Its team takes it meanwhile: the request waits on them, and the ask whether it solved it holds nothing.
+    expect(open.turn).not.toContain('cy@');
+    expect((await find(s.t.ctx, s.principal, { kinds: ['REQ'], fact: 'waiting' })).rows).toEqual([]);
+    const publics = async (k: string) => (await s.t.ctx.db.query<{ text: string }>("select e.data ->> 'text' as text from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'noted' and e.data ->> 'audience' = 'public' order by e.position", [k])).map((r) => r.text);
+    expect(await publics(key)).toHaveLength(1);
+    expect((await publics(key))[0]).toContain(`/${help}`);
+    // It waits for a person or its asker's yes: the agent is not sent it again.
+    expect((await answer(key, 'Your refund reaches your card in five working days.', good)).status).toBe(409);
+    await jobPass(s.t.ctx, s.org);
+    expect((await s.card(key)).state).toBe('new');
+    expect((await cy('POST', `/items/${key}/answer`, { option: SOLVED })).status).toBe(200);
+    expect((await s.card(key)).state).toBe('resolved');
+
+    // The one it could not answer, and the one it answered wrong, each name the page to write once a person answers.
+    const gaps = async () => (await helpGaps(s.t.ctx.db, s.org, new Date())).map((g) => g.asked.map((a) => a.key));
+    const lost = await file('Where is the key for the old till?');
+    const again = await file('Where is the key for the till?');
+    const wrong = await file('Do gift cards expire?');
+    await jobPass(s.t.ctx, s.org);
+    for (const k of [lost, again]) expect((await agent('POST', `/items/${k}/move`, { to: 'new', note: 'No help page answers it.' })).status).toBe(200);
+    expect((await answer(wrong, 'Five days.', good)).status).toBe(200);
+    expect((await cy('POST', `/items/${wrong}/answer`, { option: NOT_SOLVED })).status).toBe(200);
+    expect((await s.card(wrong)).state).toBe('new');
+    // The asker hears of each answer once, and a no reaches the team that now owes them one.
+    const heard = async (who: { principal: { userId: string } }, like: string) => (await s.t.ctx.db.query<{ title: string }>('select title from notifications where user_id = $1 and title like $2 order by created_at', [who.principal.userId, like])).map((n) => n.title);
+    expect(await heard(s.cy, '%')).toEqual(['REQ-1 has an answer: When does my refund reach my card?', 'REQ-4 has an answer: Do gift cards expire?']);
+    expect(await heard(s.ada, 'The asker answered%')).toEqual(['The asker answered on REQ-4: Do gift cards expire?']);
+    expect(await gaps()).toEqual([]);
+    for (const k of [lost, again, wrong]) expect((await s.bob('POST', `/items/${k}/notes`, { text: 'Ask at the front desk.', audience: 'public' })).status).toBe(200);
+    expect(await gaps()).toEqual([[lost, again], [wrong]]);
+    await runDetectors(s.t.ctx, s.org, 'event', [helpGap]);
+    const raised = await s.t.ctx.db.query<{ title: string; slug: string }>("select i.title, w.slug from items i join workspaces w on w.id = i.workspace_id where i.labels ->> 'detector' = 'help-gap' order by i.key");
+    expect(raised).toEqual([{ title: 'Help page to write: Where is the key for the old till?', slug: 'shop-floor' }, { title: 'Help page to write: Do gift cards expire?', slug: 'shop-floor' }]);
+    // A person who sends the page shows the question has one.
+    await s.bob('POST', `/items/${wrong}/notes`, { text: `It is on [Refunds](/w/${page}).`, audience: 'public' });
+    expect(await gaps()).toEqual([[lost, again]]);
   });
 
   test('turned on, set to triage by itself, or let run again, it takes the requests already waiting, and leaves one it handed back (VAN-3134)', async () => {

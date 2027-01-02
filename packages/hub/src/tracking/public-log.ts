@@ -133,7 +133,7 @@ function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, 
     case 'moved':
       return { type: 'moved', from: d.from, to: d.to, class: d.class, ...(d.quiet ? { quiet: true as const } : {}), ...(open ? { note: own.text, audience: 'public' as const } : {}) };
     case 'noted':
-      return open ? { type: 'noted', text: own.text, audience: 'public', ...(own.files.length ? { files: own.files.map((f) => ({ id: f.id, name: f.name })) } : {}), ...(d.re !== undefined && onView(now, d.re) ? { re: d.re } : {}), ...(d.replaces !== undefined && now.notes.get(d.replaces)?.audience === 'public' ? { replaces: d.replaces } : {}), ...(d.names?.includes(r.userId) ? { names: [r.userId] } : {}) } : undefined;
+      return open ? { type: 'noted', text: own.text, audience: 'public', ...(d.answer ? { answer: d.answer.map((x) => ({ page: x.page, title: x.title })) } : {}), ...(own.files.length ? { files: own.files.map((f) => ({ id: f.id, name: f.name })) } : {}), ...(d.re !== undefined && onView(now, d.re) ? { re: d.re } : {}), ...(d.replaces !== undefined && now.notes.get(d.replaces)?.audience === 'public' ? { replaces: d.replaces } : {}), ...(d.names?.includes(r.userId) ? { names: [r.userId] } : {}) } : undefined;
     // What came of a thread is public with the thread; words said while it was the team's stay the team's.
     case 'note-settled':
       return onView(now, d.note) ? { type: 'note-settled', note: d.note, outcome: now.said.has(Number(x.position)) ? d.outcome : '' } : undefined;
@@ -175,6 +175,8 @@ function shown(x: Logged, now: Now, def: KindDef, type: LabelValue | undefined, 
 /** Whose an event is when an import only carried it (VAN-3027): the asker opened the request, and each comment is its writer's, all at the tracker's time. */
 function broughtBy(d: EventData): Partial<Pick<PublicEvent, 'at' | 'actorId' | 'agent' | 'name'>> {
   if (d.type === 'created' && d.imported) return { at: d.imported.opened, actorId: d.askerId, agent: false };
+  // What Vantage answered by itself is its own, whoever's agent the job runs as.
+  if (d.type === 'noted' && d.answer) return { actorId: null, agent: false };
   if (d.type === 'noted' && d.said) return { at: d.said.at, actorId: d.said.by, agent: false, name: d.said.name };
   return {};
 }

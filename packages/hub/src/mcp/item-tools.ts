@@ -75,6 +75,7 @@ export interface Action {
   readonly from?: string | undefined;
   readonly to?: string | undefined;
   readonly audience?: Audience | undefined;
+  readonly answer_from?: { page: string; quote: string }[] | undefined;
   readonly files?: string[] | undefined;
   readonly private?: boolean | undefined;
   readonly measure?: number | undefined;
@@ -233,6 +234,7 @@ async function act(ctx: AppContext, p: Principal, a: Action & { readonly key: st
   if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
   if (a.files !== undefined && (verbs.length || a.note === undefined)) throw badRequest('files goes with a note alone: the ids of the item\'s files the note speaks of');
   if (a.send_to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('send_to goes with a note alone: the people outside the request it is sent to by mail');
+  if (a.answer_from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('answer_from goes with a note alone: the help pages the answer rests on');
   if (a.audience !== undefined && ((verbs.length && verbs[0] !== 'move') || a.note === undefined)) throw badRequest('audience goes with a note, alone or on a move of a request: public or team');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes of agent work you told your person this sitting would take, without its waits');
@@ -333,7 +335,7 @@ async function act(ctx: AppContext, p: Principal, a: Action & { readonly key: st
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
-  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files, ...(isAgent(p) ? { reader: noteIsForPerson(a, true) ? 'person' : 'agent' } : {}), replyTo: a.reply_to, replaces: a.replaces, sendTo: a.send_to });
+  return note(ctx, p, a.item, a.note, key, { from: a.from, to: a.to, audience: a.audience, files: a.files, ...(isAgent(p) ? { reader: noteIsForPerson(a, true) ? 'person' : 'agent' } : {}), replyTo: a.reply_to, replaces: a.replaces, sendTo: a.send_to, answerFrom: a.answer_from });
 }
 
 /** Whether an action changes the item's own fields: a title, labels, an owner. With a move, labels and an owner are the values it saves as it moves. */

@@ -6015,6 +6015,11 @@ and never answer it for your person: the hub refuses an agent's answer.
 - **Yes** is kept and moves nothing. **No** is the asker's own answer
   back: the request is open again, with their words. They answer on the
   page, or with one press in the email.
+- **An answer Vantage gave from the help pages** is asked about the same
+  way, while the request is open. There a yes resolves the request, and a
+  no moves nothing: its team reads it and answers
+  (guide#answers-from-the-help-pages). The Playbook does not switch this
+  ask off, and no rating goes with it.
 - **What a space asks is in its Playbook** (`playbook/<space>#answers.asked`):
   the question, the question and a rating from 1 to 5 after a yes, or
   nothing; and how often it asks the same person.
@@ -6023,7 +6028,8 @@ and never answer it for your person: the hub refuses an agent's answer.
 - `REQ#solved` counts, by lane and type, each request resolved in the last
   90 days: solved by the word of who asked, answered back, asked and not
   answered, and not asked. Declined ones stand beside them. Each request
-  counts once, by how it ended last.
+  counts once, by how it ended last. Where Vantage answered any from the
+  help pages, one line more says how many, and what their askers said.
 
 When you say how many were solved, say both numbers: 9 said yes, of 14
 asked. Silence is not a yes, and never count it as one. Say what ratings
@@ -11051,6 +11057,53 @@ settings page or with
   as a public note with its link. You do it with a note whose `audience`
   is `public`.
 
+### Answers from the help pages
+
+A space can have Vantage answer a new question at once, from its help
+pages alone (VAN-3155 point 6). It is turned on for one type of request,
+in the kind's document, and only for a type whose `nature` is `question`:
+
+```yaml
+types:
+  - { name: question, nature: question, hint: You want an answer., answers: true }
+```
+
+It needs the space's help pages (guide#help-pages) and its triage job
+(guide#the-triage-job), which does the answering as one more act. With
+either missing, nothing is answered. Leave `answers` out, and no question
+of the type is.
+
+**The job answers** with one note that names what it rests on:
+
+```json
+{"actions": [{"item": "REQ-12", "note": "The money is back on your card within six working days.", "answer_from": [{"page": "shop/help/pages/refunds.md", "quote": "The money is back on the card within six working days."}]}]}
+```
+
+Over HTTP it is `POST /api/v1/items/REQ-12/notes` with `answerFrom`.
+The hub holds the answer to the pages, whatever the job thinks:
+
+- Each `page` is a help page of the request's space that its asker may
+  read, and each `quote` is words on that page. A page of the team's, or
+  words the page does not hold, is refused. One to three pages.
+- The note is public, and links each page. Everyone reads it as written
+  by Vantage, from the help pages.
+- The request goes back to `new`, where a person takes it. Nothing is
+  closed, and it still waits on its team.
+- The hub asks each asker "Did this solve it?" (guide#solved). **Yes**
+  resolves the request and meets its first answer target. **No** moves
+  nothing and tells the team. Until a yes the target runs on.
+- One answer for a request, ever. A second is refused, and so is one on
+  a request its team took up or a person answered.
+
+**When no help page answers, the job writes no public note,** and goes
+on as for any request. What a team note, a record, another request, or
+the agent itself knows is never sent: it goes in the team note, for the
+person who answers.
+
+A question a person then answers raises one `help-gap` insight on the
+space, which names the page to write. Questions in near the same words
+share it. It ends by itself once the person's reply links a help page.
+
 ### Requests by mail
 
 A team space takes requests at a mail address when its owner names one, on
@@ -11231,6 +11284,9 @@ views: []
   requests' public view (guide#who-reads-a-request). A type that does not
   say is private. The shipped `change` is open; `question` and `problem`
   are private.
+- `answers: true`, on a type whose nature is `question`, has the triage
+  job answer a new one from the space's help pages, where one does
+  (guide#answers-from-the-help-pages).
 - `fulfilled_by: action` says an action in Orrery does what the type
   asks for (VAN-3163), such as a reset of someone's access. Accepting
   such a request starts the action, and no work is named. The kind never
@@ -14181,6 +14237,11 @@ views: []
     raises none. Its act is to write what they look for, or put their
     words on the page that has it. It ends by itself once the words find
     something;
+  - `help-gap`: a person answered a question of a type Vantage answers
+    from the help pages, because no help page did
+    (guide#answers-from-the-help-pages). One card for each thing people
+    ask, in the space that answers it. It names the page to write, and
+    ends by itself once the reply on the request links a help page;
   - `dark-spot`: a diagram's boxes, a repository, or an area has no page,
     no evidence, no owner, or one person who ever changed it (VAN-0004,
     guide#dark-spots). One card for each diagram, repository, or area,

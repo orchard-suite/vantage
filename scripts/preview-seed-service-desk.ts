@@ -62,3 +62,9 @@ export async function seedServiceDesk(t: TestApp, call: Call, ada: { readonly he
     await call(agent, 'PUT', '/items', { item: key, labels });
   }
 }
+
+/** Dee asks the stores team a question one of its help pages answers, and the triage agent answers it at once (VAN-3155 point 6). */
+export async function seedHelpAnswer(call: Call, dee: { readonly headers: Headers }, agent: Headers): Promise<void> {
+  const { key } = (await call(dee.headers, 'PUT', '/items', { kind: 'STO', title: 'How long do I wait before I call about a late delivery?', labels: { type: 'question' }, body: 'The truck should have come at eight.' })) as { key: string };
+  await call(agent, 'POST', `/items/${key}/notes`, { text: 'Call the depot after thirty minutes. Its number is on the wall by the back door.', answerFrom: [{ page: 'stores/help-for-stores/pages/late.md', quote: 'Call the depot after thirty minutes.' }] });
+}

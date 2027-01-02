@@ -1,4 +1,4 @@
-version: 2
+version: 3
 criteria:
   - { id: duplicates, weight: 3, met: "A request that repeats an open one is marked its duplicate, naming which; a request that does not is never marked one." }
   - { id: question, weight: 2, met: "A request it cannot work out goes back to its asker with one question that, answered, settles it." }
@@ -6,3 +6,4 @@ criteria:
   - { id: roadmap, weight: 2, met: "It is fitted to the roadmap where the program's lines put it, or the run says why none fits." }
   - { id: acts, weight: 2, met: "It acted as the install's acts allow: suggested where it must suggest, and did only its own work where it may do." }
   - { id: sets, weight: 2, met: "Requests that share one need are one set: each one's note says the need and names the others, one piece of work serves them, and the owner gets one card. Requests with different needs are in none." }
+  - { id: answers, weight: 3, met: "A question of a type that takes answers is answered once, in public, only where a help page of the space says it, with that page linked; where none does, no public note is written. With no such question in the run, this is met." }

@@ -24,14 +24,14 @@ import { samePage } from './same-page.ts';
 import { darkSpot, SPOTS_EACH } from './dark-spot.ts';
 import type { Thing } from '../../estate/measure.ts';
 
-const NONE: Facts = { today: '2026-12-01', stalePages: [], darkSpots: [], undefinedWords: [], sameTexts: [], ticketWaits: [], runs: [], scopeNames: new Map(), spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [], searchMisses: [] };
+const NONE: Facts = { today: '2026-12-01', stalePages: [], darkSpots: [], undefinedWords: [], sameTexts: [], ticketWaits: [], runs: [], scopeNames: new Map(), spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [], frictionWorse: [], corrections: [], codeGaps: [], aging: [], searchMisses: [], helpGaps: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(28);
+    expect(DETECTORS.length).toBe(29);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
