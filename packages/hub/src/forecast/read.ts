@@ -11,7 +11,7 @@ import { rootOf, type KindDef, type KindRow } from '../tracking/kinds.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import { hasDeliveryPath } from '../tracking/delivery.ts';
 import type { ItemState } from '../tracking/state.ts';
-import { measureFlow } from './flow.ts';
+import { FLOW_WINDOW_DAYS, measureFlow } from './flow.ts';
 import { flowDays, flowLogs, forecastOf } from './plan.ts';
 import { NOT_WORK } from './not-work.ts';
 import { holdOf, holdText, type Hold } from './holds.ts';
@@ -123,9 +123,8 @@ export async function forecastPart(ctx: AppContext, p: Principal, f: Found): Pro
 
 /** A kind's flow, measured on its items alone, by owner and agent. */
 export async function kindFlow(ctx: AppContext, kind: KindRow, now = new Date()): Promise<string> {
-  const days = await flowDays(ctx.db, kind.org_id, now);
-  const logs = (await flowLogs(ctx.db, kind.org_id, now, days)).filter((l) => l.kind === kind.address);
-  return flowText(ctx.db, kind.address, measureFlow(logs, now.toISOString(), days));
+  const logs = (await flowLogs(ctx.db, kind.org_id, now)).filter((l) => l.kind === kind.address);
+  return flowText(ctx.db, kind.address, measureFlow(logs, now.toISOString(), FLOW_WINDOW_DAYS, await flowDays(ctx.db, kind.org_id, now)));
 }
 
 /** The critical path to each open milestone the caller may see that a kind's items work toward, or each of the kind's own milestones. */

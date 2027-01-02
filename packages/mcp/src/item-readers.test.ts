@@ -1,4 +1,4 @@
-/** Every text vantage_item takes says who reads it, so a new kind of message cannot reach a person unread (VAN-0014 point 5). */
+/** Every text vantage_item takes says who reads it, so a new kind of message cannot reach a person unread (VAN-0014 point 5). The fields are item-tool.ts's, named here so a change to them runs this. */
 import { expect, test } from 'bun:test';
 import { ITEM_READERS, itemTexts, textsOf, withTexts } from './item-readers.ts';
 

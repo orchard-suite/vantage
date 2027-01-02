@@ -13,15 +13,13 @@ import type { Db } from '../db/db.ts';
 import type { Found } from '../tracking/access.ts';
 import { neighboursOf } from '../tracking/neighbours.ts';
 import { planUnder } from '../tracking/stamp.ts';
+import { EVENT_AT } from './moves.ts';
 import { cycleOf, spreadOf, type FlowEvent, type Spread } from './flow.ts';
-import { STEP_MIN } from './simulate.ts';
+import { STEP_MIN } from './basis.ts';
 
 /** How far back a step's runs count, in days: repeat work may come round once a quarter or once a year. */
 export const STEP_DAYS = 365;
 const DAY = 86_400_000;
-
-/** When an event happened: a move made from proof, when its proof landed (VAN-3057). */
-export const EVENT_AT = "least(e.at, coalesce((e.data ->> 'proven')::timestamptz, e.at))";
 
 /** Every item on a line of copies, by id, with the id of the item the line began from. */
 export async function linesOf(db: Db, orgId: string): Promise<Map<string, string>> {

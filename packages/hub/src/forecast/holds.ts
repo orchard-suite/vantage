@@ -3,8 +3,8 @@
  * (replay.ts) is judged the day after its 85 percent line: held when the
  * work was done by that day, missed when it was not, and left out when it
  * was dropped first. The count is over a scope and a kind, with
- * work that has parts apart from single pieces, since the two miss for
- * different reasons and at different rates. It holds the lines that fell in
+ * work that had parts when it was forecast apart from single pieces, since
+ * the two rest on different ground and miss at different rates. It holds the lines that fell in
  * the window, and it goes with every forecast there. A miss
  * keeps why where the events show it: work added after the forecast, or a
  * wait that ended later than its own forecast said. Counted from the
@@ -17,7 +17,7 @@ import { addDays } from '../tracking/due.ts';
 import { inService } from '../in-service.ts';
 import { placeSql } from '../tracking/item-facts.ts';
 import type { Forecast } from './simulate.ts';
-import { EVENT_AT } from './steps.ts';
+import { CLASS_MOVES, inOrder, JOINED_AT } from './moves.ts';
 
 /** How far back lines are judged, in days. */
 export const HOLD_DAYS = 90;
@@ -51,7 +51,7 @@ const placeOf = (p: Place): string => `${p.scope ?? ''}|${p.kind}|${p.parts}`;
 export async function holdsBy(db: Db, orgId: string, now = new Date()): Promise<Map<string, Hold>> {
   const today = dayOf(now);
   const rows = await db.query<{ id: string; made_at: Date; p85: string; waits: Record<string, string> } & Place>(
-    `select i.id, r.made_at, r.p85, r.waits, ${placeSql()} as scope, i.kind_id as kind, ${HAS_PARTS} as parts
+    `select i.id, r.made_at, r.p85, r.waits, ${placeSql()} as scope, i.kind_id as kind, r.parts
        from forecast_replays r join items i on i.id = r.item_id
       where r.org_id = $1 and r.p85 < $2 and r.p85 >= $3 and ${inService('i.workspace_id')}`,
     [orgId, today, addDays(today, -HOLD_DAYS)],
@@ -79,12 +79,13 @@ type ClassOn = (id: string, day: string) => StateClass | undefined;
 async function classesOf(db: Db, ids: readonly string[]): Promise<ClassOn> {
   const moves = new Map<string, { at: number; class: StateClass }[]>();
   if (ids.length) {
-    const rows = await db.query<{ id: string; class: StateClass; at: Date }>(
-      `select e.item_id as id, e.data ->> 'class' as class, case when e.type = 'mirrored' then coalesce((e.data ->> 'at')::timestamptz, e.at) else ${EVENT_AT} end as at
-         from item_events e where e.item_id = any($1::text[]) and e.type in ('created', 'moved', 'mirrored', 'rekinded', 'restated') and e.data ->> 'class' is not null order by e.position`,
+    const rows = await db.query<{ id: string; class: StateClass; at: Date; copied: boolean }>(
+      `select i.id, m.class, m.at, m.copied from items i cross join lateral ${CLASS_MOVES('i')} m where i.id = any($1::text[]) order by i.id, m.position`,
       [[...new Set(ids)]],
     );
-    for (const r of rows) (moves.get(r.id) ?? moves.set(r.id, []).get(r.id)!).push({ at: new Date(r.at).getTime(), class: r.class });
+    const by = new Map<string, typeof rows>();
+    for (const r of rows) (by.get(r.id) ?? by.set(r.id, []).get(r.id)!).push(r);
+    for (const [id, mine] of by) moves.set(id, inOrder(mine).map((r) => ({ at: r.at.getTime(), class: r.class })));
   }
   const ends = new Map<string, number>();
   const endOf = (day: string): number => ends.get(day) ?? ends.set(day, dayStartOf(addDays(day, 1)).getTime()).get(day)!;
@@ -106,7 +107,7 @@ async function reasons(db: Db, missed: readonly Missed[]): Promise<{ added: Set<
   const ids = missed.map((m) => m.id);
   // The work under each, or toward it, and when it joined.
   const under = await db.query<{ id: string; of: string; at: Date }>(
-    `select l.item_id as id, l.target as of, max(e.at) as at from item_links l join items c on c.id = l.item_id
+    `select l.item_id as id, l.target as of, max(case when l.rel = 'part-of' then ${JOINED_AT('c')} else e.at end) as at from item_links l join items c on c.id = l.item_id
        join item_events e on e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target
       where l.rel in ('part-of', 'toward') and l.target = any($1::text[]) group by 1, 2`,
     [ids],
@@ -136,7 +137,7 @@ export async function withHolds(db: Db, orgId: string, fc: Forecast, now = new D
   if (!by.size) return fc;
   const keys = [...by.keys()];
   const ids = [...Object.keys(fc.items), ...Object.keys(fc.milestones)];
-  const at = new Map((await db.query<{ id: string } & Place>(`select i.id, ${placeSql()} as scope, i.kind_id as kind, ${HAS_PARTS} as parts from items i where i.id = any($1::text[])`, [ids])).map((r) => [r.id, keys.indexOf(placeOf(r))]));
+  const at = new Map((await db.query<{ id: string } & Omit<Place, 'parts'>>(`select i.id, ${placeSql()} as scope, i.kind_id as kind from items i where i.id = any($1::text[])`, [ids])).map((r) => [r.id, keys.indexOf(placeOf({ ...r, parts: fc.items[r.id]?.basis.group === 'parts' }))]));
   const like = <T>(of: Readonly<Record<string, T>>): Record<string, T> => Object.fromEntries(Object.entries(of).map(([id, f]) => [id, (at.get(id) ?? -1) >= 0 ? { ...f, like: at.get(id)! } : f]));
   return { ...fc, items: like(fc.items), milestones: like(fc.milestones), holds: [...by.values()] };
 }

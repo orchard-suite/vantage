@@ -801,6 +801,7 @@ features:
     - POST /api/v1/session/turn
     - POST /api/v1/session/where
     pages: [/runs/:id, "/w/:workspace?tab=runs"]
+    jobs: [work-times]
 - id: routines
   title: Routines
   domain: orchestrate
