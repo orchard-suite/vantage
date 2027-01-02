@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.194.0](https://github.com/orchard-suite/vantage/compare/v11.193.1...v11.194.0) (2027-01-02)
+
+### Features
+
+* **vantage:** draw where an epic fits on its page ([c19475d](https://github.com/orchard-suite/vantage/commit/c19475de7943cc26c14df62c9f78fc889a2197a9))
+* **vantage:** keep an epic's route true to its parts ([be888e9](https://github.com/orchard-suite/vantage/commit/be888e9ea1e936524610edda1db0e5c978e8f95c))
+
+### Bug Fixes
+
+* **vantage:** draw an epic's lines as shapes, not text ([435ed36](https://github.com/orchard-suite/vantage/commit/435ed360044967b359c14befee8bc5e14462a3bb))
+* **vantage:** say a plan did not load in the one alert ([dbdb304](https://github.com/orchard-suite/vantage/commit/dbdb3043fff63fbebb2723ee6f7f63b48d63e68f))
+
 ## [11.193.1](https://github.com/orchard-suite/vantage/compare/v11.193.0...v11.193.1) (2027-01-02)
 
 ### Bug Fixes
