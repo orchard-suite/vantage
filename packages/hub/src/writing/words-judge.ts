@@ -19,6 +19,8 @@ export interface Piece {
   readonly max: number;
   /** It may hold several lines; without it a rewrite is one line. */
   readonly lines?: true | undefined;
+  /** It asks for a secret, which has a box of its own: no rewrite may send the secret anywhere else. */
+  readonly secret?: true | undefined;
 }
 
 /** What one person reads at once: a card that asks them something, or words that tell them something. */
@@ -94,7 +96,10 @@ const Rewritten = z.object({ pieces: z.array(z.object({ at: z.string(), text: z.
 const addresses = (s: string): string[] => s.match(/https?:\/\/[^\s)>\]]+/g) ?? [];
 const numbers = (s: string): string[] => s.replace(/https?:\/\/[^\s)>\]]+/g, '').match(/\d[\d.,:]*\d|\d/g) ?? [];
 
-/** What a rewrite may not do, which code can see: leave a piece out, run long, break a line, lose a link, or bring in a link or a number nobody gave it. */
+/** Words that would send a secret to the box everyone on the item can read, or to a button its step does not have. */
+const OPEN_BOX = /\bnotes?\b|\bI did it\b/i;
+
+/** What a rewrite may not do, which code can see: leave a piece out, run long, break a line, lose a link, bring in a link or a number nobody gave it, or send a secret to the box for notes. */
 export function rewriteFaults(w: Words, next: ReadonlyMap<string, string>): string[] {
   const out: string[] = [];
   const before = w.pieces.map((p) => p.text).join('\n');
@@ -104,6 +109,7 @@ export function rewriteFaults(w: Words, next: ReadonlyMap<string, string>): stri
     if (!t) out.push(`${p.at} is missing`);
     else if (t.length > p.max) out.push(`${p.at} is ${t.length} characters; it holds at most ${p.max}`);
     else if (!p.lines && t.includes('\n')) out.push(`${p.at} is one line`);
+    else if (p.secret && OPEN_BOX.test(t) && !OPEN_BOX.test(p.text)) out.push(`${p.at} asks for a secret: it goes in the step's own private box, then Store it. Name neither the box for a note nor "I did it"`);
   }
   const after = [...next.values()].join('\n');
   const lost = addresses(before).filter((a) => !after.includes(a));

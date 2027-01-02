@@ -71,7 +71,7 @@ function stepCard(a: Action, shown: readonly Question[]): Pick<AtDoor, 'what' | 
   return {
     what: 'card',
     pieces: stepPieces((a.task!.steps ?? []).map((s) => (known.has(stepText(s.title.trim(), s.body?.trim())) ? undefined : s)), a.task!.late),
-    beside: stepBeside(),
+    beside: stepBeside(a.task!.steps ?? []),
     fit: (next) => {
       try {
         stepsOf(withTexts(a, next).task!);
