@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.193.1](https://github.com/orchard-suite/vantage/compare/v11.193.0...v11.193.1) (2027-01-02)
+
+### Bug Fixes
+
+* **vantage:** tell the rewriter each step's own box ([585b519](https://github.com/orchard-suite/vantage/commit/585b51962423e22eb59257e00a6f9f970a0ada9a))
+
 ## [11.193.0](https://github.com/orchard-suite/vantage/compare/v11.192.0...v11.193.0) (2027-01-02)
 
 ### Features

@@ -129,6 +129,11 @@ exact, and need not say why.
   reader may not know it: "Graft, the program that runs Sprout".
 - Leave out what only the next worker needs: files, commands, commits,
   and steps of the work.
+- A step's first line is the act itself. It starts with a verb and names
+  the thing in full: "Add Sprout's add-in for Word to your organization",
+  never "Add it". Why the step is needed comes after.
+- Say a box or a button only as <beside> names it, and only the one that
+  ends that step.
 - Talk the way a person talks to a coworker. No slogans, no "not X but
   Y", no lists of three for rhythm, no praise, no words that only sound
   careful.
