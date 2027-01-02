@@ -18,6 +18,7 @@
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
+import { hostedConversation, hubNamed } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import type { Filed } from './began.ts';
 import type { RunRecord } from './state.ts';
@@ -53,20 +54,34 @@ export async function sittingSince(db: Pick<Db, 'query'>, orgId: string, run: st
   return since ? new Date(since) : undefined;
 }
 
+/** How long a worker waits for the meter: nobody waits for the worker. */
+const WORKER_TIMEOUT_MS = 20_000;
+
+/** The meter's answer on a run since a time; undefined when it does not know the run. Throws when it gives none. */
+async function askMeter(ctx: AppContext, base: string, token: string, run: string, since: Date | undefined, timeout: number): Promise<z.infer<typeof Answer> | undefined> {
+  const q = since ? `?since=${encodeURIComponent(since.toISOString().replace(/\.\d{3}Z$/, 'Z'))}` : '';
+  const res = await ctx.fetch(`${base}/v1/runs/${encodeURIComponent(run)}${q}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(timeout) });
+  // A run no machine posted is a run the estate does not meter, such as a person's own call.
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`the meter answered ${res.status}`);
+  return Answer.parse(await res.json());
+}
+
+/** The seconds a run worked since a time, for a worker that keeps the answer: null when the meter does not know the run, and an error when it gives no answer. */
+export async function busySince(ctx: AppContext, run: string, since: Date): Promise<number | null> {
+  const { TALLY_URL: base, TALLY_TOKEN: token } = ctx.config;
+  if (!base || !token) throw new Error('the hub has no meter to ask');
+  return (await askMeter(ctx, base, token, run, since, WORKER_TIMEOUT_MS))?.busy_seconds ?? null;
+}
+
 /** What the meter says run `run` cost, and how long it worked since `since`; undefined when the hub has no meter or it gave no answer. */
 export async function meterRun(ctx: AppContext, run: string, since: Date | undefined): Promise<Metered | undefined> {
   const { TALLY_URL: base, TALLY_TOKEN: token } = ctx.config;
-  if (!base || !token) return undefined;
-  const q = since ? `?since=${encodeURIComponent(since.toISOString().replace(/\.\d{3}Z$/, 'Z'))}` : '';
+  // No meter sees a run the hub names or hosts itself: work-time.ts times a conversation by its own events.
+  if (!base || !token || hubNamed(run) || hostedConversation(run)) return undefined;
   try {
-    const res = await ctx.fetch(`${base}/v1/runs/${encodeURIComponent(run)}${q}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(METER_TIMEOUT_MS) });
-    if (!res.ok) {
-      // A run no machine posted is a run the estate does not meter, such as a person's own call.
-      if (res.status !== 404) ctx.log.warn('run.meter.failed', { run, status: res.status });
-      return undefined;
-    }
-    const a = Answer.parse(await res.json());
-    return { cost: { amount: a.amount, currency: a.currency, tokens: a.tokens }, seconds: a.busy_seconds };
+    const a = await askMeter(ctx, base, token, run, since, METER_TIMEOUT_MS);
+    return a && { cost: { amount: a.amount, currency: a.currency, tokens: a.tokens }, seconds: a.busy_seconds };
   } catch (err) {
     ctx.log.warn('run.meter.failed', { run, error: err instanceof z.ZodError ? 'an answer in a shape the hub does not read' : err instanceof Error ? err.message : String(err) });
     return undefined;

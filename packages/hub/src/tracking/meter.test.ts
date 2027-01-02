@@ -6,6 +6,9 @@ import type { Principal } from '../auth/principal.ts';
 import { beat } from './liveness.ts';
 import type { EventData } from './state.ts';
 import { move, put } from './write.ts';
+import { runWorkTimes, timeOrgs, timeWork } from './work-time.ts';
+import { parseAddress } from '../text/address.ts';
+import { outline } from '../text/outline.ts';
 import { claim, finish } from './work.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -91,5 +94,65 @@ describe('the hub times a finished run with the meter', () => {
     await finish(t.ctx, session, first!, { run: { summary: 'Patched both.', proof: [], seconds: 600 } }, 'f1');
     expect(none.calls.filter((c) => c.url.includes('/v1/runs/'))).toEqual([]);
     expect(await record(t, first!)).toMatchObject({ seconds: 600 });
+  });
+});
+
+/** When an instant was, so many minutes ago, to the second. */
+const ago = (minutes: number): Date => new Date(Math.floor(Date.now() / 1000) * 1000 - minutes * 60_000);
+
+/** A meter that heard each of these runs work every other minute: half of any stretch. It knows no other run. */
+const halfBusy = (...runs: string[]): typeof fetch =>
+  Object.assign(
+    async (input: string | URL | Request) => {
+      const url = String(input);
+      if (!runs.some((r) => url.includes(`/v1/runs/${r}?`))) return new Response('{}', { status: 404 });
+      return Response.json({ amount: 1, currency: 'USD', tokens: 10, busy_seconds: Math.round((Date.now() - since(url).getTime()) / 2000) });
+    },
+    { preconnect: () => undefined },
+  );
+
+/** Closes the items as their commits would: the run's commits, then done, with no claim and no run record. */
+async function closedByCommits(t: Awaited<ReturnType<typeof base>>, commits: readonly { ago: number; work: readonly string[]; features?: readonly string[] }[], done: number): Promise<void> {
+  for (const [n, c] of commits.entries()) {
+    await t.ctx.db.query('insert into run_commits (org_id, run_id, sha, at, work, features) values ($1, $2, $3, $4, $5, $6)', [t.made.session.orgId, 'sess-1', `abc${n}`.padEnd(40, '0'), ago(c.ago), c.work, c.features ?? []]);
+  }
+  const ada = await t.bearer('ada');
+  for (const [n, key] of t.made.keys.entries()) await move(t.ctx, ada.principal, key, { to: 'done' }, `d${n}`);
+  await t.ctx.db.query("update item_events set at = $1 where data ->> 'class' = 'done'", [ago(done)]);
+  await t.ctx.db.query("update item_rows set state_since = $1 where class = 'done'", [ago(done)]);
+}
+
+const kept = (t: Awaited<ReturnType<typeof base>>): Promise<{ key: string; seconds: number | null; runs: number }[]> =>
+  t.ctx.db.query('select i.key, t.seconds, t.runs from item_times t join items i on i.id = t.item_id order by i.key');
+
+describe('finished work is timed however it closed', () => {
+  test('items closed by commits share the minutes up to the commit that names them, and work on no item counts for none', async () => {
+    const t = await base({ env: TALLY, fetch: halfBusy('sess-1') });
+    const [first, second] = t.made.keys as [string, string];
+    // Started 120 minutes ago: 40 on a feature with no item, 20 on the first, then 40 on both, committed together.
+    await closedByCommits(t, [{ ago: 80, work: [], features: ['checkout'] }, { ago: 60, work: [first] }, { ago: 20, work: [first] }, { ago: 19, work: [second] }], 15);
+    expect(await timeOrgs(t.ctx)).toEqual([t.made.session.orgId]);
+    await runWorkTimes(t.ctx, t.made.session.orgId);
+    const [a, b] = await kept(t);
+    expect(a).toMatchObject({ key: first, runs: 1 });
+    expect(Math.abs(a!.seconds! - (10 + 10.25) * 60)).toBeLessThan(5);
+    expect(Math.abs(b!.seconds! - 10.25 * 60)).toBeLessThan(5);
+    // Kept once: nothing is asked again, and a size's read says what they took.
+    expect(await timeOrgs(t.ctx)).toEqual([]);
+    expect(await outline(t.ctx, t.made.session, parseAddress('SW#sizes'))).toContain('S, 5 to 15 minutes: 2 finished, 0 took more than one run, median 1\n  agent time: median 15 m, 85% within 19 m (2 measured)');
+  });
+
+  test('a run the meter does not know leaves the time not known, and a meter that is down is asked again', async () => {
+    const t = await base({ env: TALLY, fetch: halfBusy() });
+    await closedByCommits(t, [{ ago: 60, work: [t.made.keys[0]!] }], 15);
+    await timeWork(t.ctx, t.made.session.orgId);
+    expect((await kept(t)).map((r) => r.seconds)).toEqual([null, null]);
+
+    const down = fakeFetch([{ match: '/v1/runs/', status: 503, json: {} }]);
+    const u = await base({ env: TALLY, fetch: down.fetch });
+    await closedByCommits(u, [{ ago: 60, work: [u.made.keys[0]!] }], 15);
+    expect(timeWork(u.ctx, u.made.session.orgId)).rejects.toThrow('the meter answered 503');
+    expect(await kept(u)).toEqual([]);
+    expect(await timeOrgs(u.ctx)).toEqual([u.made.session.orgId]);
   });
 });
