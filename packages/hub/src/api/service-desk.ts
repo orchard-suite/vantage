@@ -4,12 +4,16 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { callsOwed, phonesToPick } from '../service-desk/calls.ts';
 import { worked } from '../service-desk/queue.ts';
+import { handOn } from '../service-desk/hand.ts';
 import { takeNext } from '../service-desk/take.ts';
 import type { HubEnv } from '../web/env.ts';
 import { body, principal } from './common.ts';
+import { idempotencyKey } from './items.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 
 const TakeBody = z.object({ ticket: z.string().min(1).max(64).optional() }).strict();
+
+const HandBody = z.object({ ticket: z.string().min(1).max(64), to: z.string().min(1).max(200), why: z.string().trim().min(1, 'say why in a line, so whoever gets it knows').max(2000) }).strict();
 
 export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -25,6 +29,9 @@ export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'post', path: '/service-desk/take', summary: "Put the caller's name on a ticket of a desk they work and answer the page to open. With no ticket named, or one somebody took a moment ago, it is the one owed most that nobody has; href is null when nothing is left. Only people who work a desk", tag: 'service desk', body: { ticket: "a ticket's id, as the queue lists it (optional)" }, auth: 'user', responses: { '200': '{ href }' } });
   app.post('/service-desk/take', async (c) => c.json(await takeNext(ctx, principal(c), (await body(c, TakeBody)).ticket)));
+
+  reg.add({ method: 'post', path: '/service-desk/hand', summary: 'Hand a ticket of a desk the caller works on, with a line of why: to someone else who works that desk, who then has it and reads why in a note for the team, or to another desk, whose ticket it becomes and whose followers read why', tag: 'service desk', body: { ticket: "the ticket's key", to: "the email of a person on the ticket's desk, or the slug of another desk's space", why: 'why, in a line' }, auth: 'user', responses: { '200': '{ key, line }', '404': 'no such person on the desk, and no such desk' } });
+  app.post('/service-desk/hand', async (c) => c.json(await handOn(ctx, principal(c), await body(c, HandBody), idempotencyKey(c))));
 
   return app;
 }

@@ -5681,7 +5681,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a person on the team, or the first move its asker is told of, answers
   it; the hub's own answer does only when the asker confirms it; closing
   it resolves it; and the clock stands still while a question waits on
-  the asker, whoever asked it. A change has no resolve target, and shows the forecast of
+  the asker, whoever asked it, and while the team said it waits for
+  them, until the time it set. A change has no resolve target, and shows the forecast of
   the work it became. Each open request with a target has one delayed
   job (`target-notice`), which works the target out again when it fires,
   tells whoever works the request, else its owner, else the space's
@@ -5691,6 +5692,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `#targets` part counts targets met and missed by lane and type, and
   the counter `vantage.request.targets` counts each as it is met or
   missed. Only readers of the whole request learn any of it.
+- **A ticket's next step** (VAN-3094 point 9). On a service desk every
+  open ticket says what happens next, who it is with, and when. A reply
+  may end with it (`then` on a note): the writer writes again at a time,
+  or waits for whoever asked until one. That is a `next` event, which
+  the fold keeps in `next` until the asker's word, a word by mail from
+  outside the team, a close, or a send-on ends it. Where nobody chose,
+  the step is worked out as the queue is read, from who spoke last
+  (`service-desk/step.ts`) and the desk's usual times
+  (`service-desk/rules.ts`), and nothing of it is kept. A public reply
+  by someone on the desk puts a ticket nobody has in their name. A
+  ticket is handed on with a line of why (`POST
+  /api/v1/service-desk/hand`): to someone else on its desk, or to
+  another desk, where it goes as any request sent on does.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, in no plan, with no go and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet

@@ -2799,6 +2799,10 @@ mention. Three or more items that ask one question are one row there. An item "w
 
 The page for the people who work a service desk: one queue of the open
 requests and missed calls of every desk they work. Nobody else has it.
+Every open ticket has a next step, a person, and a time: what the last
+reply said happens next, or the usual step when it said nothing. A
+ticket opens for them as the talk with its reply box; the item page is
+under its three dots (`?all`).
 
 - **In files:** `service-desk`
 

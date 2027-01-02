@@ -1,0 +1,206 @@
+/**
+ * A desk's ticket as the people who work it open it (VAN-3094 point 9): the
+ * talk first, the reply under it, and beside it what the desk does when the
+ * customer goes quiet. A reply ends with what happens next, so no ticket is
+ * left with no next step. Anyone else, and a closed ticket, has the item's
+ * own page, which also holds everything this one leaves out (`?all=1`).
+ */
+import { bodyHtml, keysOf } from './decisions-page.ts';
+import { dayStartOf, dayOf } from '../day.ts';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { WorkspaceRow } from '../authz.ts';
+import { handsOf, otherDesks } from '../service-desk/hand.ts';
+import { ticketsOf } from '../service-desk/queue.ts';
+import { desksOf, works } from '../service-desk/roster.ts';
+import type { DeskRow } from '../service-desk/rows.ts';
+import { spanOf, type DeskRules } from '../service-desk/rules.ts';
+import { HOUR_MS, workCalendar, type WorkCalendar } from '../time/working.ts';
+import { linksFor } from '../text/links.ts';
+import type { Found } from '../tracking/access.ts';
+import type { Audience } from '../tracking/audience.ts';
+import { isAsker } from '../tracking/asker-shape.ts';
+import { membersOf, openMoves } from '../tracking/gate.ts';
+import { filesOf } from '../tracking/item-pages.ts';
+import { classOf } from '../tracking/kinds.ts';
+import { asks } from '../tracking/questions.ts';
+import { bodyOf, people } from '../tracking/read.ts';
+import { isRequest } from '../tracking/risk.ts';
+import { embedsFrom } from './item-files.ts';
+import { itemHref } from './item-href.ts';
+import { itemTalk } from './item-notes.ts';
+import { timelineOf } from './item-timeline.ts';
+import { noteRow, type NoteWriter } from './notes-model.ts';
+
+/** How many of the one who asked's other tickets the page names. */
+const OTHERS = 5;
+
+/** One thing said on a ticket, whoever said it. */
+export interface TicketSaid {
+  readonly id: string;
+  readonly at: string;
+  readonly writer: NoteWriter;
+  readonly mine: boolean;
+  /** Its words as HTML. */
+  readonly html: string;
+  /** Who reads it, when the team wrote it; none for what came from outside the team. */
+  readonly to?: Audience;
+  readonly files: readonly { readonly id: string; readonly name: string; readonly href?: string }[];
+}
+
+export interface TicketPage {
+  readonly key: string;
+  readonly title: string;
+  readonly api: string;
+  /** The ticket as the queue says it: its next step, and who has it. */
+  readonly row: DeskRow;
+  readonly dayHours: number;
+  /** When the hub read it, so the page counts from the hub's clock. */
+  readonly at: string;
+  /** Everything said, the oldest first. */
+  readonly said: readonly TicketSaid[];
+  /** When the desk writes again: the time a reply takes unless its writer picks another, and the others it offers. */
+  readonly write: { readonly usual: string; readonly times: readonly string[] };
+  /** The same for when the desk asks the customer again. */
+  readonly chase: { readonly usual: string; readonly times: readonly string[]; /** How long it waits, in words, and how many times it asks before it calls. */ readonly after: string; readonly tries: number };
+  /** The state that closes it as solved; none when the reader may not close it now. */
+  readonly solve?: string;
+  /** The questions that wait on the reader, which the item's own page answers. */
+  readonly asks: readonly string[];
+  /** What else the one who asked has open here. */
+  readonly others: readonly DeskRow[];
+  readonly people: readonly { readonly email: string; readonly name: string }[];
+  readonly desks: readonly { readonly slug: string; readonly name: string }[];
+  /** The item's own page. */
+  readonly all: string;
+}
+
+const HALF_HOUR = HOUR_MS / 2;
+
+/** The times a person may pick for a next step, the soonest first: later today, the next morning, and some days on, each on the half hour. */
+function timesFrom(cal: WorkCalendar, now: number, usual: number): { readonly usual: string; readonly times: readonly string[] } {
+  const day = cal.dayHours * HOUR_MS;
+  const round = (at: number | undefined): number[] => (at === undefined ? [] : [Math.ceil(at / HALF_HOUR) * HALF_HOUR]);
+  const mornings = (from: number): number[] => round(cal.after(+dayStartOf(dayOf(from + 86_400_000)), 0));
+  const [morning] = mornings(now);
+  const own = round(cal.after(now, usual))[0] ?? now + 86_400_000;
+  const all = [own, ...round(cal.after(now, 2 * HOUR_MS)), ...round(cal.after(now, 4 * HOUR_MS)), ...(morning ? [morning, ...mornings(morning)] : []), ...round(cal.after(now, 5 * day))];
+  return { usual: new Date(own).toISOString(), times: [...new Set(all)].sort((a, b) => a - b).map((t) => new Date(t).toISOString()) };
+}
+
+/** A length of working time in words: 4 working hours, 2 working days. */
+function spanText(ms: number, dayHours: number): string {
+  const hours = ms / HOUR_MS;
+  const [n, unit] = hours < dayHours ? [hours, 'hour'] : [Math.round(hours / dayHours), 'day'];
+  return `${n} working ${unit}${n === 1 ? '' : 's'}`;
+}
+
+const chaseOf = (cal: WorkCalendar, now: number, rules: DeskRules, high: boolean): TicketPage['chase'] => {
+  const ms = spanOf(rules.chase, high);
+  return { ...timesFrom(cal, now, ms), after: spanText(ms, cal.dayHours), tries: rules.tries };
+};
+
+/** An open ticket of a desk the reader works, as its page; none for anything else, which the item's own page shows. */
+export async function ticketPage(ctx: AppContext, p: Principal, f: Found, ws: Pick<WorkspaceRow, 'id' | 'slug'>): Promise<TicketPage | undefined> {
+  const { item } = f;
+  if (!isRequest(f.kind.definition) || item.class === 'done' || item.class === 'parked' || f.locked || f.managed || f.bundled) return undefined;
+  const mine = (await desksOf(ctx.dbRead, p)).filter(works);
+  if (!mine.some((d) => d.id === ws.id)) return undefined;
+  const now = Date.now();
+  const beside = item.askerId ? ctx.dbRead.query<{ id: string }>("select id from items where asker_id = $1 and workspace_id = any($2::text[]) and id <> $3 and class not in ('done', 'parked') order by created_at desc limit $4", [item.askerId, mine.map((d) => d.id), item.id, OTHERS]) : Promise.resolve([]);
+  const [others, tl, body, files, calendar, members, staff, desks, names] = await Promise.all([beside, timelineOf(ctx, f), bodyOf(ctx, item), filesOf(ctx, f), workCalendar(ctx.dbRead, p.orgId), membersOf(ctx.dbRead, p.orgId, f.kind.definition), handsOf(ctx.dbRead, ws.id), otherDesks(ctx, p, mine, ws.id), people(ctx, item.askerId ? [item.askerId] : [])]);
+  const [queue, talk] = await Promise.all([ticketsOf(ctx, p, mine, now, [item.id, ...others.map((o) => o.id)]), itemTalk(ctx, p, f, tl)]);
+  const row = queue.rows.find((r) => r.id === item.id);
+  if (!row) return undefined;
+  const keys = await linksFor(ctx, p, [...new Set([...keysOf(body ?? ''), ...talk.keys])]);
+  const attached = embedsFrom(item.key, files);
+  const asker = item.askerId ? (names.get(item.askerId) ?? 'a person') : undefined;
+  const events = new Map(tl.rows.map((r) => [String(r.position), r]));
+  const said = talk.threads
+    .filter((t) => !t.work)
+    .flatMap((t) => noteRow(t, keys, attached).said.map((s, i): TicketSaid => {
+      const w = t.said[i]!;
+      const e = events.get(w.id);
+      const theirs = w.outside === true || (!!e && !e.agent_id && isAsker(item, e.actor_id));
+      return {
+        id: w.id,
+        at: w.at,
+        writer: w.writer,
+        mine: w.mine && !theirs,
+        html: bodyHtml(`said-${w.id}`, [w.answer?.chose, w.text].filter(Boolean).join('\n\n'), keys, attached),
+        // A question to whoever asked is theirs to read, as a reply is.
+        ...(theirs ? {} : { to: w.audience ?? (e?.data.type === 'asked' && e.data.to.some((o) => o.kind === 'user' && isAsker(item, o.id)) ? 'public' : 'team') }),
+        files: s.files ?? [],
+      };
+    }))
+    .sort((a, b) => a.at.localeCompare(b.at) || Number(a.id) - Number(b.id));
+  const first: TicketSaid = {
+    id: 'asked',
+    at: row.since,
+    writer: asker ? { by: 'person', who: asker, name: item.askerId === p.userId ? 'You' : (row.who ?? asker) } : { by: 'proof', who: 'Vantage', name: 'Vantage' },
+    mine: false,
+    html: bodyHtml('said-asked', body?.trim() || item.title, keys, attached),
+    files: [],
+  };
+  const high = row.priority !== undefined;
+  const solve = openMoves(f.kind.definition, item, f.caller, members).find((m) => classOf(f.kind.definition, m.to) === 'done')?.to;
+  return {
+    key: item.key,
+    title: item.title,
+    api: `/api/v1/items/${encodeURIComponent(item.key)}`,
+    row,
+    dayHours: queue.dayHours,
+    at: new Date(now).toISOString(),
+    said: [first, ...said],
+    write: timesFrom(calendar, now, spanOf(item.class === 'in-progress' ? queue.rules.underWay : queue.rules.word, high)),
+    chase: chaseOf(calendar, now, queue.rules, high),
+    ...(solve ? { solve } : {}),
+    asks: item.questions.filter((q) => asks(q, p)).map((q) => q.header || q.text),
+    others: queue.rows.filter((r) => r.id !== item.id),
+    people: staff.filter((h) => !(item.owner?.kind === 'user' && item.owner.id === h.id)).map(({ email, name }) => ({ email, name })),
+    desks,
+    all: `${itemHref(ws.slug, item.key)}?all=1`,
+  };
+}
+
+export const TICKET_CSS = `
+.ticket{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ticket .pmode{margin:0}
+.tk-pills{display:flex;flex-wrap:wrap;gap:8px}
+.tk-more{padding-inline:8px}
+.tk-cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+.tk-main,.tk-side,.tk-talk{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tk-talk{margin:0;padding:0;list-style:none}
+.tk-said,.tk-card,.tk-box,.tk-hand{padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}
+.tk-said.mine{border-color:color-mix(in srgb,var(--accent) 25%,var(--line));background:color-mix(in srgb,var(--accent-soft) 55%,var(--panel))}
+.tk-said.team{border-style:dashed}
+.tk-by{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--ink2);font-size:var(--fs-m)}
+.tk-by b{color:var(--ink);font-size:var(--fs-l);font-weight:var(--w-strong)}
+.tk-w{margin-top:8px;color:var(--ink);font-size:var(--fs-l);line-height:1.5;overflow-wrap:anywhere}
+.tk-w>*{margin:0;text-wrap:pretty}
+.tk-w>*+*{margin-top:8px}
+.tk-w>:is(pre,table){max-width:100%;overflow-x:auto}
+.tk-files{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:var(--fs-m)}
+.tk-box{display:flex;flex-direction:column;gap:10px;border-color:var(--accent)}
+.tk-to,.tk-next,.tk-time,.tk-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tk-to>.btn{margin-left:auto}
+.tk-chip,.tk-time .selbtn{min-height:26px;padding:3px 10px;border:0;border-radius:var(--r-pill);background:var(--well);color:var(--ink2);font:var(--w-medium) var(--fs-s)/18px var(--font);cursor:pointer}
+.tk-to .tk-chip{background:none}
+.tk-chip:hover{color:var(--ink)}
+.tk-to .tk-chip[aria-pressed=true],.tk-chip[aria-pressed=true],.tk-time .selbtn{background:var(--accent-soft);color:var(--accent-ink)}
+.tk-time .field{width:auto}
+.tk-time small{color:var(--bad-ink)}
+.tk-box .nt-field .field{padding:0;border:0;background:none;box-shadow:none;outline:0;font-size:var(--fs-l);line-height:1.5;min-height:63px}
+.tk-box .nt-files{margin:0;padding:0;list-style:none}
+.tk-then{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink2);font-size:var(--fs-m)}
+.tk-then>.btn{margin-left:auto}
+.tk-card h2{margin:0 0 6px;font:var(--w-strong) var(--fs-l)/1.3 var(--font);color:var(--ink)}
+.tk-card p{margin:0;color:var(--ink2);font-size:var(--fs-m);line-height:1.5}
+.tk-card p+p{margin-top:8px}
+.tk-card p>:is(a,span){display:block}
+.tk-hand{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
+.tk-hand label{display:flex;flex-direction:column;gap:4px;flex:1 1 220px;color:var(--ink2);font-size:var(--fs-s)}
+.tk-hand .field{width:100%;max-width:none}
+@media (max-width:900px){.tk-cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.ticket :is(.btn,.tk-chip,.tk-time .selbtn){min-height:44px}.tk-said,.tk-card,.tk-box,.tk-hand{padding:14px}.tk-then>.btn{flex:1 1 100%;margin:0;justify-content:center}}
+`;

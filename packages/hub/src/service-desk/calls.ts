@@ -87,7 +87,7 @@ export async function callsOwed(ctx: AppContext, p: Principal, desks: readonly M
       const row = callRow(t, s, calendar, desks.length > 1 && queue ? (named.get(queue.key) ?? queue.title ?? undefined) : undefined, now);
       return row ? [row] : [];
     })
-    .sort(byOwed);
+    .sort(byOwed(now));
 }
 
 /** Every phone queue the catalog shows this person, by name: what a desk may name. */

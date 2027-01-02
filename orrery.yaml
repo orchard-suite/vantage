@@ -888,6 +888,7 @@ features:
   surfaces:
     api:
     - GET /api/v1/service-desk/calls
+    - POST /api/v1/service-desk/hand
     - POST /api/v1/service-desk/take
     pages: [/desk]
 - id: desk-roster
