@@ -40,6 +40,12 @@ interface Filed {
   readonly has?: 'gus' | 'fay';
   /** What its person wrote back. */
   readonly said?: string;
+  /** What that reply said happens next: they write again in so many hours, or they wait for the customer. */
+  readonly then?: { readonly what: 'write' | 'wait'; readonly hours: number };
+  /** How many minutes ago they said it; just now when left out. */
+  readonly told?: number;
+  /** What the customer wrote back. */
+  readonly back?: string;
   /** What its person asked the customer, who has not answered. */
   readonly asks?: { readonly header: string; readonly why: string; readonly question: string };
 }
@@ -48,9 +54,11 @@ const DAY = 1440;
 const TICKETS: readonly Filed[] = [
   { by: 'bob', title: 'Price labels print half', body: 'The bottom half of every label is blank since this morning. We open at ten.', type: 'problem', high: true, ago: 105 },
   { by: 'dee', title: 'The order screen is blank', body: 'It is blank on both tills. Yesterday it worked.', type: 'problem', ago: 35 },
-  { by: 'eve', title: 'Till 3 will not open', body: 'The drawer stays shut after a sale.', type: 'problem', ago: 3 * DAY + 20, has: 'gus', said: 'I see the fault in the log. Turn the till off for a minute, then on again.' },
-  { by: 'cy', title: 'Add our new store to the portal', body: 'It opens next month. It needs its own orders page.', type: 'change', ago: DAY + 120, has: 'gus', said: 'I can do that. I will have it ready this week.' },
-  { by: 'eve', title: 'The night count runs twice', body: 'We get two counts each night since Monday.', type: 'problem', ago: DAY + 30, has: 'fay', said: 'I found the second job. I will turn it off today.' },
+  { by: 'eve', title: 'Till 3 will not open', body: 'The drawer on till 3 is stuck shut. We open at nine and it is our busiest lane.', type: 'problem', high: true, ago: 80, has: 'gus', said: 'Can you turn the till off for a full minute, then on, and tell me if the light by the key goes green?', told: 60, back: 'Did that. The light stays red.' },
+  { by: 'cy', title: 'Add our new store to the portal', body: 'It opens next month. It needs its own orders page.', type: 'change', ago: DAY + 120, has: 'gus', said: 'I can do that. I will have it ready this week.', then: { what: 'write', hours: 48 } },
+  { by: 'eve', title: 'The night count runs twice', body: 'We get two counts each night since Monday.', type: 'problem', ago: DAY + 30, has: 'fay', said: 'I found the second job. I will turn it off today.', then: { what: 'write', hours: 3 } },
+  { by: 'cy', title: 'The scale at the deli reads high', body: 'It is off by a few grams.', type: 'problem', ago: DAY * 4, has: 'gus', said: 'Press the zero key with nothing on it. Does it hold?', then: { what: 'wait', hours: 0.5 }, told: 3 * DAY },
+  { by: 'dee', title: 'The gift card page is slow', body: 'It takes a minute to open.', type: 'problem', ago: DAY, has: 'gus', said: 'Which store are you in when it is slow?', then: { what: 'wait', hours: 30 } },
   { by: 'bob', title: 'Move the returns desk to the front till', body: 'People wait in two lines now.', type: 'change', ago: 2 * DAY, has: 'gus', said: 'Yes, we can move it.', asks: { header: 'Which till takes the returns?', why: 'Two tills stand at the front.', question: 'Which till should take the returns?' } },
   { by: 'dee', title: 'A clerk cannot see the stock page', body: 'It says the page is not for them.', type: 'question', ago: 2 * DAY + 60, has: 'fay', said: 'I can open it for them.', asks: { header: 'Who is the clerk?', why: 'I open the page for one person at a time.', question: 'What is the email address of the clerk?' } },
 ];
@@ -70,7 +78,13 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
     if (f.has) {
       const who = desk[f.has];
       await call(who.headers, 'PUT', '/items', { item: key, owner: who.email });
-      await call(press(who), 'POST', `/items/${key}/notes`, { text: f.said, audience: 'public' });
+      await call(press(who), 'POST', `/items/${key}/notes`, { text: f.said, audience: 'public', ...(f.then ? { then: { what: f.then.what, at: new Date(Date.now() + f.then.hours * 3_600_000).toISOString() } } : {}) });
+      if (f.told) {
+        await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type in ('noted', 'next')", [row!.id, f.told]);
+        // A step said that long ago has run out by now.
+        if (f.then) await db.query("update item_rows set next = jsonb_set(next, '{at}', to_jsonb((now() - interval '20 minutes')::text)) where id = $1", [row!.id]);
+      }
+      if (f.back) await call(press(customers[f.by]), 'POST', `/items/${key}/notes`, { text: f.back, audience: 'public' });
       if (f.asks) await ask(t.ctx, { ...who.principal, via: 'session' }, key, f.asks.question, crypto.randomUUID(), { header: f.asks.header, why: f.asks.why, words: true });
     }
     await db.query("update item_events set at = at - $2 * interval '1 minute' where item_id = $1 and type = 'created'", [row!.id, f.ago]);

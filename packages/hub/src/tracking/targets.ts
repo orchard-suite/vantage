@@ -9,8 +9,9 @@
  * the first move the asker is told of. What the hub or an agent wrote is
  * one only when the asker says it solved it (`SOLVED_HEAD`). The resolve
  * holds for a question and a problem; a change shows its work's forecast
- * instead. The clock stands still while a question waits on the asker, and
- * while the request is closed.
+ * instead. The clock stands still while a question waits on the asker,
+ * while the team said it waits for them, until the time it set, and while
+ * the request is closed.
  */
 import type { LaneTargets, RequestNature } from '@vantage/model';
 import type { Db } from '../db/db.ts';
@@ -19,6 +20,7 @@ import { workspaceById } from '../workspace-by-id.ts';
 import { SOLVED, SOLVED_HEAD } from './hub-questions.ts';
 import { kindById, rootOf, type KindDef } from './kinds.ts';
 import { itemLanes, spaceLanes } from './lanes.ts';
+import { outsideWord } from './next-step.ts';
 import { movesStep } from './request-steps.ts';
 import { natureOf } from './request-types.ts';
 import { deskSql, writerSql } from './sql-rules.ts';
@@ -66,7 +68,7 @@ export interface RequestTargets {
   readonly nature: RequestNature;
   readonly type: string | null;
   readonly closed: boolean;
-  /** A question waits on the asker. */
+  /** It waits on the asker: a question stands to them, or the team said it waits for them. */
   readonly onAsker: boolean;
   readonly targets: readonly Target[];
   /** The hours of one working day here, so a time reads in days. */
@@ -86,7 +88,7 @@ interface Course {
   readonly onAsker: boolean;
 }
 
-function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[]): Course {
+function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[], now: number): Course {
   const gone = new Set(events.flatMap((e) => (e.data.type === 'note-retracted' ? [e.data.note] : [])));
   /** Notes a person on the team wrote and never took back, by position. */
   const words = new Set<number>();
@@ -96,13 +98,25 @@ function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[])
   let cls: ItemState['class'] | undefined;
   let closed: Course['closed'];
   let answered: number | undefined;
+  /** When the team asks the asker again, while it waits for them. */
+  let wait: number | undefined;
+  /** Runs the clock again from the moment a wait ran out. */
+  const waited = (at: number): void => {
+    if (wait === undefined || wait > at) return;
+    if (cls !== undefined && !closed && !asking.size) ran.push({ from: wait });
+    wait = undefined;
+  };
   for (const e of events) {
     const d = e.data;
+    waited(e.at);
+    if (d.type === 'next') wait = d.step.what === 'wait' ? Date.parse(d.step.at) : undefined;
+    else if (outsideWord({ askerId, askers: [] }, e)) wait = undefined;
     // Sent on to another space, it is a new request there: that team's time starts when it gets it.
     if (d.type === 'rekinded' && d.workspaceId) {
       ran.length = 0;
       words.clear();
       asking.clear();
+      wait = undefined;
       answered = undefined;
     }
     const teamsWord = e.actorKind === 'person' && e.team && e.actorId !== askerId;
@@ -123,17 +137,19 @@ function courseOf(def: KindDef, askerId: string, events: readonly TargetEvent[])
     if ('class' in d && d.class) {
       const over = d.class === 'done' || d.class === 'parked';
       if (over && !closed) closed = { at: e.at, byAsker: e.actorId === askerId };
+      if (over) wait = undefined;
       if (!over) closed = undefined;
       if (d.class === 'done') asking.clear();
       cls = d.class;
     }
     if (answers) answered ??= e.at;
-    const runs = cls !== undefined && !closed && !asking.size;
+    const runs = cls !== undefined && !closed && !asking.size && wait === undefined;
     const last = ran.at(-1);
     if (runs && (!last || last.to !== undefined)) ran.push({ from: e.at });
     else if (!runs && last && last.to === undefined) last.to = e.at;
   }
-  return { ran, ...(answered !== undefined ? { answered } : {}), ...(closed ? { closed } : {}), onAsker: asking.size > 0 && !closed };
+  waited(now);
+  return { ran, ...(answered !== undefined ? { answered } : {}), ...(closed ? { closed } : {}), onAsker: (asking.size > 0 || wait !== undefined) && !closed };
 }
 
 /** One target on a request's course, at `now`; none when the asker closed the request before it was owed. */
@@ -164,7 +180,7 @@ function targetOn(what: TargetName, hours: number, c: Course, cal: WorkCalendar,
 /** A request's targets, from its log: the one function that says what a target is. */
 export function targetsOf(input: { readonly def: KindDef; readonly askerId: string; readonly type: unknown; readonly lane: string; readonly promised: LaneTargets; readonly events: readonly TargetEvent[]; readonly calendar: WorkCalendar; readonly now: number }): RequestTargets {
   const nature = natureOf(input.def, input.type);
-  const c = courseOf(input.def, input.askerId, input.events);
+  const c = courseOf(input.def, input.askerId, input.events, input.now);
   const at = (what: TargetName, hours: number | undefined): Target[] => {
     const t = hours === undefined ? undefined : targetOn(what, hours, c, input.calendar, input.now);
     return t ? [t] : [];
@@ -181,7 +197,7 @@ export function targetsOf(input: { readonly def: KindDef; readonly askerId: stri
 }
 
 /** The events a target reads. */
-const READS = ['created', 'moved', 'mirrored', 'restated', 'rekinded', 'noted', 'note-retracted', 'note-audience', 'asked', 'answered', 'withdrawn'];
+const READS = ['created', 'moved', 'mirrored', 'restated', 'rekinded', 'noted', 'note-retracted', 'note-audience', 'asked', 'answered', 'withdrawn', 'next'];
 
 interface Asked {
   readonly id: string;

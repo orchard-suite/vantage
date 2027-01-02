@@ -7,10 +7,11 @@ import type { JoinedEvent } from './asker-shape.ts';
 import { sharesText } from './shares.ts';
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
+import type { NextStep } from './next-step.ts';
 import { STEP_FOUND, stepOfCheck } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import type { Grade } from './grade.ts';
-import { clockOf } from '../day.ts';
+import { clockOf, whenText } from '../day.ts';
 import { plainText } from '../decisions/lead.ts';
 import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
@@ -54,6 +55,9 @@ export const DONE: Readonly<Record<Grade, string>> = { proven: 'confirmed it is 
 
 /** How a person's act on an agent's try reads. */
 export const RUN_ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', refine: 'changed and retried', withdraw: 'withdrawn' };
+
+/** What someone said they do next on a ticket, and by when. */
+export const nextText = (s: NextStep): string => (s.what === 'write' ? `said they write again by ${whenText(s.at)}` : `waits for the one who asked until ${whenText(s.at)}`);
 
 /** What opening a request, or making it private again, says it did (VAN-3155). */
 export const openedText = (open: boolean): string => (open ? 'opened it to everyone who may file here' : 'made it private');
@@ -136,6 +140,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `opened note ${d.note} again`;
     case 'note-audience':
       return d.audience === 'public' ? `made note ${d.note} public` : `kept note ${d.note} for the team`;
+    case 'next':
+      return nextText(d.step);
     case 'opened':
       return openedText(d.open);
     case 'joined':

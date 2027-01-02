@@ -13,6 +13,7 @@ import type { KindDef } from './kinds.ts';
 import { itemLanes } from './lanes.ts';
 import { natureOf } from './request-types.ts';
 import { isRequest } from './risk.ts';
+import { WAITS_SQL } from './next-step.ts';
 import type { ItemState } from './state.ts';
 import { nearest, requestTargets, TARGET_WORDS, type Target, type TargetName } from './targets.ts';
 
@@ -51,12 +52,12 @@ async function workForecasts(db: Db, orgId: string, ids: readonly string[]): Pro
   return out;
 }
 
-/** Which of these requests wait on their asker: a question stands to them, other than the hub's own of whether it is solved. */
+/** Which of these requests wait on their asker: a question stands to them, other than the hub's own of whether it is solved, or their team said it waits for them. */
 export async function onTheirAsker(db: Db, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const rows = await db.query<{ id: string }>(
-    `select i.id from item_rows i where i.id = any($1::text[]) and exists (select 1 from jsonb_array_elements(i.questions) q cross join jsonb_array_elements(q -> 'to') o
-        where o ->> 'kind' = 'user' and o ->> 'id' = i.asker_id and not (q ->> 'by' is null and coalesce(q ->> 'header', '') = $2))`,
+    `select i.id from item_rows i where i.id = any($1::text[]) and (${WAITS_SQL} or exists (select 1 from jsonb_array_elements(i.questions) q cross join jsonb_array_elements(q -> 'to') o
+        where o ->> 'kind' = 'user' and o ->> 'id' = i.asker_id and not (q ->> 'by' is null and coalesce(q ->> 'header', '') = $2)))`,
     [[...ids], SOLVED_HEAD],
   );
   return new Set(rows.map((r) => r.id));
@@ -109,7 +110,7 @@ export interface TargetLine {
 const lineOf = (t: Target, dayHours: number): TargetLine => ({
   what: t.what,
   state: t.state,
-  text: t.ended === undefined ? `${leftText(t, dayHours)}${t.state === 'waiting' ? ', stopped while a question waits on its asker' : ''}` : t.state === 'met' ? 'Met' : `Missed by ${workingText(-t.left, dayHours)}`,
+  text: t.ended === undefined ? `${leftText(t, dayHours)}${t.state === 'waiting' ? ', stopped while it waits on its asker' : ''}` : t.state === 'met' ? 'Met' : `Missed by ${workingText(-t.left, dayHours)}`,
   ...(t.state === 'missed' ? { late: true as const } : {}),
 });
 

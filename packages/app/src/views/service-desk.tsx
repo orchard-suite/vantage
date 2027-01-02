@@ -26,8 +26,8 @@ const MINUTE = 60_000;
 const CUT_WORD: Readonly<Record<Cut, string>> = { mine: "Mine and nobody's", everyone: 'Everyone', waiting: 'Waiting on others' };
 const NONE: Readonly<Record<Cut, string>> = { mine: 'Nothing needs you now.', everyone: 'Nothing needs the desk now.', waiting: 'Nothing waits on anyone else.' };
 
-/** The hub's time now, and the page read again each minute while someone looks. */
-function useMinute(at: string): number {
+/** The hub's time now, as a page of the desk counts from it, and the page read again each minute while someone looks. */
+export function useMinute(at: string): number {
   const client = useQueryClient();
   const read = useMemo(() => ({ hub: Date.parse(at), here: performance.now() }), [at]);
   const [here, setHere] = useState(read.here);
@@ -45,12 +45,15 @@ function useMinute(at: string): number {
 function saysOf(r: DeskRow, now: number): string {
   const who = r.who ? nameOf(r.who) : undefined;
   const parts = r.kind === 'call' ? [rowTime(r.since, dayOf(now))] : r.waits ? [`Waits on ${who ?? 'the one who asked'}`] : [who];
-  return [...parts, r.desk, r.priority].filter(Boolean).map((s) => `${s}.`).concat(r.says ?? []).join(' ');
+  // A name the sentence after it starts with is said once.
+  const once = !r.waits && who && r.says?.startsWith(`${who.split(' ')[0]!} `) ? [] : parts;
+  return [...once, r.desk, r.priority].filter(Boolean).map((s) => `${s}.`).concat(r.says ?? []).join(' ');
 }
 
 const ownerOf = (r: DeskRow): string => (r.mine ? 'You' : r.owner ? nameOf(r.owner) : 'Nobody');
 
-function Due({ r, dayHours, now }: { readonly r: DeskRow; readonly dayHours: number; readonly now: number }) {
+/** A row's time, as a pill. */
+export function Due({ r, dayHours, now }: { readonly r: DeskRow; readonly dayHours: number; readonly now: number }) {
   const t = timeOf(r, dayHours, now);
   return <span className={`qd-due ${t.tone}`}>{t.text}</span>;
 }
@@ -161,7 +164,7 @@ export function ServiceDeskView({ view: m }: { readonly view: ViewOf<'service-de
   const [cut, setCut] = useState<Cut>('mine');
   const [busy, setBusy] = useState(false);
   const calls = useQuery({ queryKey: ['desk-calls'], queryFn: ({ signal }) => get<{ calls: readonly DeskRow[] }>('/api/v1/service-desk/calls', signal), enabled: m.calls === true, refetchInterval: MINUTE, retry: false });
-  const rows = [...m.tickets, ...(calls.data?.calls ?? [])].sort(byOwed);
+  const rows = [...m.tickets, ...(calls.data?.calls ?? [])].sort(byOwed(now));
   const count = (c: Cut): number => rows.filter((r) => inCut(r, c)).length;
   const shown = rows.filter((r) => inCut(r, cut));
   const next = rows.find((r) => inCut(r, 'mine'));

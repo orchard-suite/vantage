@@ -127,6 +127,8 @@ import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { desksOf, works } from '../service-desk/roster.ts';
+import { ticketPage } from './ticket-page.ts';
+import { nameOf } from './people.ts';
 import { DESK_PAGE } from './service-desk-page.ts';
 
 /** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
@@ -291,6 +293,9 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       const staked = f.caller.stakes && ws ? { label: f.caller.stakes, href: `/w/${encodeURIComponent(ws.slug)}` } : undefined;
       return sendPage(ctx, c, { title: `${ask.key} ${ask.title}`, place: staked ? { kind: 'workspace', slug: ws!.slug } : { kind: 'other' }, crumbs: [...(staked ? [staked] : []), { label: f.kind.name }, { label: ask.key }], view: { kind: 'asked', ask } });
     }
+    // Who works its desk opens a ticket on its talk (VAN-5108); the item's own page is `?all=1`.
+    const ticket = ws && c.req.query('all') === undefined ? await ticketPage(ctx, p, f, ws) : undefined;
+    if (ticket) return sendPage(ctx, c, { title: ticket.title, place: { kind: 'service-desk' }, crumbs: [{ label: 'Desk', href: DESK_PAGE }, { label: nameOf(ticket.row.who ?? ticket.key) }], view: { kind: 'ticket', ...ticket } });
     // A plan opens on its work (VAN-3211); its item page, with its history and its fields, is `?as=item`.
     if (isPlan(f.kind.definition) && c.req.query('as') !== 'item') {
       const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);

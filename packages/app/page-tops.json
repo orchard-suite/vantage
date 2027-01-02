@@ -104,6 +104,21 @@
       }
     },
     {
+      "path": "/w/shop-support/work/SUP-3",
+      "on": "gus",
+      "view": "ticket",
+      "for": "what was said on the ticket, and the box that answers it",
+      "at": ".tk-talk",
+      "wide": {
+        "above": 1,
+        "starts": "ev eve the"
+      },
+      "phone": {
+        "above": 2,
+        "starts": "ev eve the"
+      }
+    },
+    {
       "path": "/orchestrate",
       "view": "map",
       "for": "the plan at work",

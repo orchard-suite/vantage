@@ -34,6 +34,7 @@ export const GUIDE_PAGES: Names = {
   asked: 'requests',
   stakeholder: 'requests',
   'service-desk': 'work-the-desk',
+  ticket: 'work-the-desk',
   'your-requests': 'requests',
   parts: 'items',
   work: 'lists',
