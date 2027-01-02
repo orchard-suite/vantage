@@ -1,7 +1,7 @@
 /**
  * The preview hub's call queues (VAN-3157): a stand-in for the catalog's
- * calls, stores, their people, their screens, and their tickets, so Ada's
- * day has a Calls lane with every way a call can go. Ada answers the
+ * calls, stores, their people, their screens, their tickets, and their mail
+ * to the support desk, so Ada's day has a Calls lane with every way a call can go. Ada answers the
  * Payments and Orders lines and runs them, and runs the Web and Returns
  * lines too: the Web line had half an hour when its calls rang no one, and
  * the Returns line had no call today. Naming a caller keeps the answer
@@ -14,7 +14,7 @@ const CATALOG = 'https://catalog.example.com';
 /** Ada, as the catalog knows her. */
 const ME = 'ada@example.com';
 
-/** The setting the preview's hub reads its calls by. */
+/** The settings the preview's hub reads its calls and its customer mail by. */
 export const CALLS_ENV = {
   DAY_CALLS: JSON.stringify({
     call: 'queue_call',
@@ -28,6 +28,7 @@ export const CALLS_ENV = {
       { label: 'Open ticket', icon: 'flag', title: 'summary', kind: 'ticket', filter: { and: [{ relation: 'store', target: '{customer}' }, { field: 'status', op: 'neq', value: 'done' }] }, at: 'created_at' },
     ],
   }),
+  DESK_MAIL: JSON.stringify({ mail: 'customer_mail', customer: { kind: 'store', relation: 'store' }, contact: 'contact' }),
 } as const;
 
 const T0 = Date.now();
@@ -111,7 +112,18 @@ const callOf = (c: Made, i: number): Thing => {
   };
 };
 
+/** Mail a store sent to one person of the support desk, and nobody answered yet (VAN-3224). */
+const mail = (key: string, min: number, to: string, from: string, of: string, subject: string): Thing => ({
+  blueprint: 'customer_mail',
+  key,
+  title: subject,
+  fields: { message_id: `<${key}@${of}.example>`, received_at: at(min), direction: 'inbound', sender: `${from.toLowerCase()}@${of}.example`, outside: [`${from.toLowerCase()}@${of}.example`], mailboxes: [`${to}@example.com`], subject },
+  relations: { store: [store(of)], contact: [ref('store_contact', `${from.toLowerCase()}-${of}`, `${from} Sample`)] },
+});
+
 const THINGS: Thing[] = [
+  mail('mail-1', -36, 'gus', 'Dee', 'umbrella', 'Card reader shows an error'),
+  mail('mail-2', -95, 'fay', 'Sam', 'acme', 'RE: Two counts each night'),
   ...QUEUES,
   ...CALLS.map(callOf),
   ...Object.keys(STORES).map((k): Thing => ({ blueprint: 'store', key: k, title: STORES[k]!, fields: { phones: [NUMBERS[k]], shared_phones: k === 'hooli-south' ? [HOOLI] : [] }, relations: {} })),

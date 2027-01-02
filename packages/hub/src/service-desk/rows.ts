@@ -18,9 +18,9 @@ export interface Owed {
 }
 
 export interface DeskRow {
-  /** A ticket by its item's id; a call as `call:<key>`. */
+  /** A ticket by its item's id; a call as `call:<key>`, and a mail as `mail:<key>`. */
   readonly id: string;
-  readonly kind: 'ticket' | 'call';
+  readonly kind: 'ticket' | 'call' | 'mail';
   readonly title: string;
   /** A ticket's key. */
   readonly key?: string;
@@ -30,6 +30,8 @@ export interface DeskRow {
   readonly number?: string;
   /** Who asked, as the hub names them. */
   readonly who?: string;
+  /** Who wrote a mail, and from where: Dee at Ember. */
+  readonly from?: string;
   readonly priority?: string;
   /** What else a row says of itself, in whole sentences. */
   readonly says?: string;

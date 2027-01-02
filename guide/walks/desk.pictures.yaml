@@ -10,6 +10,13 @@ pictures:
     crop: {height: 660}
     marks: [{before: 'css a:has-text("New ticket")'}, {after: 'css .qd-cuts button >> nth=2'}, {after: 'css button:has-text("Take the next one")'}, {before: 'css .qd-who >> nth=0'}]
     headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
+  - name: desk-mail
+    at: /desk
+    size: {width: 1300, height: 1100}
+    of: 'css .qd-list li:has(.qd-acts)'
+    pad: 14
+    marks: [{corner: 'css .qd-list li:has(.qd-acts) .qd-ic'}, {corner: 'css .qd-acts > .btn'}, {corner: 'css .qd-acts .select'}]
+    headers: {x-forwarded-user: gus, x-forwarded-email: gus@example.com, cookie: vt_pass=1}
   - name: desk-phone
     at: /desk
     size: {width: 390, height: 780}

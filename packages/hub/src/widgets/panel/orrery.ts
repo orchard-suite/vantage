@@ -10,6 +10,7 @@ import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
 import { catalogAsk, type CatalogAsk } from '../../catalog/setting.ts';
 import { catalogCall } from '../../catalog/ask.ts';
+import { HttpError } from '../../http.ts';
 import { personOf } from '../../standards/steward.ts';
 import { RANGE_MS, type Range } from '../../dashboards/range.ts';
 import type { Frame, FrameColumn, Money } from './frame.ts';
@@ -65,6 +66,16 @@ export async function readerFor(ctx: AppContext, p: Principal, waitMs: number = 
     call: (method, path, body) => catalogCall(ctx, p.orgId, setting, method, `${path}${path.includes('?') ? '&' : '?'}${as}`, body, waitMs),
     page: (path) => (setting.web ? `${setting.web}${path}` : undefined),
   };
+}
+
+/** What the catalog refuses a person is nothing to them; a catalog that fails says so. */
+export async function asThey<T>(read: () => Promise<T>, none: T): Promise<T> {
+  try {
+    return await read();
+  } catch (err) {
+    if (err instanceof HttpError && err.status < 500) return none;
+    throw err;
+  }
 }
 
 export const entityPage = (r: Reader, blueprint: string, key: string): string | undefined => r.page(`/entities/${encodeURIComponent(blueprint)}/${encodeURIComponent(key)}`);

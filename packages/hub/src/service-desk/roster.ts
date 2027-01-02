@@ -108,6 +108,26 @@ export async function deskPeople(db: Db, workspaceId: string): Promise<DeskPerso
   );
 }
 
+/** Someone who works or runs a desk, by every address of theirs. */
+export interface Staff {
+  readonly id: string;
+  readonly addresses: readonly string[];
+  /** The desks they work or run, by space. */
+  readonly desks: readonly string[];
+}
+
+/** Everyone who works or runs these desks, themselves or through a team. */
+export async function staffOf(db: Db, workspaceIds: readonly string[]): Promise<readonly Staff[]> {
+  return db.query<Staff>(
+    `with s as (
+       select d.workspace_id, d.subject_id as id from desk_people d where d.workspace_id = any($1::text[]) and d.standing <> 'reader' and d.subject_kind = 'user'
+       union select d.workspace_id, m.user_id from desk_people d join team_members m on m.team_id = d.subject_id where d.workspace_id = any($1::text[]) and d.standing <> 'reader' and d.subject_kind = 'team')
+     select u.id, array_agg(distinct s.workspace_id) as desks, coalesce((select array_agg(a.address order by a.learned_at, a.address) from person_addresses a where a.user_id = u.id and a.address like '%@%' and a.address not like '%:%'), '{}') as addresses
+       from s join users u on u.id = s.id and u.disabled_at is null group by u.id order by u.id`,
+    [[...workspaceIds]],
+  );
+}
+
 /** Names who works, runs, and reads a space's desk, or takes them off: its owner or a Platform admin only. Someone named again moves to the new standing. */
 export async function setDesk(ctx: AppContext, p: Principal, by: string, slug: string, input: DeskChange): Promise<{ readonly slug: string; readonly people: readonly DeskPerson[] }> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });

@@ -35,6 +35,7 @@ import { namesIn } from '../auth/address.ts';
 import { currentCaller } from '../audit.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { asEvent, type NoticeAsk } from './ask.ts';
+import { mailOf } from '../tracking/space-mail.ts';
 import { mintReply, takesAnswers, type Replies } from './reply-token.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -211,6 +212,8 @@ export interface NotificationRow {
 
 interface WorkspaceNotifying {
   readonly slug: string;
+  /** Where the space takes mail, so what its notices are answered at is its own. */
+  readonly mail?: string;
   readonly settings: NotificationSettings;
 }
 
@@ -219,7 +222,8 @@ async function workspaceNotifying(ctx: AppContext, workspaceId: string | null): 
   const row = await workspaceById(ctx.db, workspaceId);
   const parsed = NotificationSettingsSchema.safeParse(row?.settings['notifications'] ?? {});
   if (!parsed.success) ctx.log.warn('notify.settings.invalid', { workspaceId, issues: parsed.error.issues.length });
-  return { slug: row?.slug ?? '', settings: parsed.success ? parsed.data : {} };
+  const mail = mailOf(ctx, row?.settings);
+  return { slug: row?.slug ?? '', ...(mail ? { mail } : {}), settings: parsed.success ? parsed.data : {} };
 }
 
 /** Dispatch's event kind for a notification: vantage.drift, vantage.item.overdue. */
@@ -231,7 +235,7 @@ const DISPATCH_TIMEOUT_MS = 10_000;
 export const postEvent = (ctx: AppContext, event: Record<string, unknown>): Promise<Response> => ctx.fetch(`${ctx.config.DISPATCH_URL}/v1/events`, { method: 'POST', headers: { authorization: `Bearer ${ctx.config.DISPATCH_TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS) });
 
 /** One event to Dispatch; a refusal or failure is the delivery's outcome, never thrown. */
-async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notification, workspace: string, to: readonly Target[]): Promise<Delivery> {
+async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notification, { slug: workspace, mail: address }: WorkspaceNotifying, to: readonly Target[], outside = false): Promise<Delivery> {
   const { DISPATCH_URL: base, DISPATCH_TOKEN: token } = ctx.config;
   if (!base || !token) return { channel: 'dispatch', ok: false, detail: 'no Dispatch configured' };
   // A notice names people by address; the message a person reads names them as they go by.
@@ -246,13 +250,14 @@ async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notificatio
     title: said(n.title),
     text: said(n.body),
     severity: WARNING.includes(n.kind) ? 'warning' : 'info',
-    ...(n.link ? { links: [...(n.says ?? []), { title: 'Open in Vantage', url: n.link }, ...(n.unfollow ? [{ title: 'Stop hearing about this request', url: n.unfollow }] : [])] } : {}),
+    // Someone outside opens nothing of the hub: they answer by mail, or by a link that needs no sign-in.
+    ...(outside ? (n.says?.length ? { links: n.says } : {}) : n.link ? { links: [...(n.says ?? []), { title: 'Open in Vantage', url: n.link }, ...(n.unfollow ? [{ title: 'Stop hearing about this request', url: n.unfollow }] : [])] } : {}),
     labels: { ...(workspace ? { workspace } : {}), ...(n.item ? { item: n.item } : {}), ...(n.bundle ? { bundle: n.bundle } : {}) },
     ...(to.length > 0 ? { to } : {}),
   };
   try {
-    const reply = n.replies && takesAnswers(ctx.config) ? { reply: { token: await mintReply(ctx.db, id, n.replies) } } : {};
-    const whole = { ...plain, ...(n.ask ? asEvent(n.title, n.ask, said) : {}), ...reply };
+    const reply = n.replies && takesAnswers(ctx.config) ? { reply: { token: await mintReply(ctx.db, id, n.replies), ...(address ? { address } : {}) } } : {};
+    const whole = { ...plain, ...(n.ask ? asEvent(n.title, outside ? { ...n.ask, acts: [] } : n.ask, said) : {}), ...reply };
     let res = await postEvent(ctx, whole);
     // A Dispatch that cannot draw the question, or take an answer, still brings its news: the link opens its card.
     if ((n.ask || 'reply' in whole) && res.status === 400) {
@@ -308,7 +313,7 @@ export async function notify(ctx: AppContext, n: WorkspaceNotification): Promise
   const id = randomId();
   const text = n.link ? `${n.body}\n\n${n.link}` : n.body;
   await ctx.db.query('insert into notifications (id, org_id, workspace_id, kind, title, body) values ($1, $2, $3, $4, $5, $6)', [id, n.orgId, n.workspaceId, n.kind, n.title, text]);
-  if (send) await record(ctx, id, await dispatch(ctx, log, id, n, ws.slug, to));
+  if (send) await record(ctx, id, await dispatch(ctx, log, id, n, ws, to));
   log.info('notify.end', { id, sent: send });
   return (await maybe<NotificationRow>(ctx.db, `select ${COLUMNS} from notifications where id = $1`, [id]))!;
 }
@@ -342,7 +347,7 @@ export interface PersonNotified {
 export async function notifyPerson(ctx: AppContext, n: PersonNotification): Promise<PersonNotified> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind, userId: n.userId });
   // A pending person (VAN-3024) has not signed in, so the hub does not write to them yet, save of a request they follow (VAN-3155).
-  const person = await maybe<{ email: string | null; notify: ChannelPicks | null }>(ctx.db, 'select email, notify from users where id = $1 and disabled_at is null and (pending_since is null or $2)', [n.userId, n.invite === true || n.answers === true || n.unfollow !== undefined]);
+  const person = await maybe<{ email: string | null; notify: ChannelPicks | null; outside: boolean }>(ctx.db, 'select email, notify, outside from users where id = $1 and disabled_at is null and (pending_since is null or $2)', [n.userId, n.invite === true || n.answers === true || n.unfollow !== undefined]);
   const picked = !person ? 'off' : n.answers ? 'email' : channelOf(person.notify, n.kind);
   if (!person || picked === 'off') {
     log.info('notify.person.skipped', { reason: person ? 'kind turned off' : 'no such person, or not signed in yet' });
@@ -370,7 +375,7 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
   log.info('notify.person', { id, channel, ...(job ? { job, picked } : {}), send: Boolean(address), wanted, hasAddress: Boolean(person.email) });
   const row = (await maybe<NotificationRow>(ctx.db, `select ${COLUMNS} from notifications where id = $1`, [id]))!;
   const delivery = address
-    ? dispatch(ctx, log, id, n, ws.slug, [{ person: address }])
+    ? dispatch(ctx, log, id, n, ws, [{ person: address }], person.outside)
         .then(async (d) => {
           await record(ctx, id, d);
           if (n.kind === 'request') ctx.metrics.requestNotices.add(1, { outcome: d.ok ? 'sent' : 'failed' });

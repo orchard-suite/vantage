@@ -46,12 +46,12 @@ import { noteOn } from '../tracking/attach-write.ts';
 import { isSolvedAsk, NOT_SOLVED, SOLVED } from '../tracking/hub-questions.ts';
 import { jobKindOf } from '../tracking/kinds.ts';
 import { UNRETRACTED } from '../tracking/note-sql.ts';
-import { itemOfMail, keepMail, noteFromThread } from '../tracking/mail-thread.ts';
+import { itemOfMail, keepMail, mailTitle, noteFromThread } from '../tracking/mail-thread.ts';
 import { noteFromMail } from '../tracking/note-mail.ts';
 import { note } from '../tracking/note-write.ts';
 import { answerQuestion, mayAnswer } from '../tracking/questions.ts';
 import { spaceByMail } from '../tracking/space-mail.ts';
-import { NOTE_MAX, TITLE_MAX } from '../tracking/state.ts';
+import { NOTE_MAX } from '../tracking/state.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
 import { holdAnswered, holdFiles, SENT_FILE_MAX, type OnNote } from './sent-files.ts';
 import { sweeper } from './swept.ts';
@@ -130,7 +130,7 @@ async function fromOutside(ctx: AppContext, app: Principal, client: string, even
   if (from !== m.address && (!holder || holder.userId !== held.get(m.address)?.userId)) return { event: 'dropped', reason: 'not-theirs' };
   if (holder?.disabled) return { event: 'dropped', reason: 'stranger' };
   if (!m.open) throw new HttpError(410, 'this note takes no answer any more: the request it was about is gone');
-  const words = await wordsOf(d, NOTE_MAX);
+  const words = await keptWords(d, NOTE_MAX);
   if (!words.text) return { event: 'dropped', reason: 'empty' };
   const person = holder && (await personPrincipal(ctx.db, holder.userId));
   const answer = await noteFromMail(ctx, person ?? app, m, from, words.text, keyOf(event));
@@ -145,7 +145,7 @@ async function noteBy(ctx: AppContext, orgId: string, event: Event, team: boolea
 }
 
 /** The words to keep of what was sent, swept, no longer than `max`; the whole of longer ones goes along as a file. */
-async function wordsOf(d: SentData, max: number): Promise<{ readonly text: string; readonly whole?: Uint8Array; readonly sweep: ReturnType<typeof sweeper> }> {
+export async function keptWords(d: { readonly text: string; readonly files: readonly { readonly name: string }[] }, max: number): Promise<{ readonly text: string; readonly whole?: Uint8Array; readonly sweep: ReturnType<typeof sweeper> }> {
   const sweep = sweeper();
   const words = sweep.take(d.text.trim());
   const text = words || (d.files.length ? `Sent ${d.files.length === 1 ? 'a file' : `${d.files.length} files`}, with no words.` : '');
@@ -156,7 +156,7 @@ async function wordsOf(d: SentData, max: number): Promise<{ readonly text: strin
 }
 
 /** The steps after the words are in, each done once for an event: what was cut out of them is said on the item, and its files wait for their sweep. */
-async function rest(ctx: AppContext, app: Principal, client: string, event: Event, item: string, sender: Principal | undefined, d: SentData, words: Awaited<ReturnType<typeof wordsOf>>, on?: OnNote): Promise<void> {
+async function rest(ctx: AppContext, app: Principal, client: string, event: Event, item: string, sender: Principal | undefined, d: SentData, words: Awaited<ReturnType<typeof keptWords>>, on?: OnNote): Promise<void> {
   const sent = `${event.source}\n${event.id}`;
   const cut = words.sweep.cut();
   if (cut.count) await noteOn(ctx, app, item, { type: 'masked', count: cut.count, kinds: cut.kinds }, `swept:${await sha256(sent)}`);
@@ -199,7 +199,7 @@ async function reply(ctx: AppContext, app: Principal, client: string, event: Eve
   const theirs = at.person === sender.userId;
   const f = theirs ? at.f : await readable(ctx, sender, at.f.item.id);
   if (!f || !(theirs || writesOn(f))) return { event: 'dropped', reason: 'not-theirs' };
-  const words = await wordsOf(d, NOTE_MAX);
+  const words = await keptWords(d, NOTE_MAX);
   if (!words.text) return { event: 'dropped', reason: 'empty' };
   const answer = (await asAnswer(ctx, sender, f, at.question, words.text, keyOf(event))) ?? (await asNote(ctx, sender, f, at.note, theirs, words.text, keyOf(event)));
   await rest(ctx, app, client, event, f.item.id, sender, d, words, await noteBy(ctx, app.orgId, event, staysWithTeam(f, sender, at.note)));
@@ -240,26 +240,28 @@ async function asNote(ctx: AppContext, sender: Principal, f: Found, on: { readon
   return note(ctx, sender, f.item.key, text, key, input);
 }
 
-/** A mail's subject as a request's title: with no Re: or Fwd: before it, and where it has none, how its words start. */
-function titleOf(subject: string, text: string): string {
-  const bare = subject.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, '').replace(/\s+/g, ' ').trim();
-  const title = bare || (text.split('\n').find((l) => l.trim()) ?? '').trim();
-  return title.length <= TITLE_MAX ? title : `${title.slice(0, TITLE_MAX - 1).trimEnd()}…`;
-}
-
 /** The longest words a request filed from a mail starts with: what an app may send. */
-const BODY_MAX = 20_000;
+export const BODY_MAX = 20_000;
+
+/** What someone on a request's mail thread wrote, as a public note of theirs, whether they read the request or not. */
+export async function theirNote(ctx: AppContext, sender: Principal, item: string, text: string, key: string): Promise<WriteAnswer> {
+  const f = await readable(ctx, sender, item);
+  return f ? note(ctx, sender, f.item.key, text, key, { audience: 'public', replied: true }) : noteFromThread(ctx, sender, item, text, key);
+}
 
 /** Mail on the thread of a request the hub holds: its new words, as its sender's public note. */
 async function onThread(ctx: AppContext, app: Principal, client: string, event: Event, d: z.infer<typeof MailData>, sender: Principal, item: string): Promise<AnswerTaken> {
-  const words = await wordsOf(d, NOTE_MAX);
+  const words = await keptWords(d, NOTE_MAX);
   if (!words.text) return { event: 'dropped', reason: 'empty' };
-  const f = await readable(ctx, sender, item);
-  const answer = f ? await note(ctx, sender, f.item.key, words.text, keyOf(event), { audience: 'public', replied: true }) : await noteFromThread(ctx, sender, item, words.text, keyOf(event));
+  const answer = await theirNote(ctx, sender, item, words.text, keyOf(event));
   await rest(ctx, app, client, event, item, sender, d, words);
   if (d.thread?.id) await keepMail(ctx.db, app.orgId, item, d.thread.id);
   return { event: 'taken', key: answer.key };
 }
+
+/** Someone outside the organization, and whether this space holds a request of theirs already; undefined for one of its people. */
+const customerOf = (ctx: AppContext, workspaceId: string, userId: string): Promise<{ readonly known: boolean } | undefined> =>
+  maybe<{ known: boolean }>(ctx.db, 'select exists (select 1 from items i where i.workspace_id = $1 and i.asker_id = u.id) as known from users u where u.id = $2 and u.outside', [workspaceId, userId]);
 
 async function mail(ctx: AppContext, app: Principal, client: string, event: Event, d: z.infer<typeof MailData>, sender: Principal): Promise<AnswerTaken> {
   const on = await itemOfMail(ctx.db, app.orgId, d.thread?.answers ?? []);
@@ -267,16 +269,19 @@ async function mail(ctx: AppContext, app: Principal, client: string, event: Even
   const ws = await spaceByMail(ctx.db, app.orgId, d.address);
   const kind = ws && (await jobKindOf(ctx.db, app.orgId, { slug: ws.slug }, 'request'));
   if (!ws || !kind) throw new HttpError(409, `no space takes requests by mail at ${d.address}`);
-  const words = await wordsOf(d, BODY_MAX);
-  const title = titleOf(words.sweep.take(d.subject ?? ''), words.text);
+  const words = await keptWords(d, BODY_MAX);
+  const title = mailTitle(words.sweep.take(d.subject ?? ''), words.text);
   if (!title) return { event: 'dropped', reason: 'empty' };
   const space = (await maybe<Space & { readonly name: string }>(ctx.db, 'select id, org_id, kind, owner_user_id, name from workspaces where id = $1', [ws.id]))!;
-  if (!(await filesInto(ctx.db, space, sender.userId, sender.teamIds))) {
+  const customer = await customerOf(ctx, ws.id, sender.userId);
+  // A customer asks again where a desk took their mail before, whoever else may file there, and nowhere else: they are told of no space they cannot ask for.
+  if (customer && !customer.known) return { event: 'dropped', reason: 'may-not-file' };
+  if (!customer && !(await filesInto(ctx.db, space, sender.userId, sender.teamIds))) {
     await notifyPerson(ctx, { orgId: app.orgId, workspaceId: null, userId: sender.userId, kind: 'request', title: `Your request to ${space.name} was not filed`, body: `You sent "${title}" to ${d.address}. ${space.name} takes requests only from its members and the people it names. Ask ${await whomToAsk(ctx.db, space)} to add you, then send it again.`, once: `mail-refused:${keyOf(event)}`, answers: true });
     return { event: 'dropped', reason: 'may-not-file' };
   }
   const key = keyOf(event);
-  const answer = await put(ctx, sender, { kind: kind.address, title, copied: true, body: words.text, mailed: true }, key);
+  const answer = await put(ctx, sender, { kind: kind.address, title, copied: true, body: words.text, mailed: true, ...(customer ? { customer: {}, for: d.from } : {}) }, key);
   const item = await maybe<{ item_id: string }>(ctx.db, 'select item_id from item_event_keys where org_id = $1 and key = $2', [app.orgId, key]);
   if (item) {
     await rest(ctx, app, client, event, item.item_id, sender, d, words);

@@ -37,7 +37,7 @@ export interface HeldPerson {
 }
 
 export interface People {
-  /** Everybody, once each: what a page that lists or counts people reads. */
+  /** Everybody of the organization, once each: what a page that lists or counts people reads. A customer known by their mail alone is in `byId` and not here. */
   readonly everyone: readonly HeldPerson[];
   /** Who an id names. A placeholder's id, once its person came, names that person, so what was written under it reads as them. */
   readonly byId: ReadonlyMap<string, HeldPerson>;
@@ -50,14 +50,15 @@ export interface People {
 export function people(db: Db, orgId: string): Promise<People> {
   return shared(db, orgId, ['people'], 'people', async () => {
     const [users, addresses] = await Promise.all([
-      db.query<{ id: string; email: string | null; display_name: string | null; subject: string; disabled: boolean; pending: boolean; photo: string | null; can_create_workspaces: boolean; merged_into: string | null }>(
-        'select id, email, display_name, subject, disabled_at is not null as disabled, pending_since is not null as pending, photo, can_create_workspaces, merged_into from users where org_id = $1',
+      db.query<{ id: string; email: string | null; display_name: string | null; subject: string; disabled: boolean; pending: boolean; outside: boolean; photo: string | null; can_create_workspaces: boolean; merged_into: string | null }>(
+        'select id, email, display_name, subject, disabled_at is not null as disabled, pending_since is not null as pending, outside, photo, can_create_workspaces, merged_into from users where org_id = $1',
         [orgId],
       ),
       db.query<{ address: string; user_id: string }>('select address, user_id from person_addresses where org_id = $1 order by address', [orgId]),
     ]);
-    const everyone = users.flatMap((u): HeldPerson[] => (u.merged_into ? [] : [{ id: u.id, email: u.email, displayName: u.display_name, subject: u.subject, disabled: u.disabled, pending: u.pending, photo: u.photo, makesSpaces: u.can_create_workspaces }]));
-    const byId = new Map(everyone.map((u) => [u.id, u]));
+    const named = users.flatMap((u): (HeldPerson & { readonly outside: boolean })[] => (u.merged_into ? [] : [{ outside: u.outside, id: u.id, email: u.email, displayName: u.display_name, subject: u.subject, disabled: u.disabled, pending: u.pending, photo: u.photo, makesSpaces: u.can_create_workspaces }]));
+    const byId = new Map<string, HeldPerson>(named.map(({ outside: _, ...u }) => [u.id, u]));
+    const everyone = named.flatMap((u) => (u.outside ? [] : [byId.get(u.id)!]));
     for (const u of users) if (u.merged_into && byId.has(u.merged_into)) byId.set(u.id, byId.get(u.merged_into)!);
     const all = addresses.map((a) => ({ address: a.address, userId: a.user_id }));
     return { everyone, byId, addresses: all, byAddress: new Map(all.map((a) => [a.address, a.userId])) };

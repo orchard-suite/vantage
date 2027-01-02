@@ -11127,6 +11127,11 @@ desk's. The space's owner and Platform admins change it.
   owner: it waits in the queue until someone takes it. `POST
   /api/v1/service-desk/take` puts the person's name on the first one
   nobody has. Two people who press at once never get the same one.
+- **Customer mail to one person** stands in their queue where the hub
+  reads it (`GET /api/v1/service-desk/mail`): who wrote, when, and the
+  subject. `POST /api/v1/service-desk/mail/bring` makes it a ticket with
+  its words and its files, and only the person it came to may. A customer's
+  later mail on that thread joins the ticket.
 
 ### How a desk works
 

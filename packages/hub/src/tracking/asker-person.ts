@@ -8,7 +8,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { normalAddress } from '../auth/address.ts';
-import { holdersOf, personVouched } from '../auth/people.ts';
+import { holdersOf, outsidePerson, personVouched } from '../auth/people.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireFiles } from '../filers.ts';
 import { badRequest, forbidden } from '../http.ts';
@@ -28,9 +28,16 @@ export async function personWhoMayAsk(ctx: AppContext, p: Principal, workspaceId
 }
 
 /** Whom a new request is filed for, and who files it; undefined where its filer asks for themselves. A member of the space's team files for someone else, and so does an app for the person it signs in. */
-export async function filedForOther(ctx: AppContext, p: Principal, kind: KindRow, input: { readonly for?: string | undefined; readonly asker?: string | undefined }, team: boolean): Promise<{ readonly askerId: string; readonly filedBy: string } | undefined> {
+export async function filedForOther(ctx: AppContext, p: Principal, kind: KindRow, input: { readonly for?: string | undefined; readonly asker?: string | undefined; readonly customer?: { readonly name?: string | undefined } | undefined }, team: boolean): Promise<{ readonly askerId: string; readonly filedBy: string } | undefined> {
   if (input.for === undefined) return undefined;
   if (!isRequest(kind.definition)) throw badRequest(`only a request is filed for another person; a ${kind.name} is work, and its owner says who answers for it`);
+  // A customer's mail: whoever brings it works the desk, and the customer may file nowhere themselves.
+  if (input.customer) {
+    const from = await outsidePerson(ctx.db, p.orgId, input.for, input.customer.name);
+    if (!from) throw badRequest(`${input.for} is no address the hub reads`);
+    if (from.disabled) throw badRequest(`${input.for} asks for nothing here: their account is disabled`);
+    return from.userId === p.userId ? undefined : { askerId: from.userId, filedBy: p.userId };
+  }
   const filedBy = p.module ? input.asker : p.userId;
   if (!filedBy || !(p.module || team)) throw forbidden('only the team of a space files a request there for another person; file it as yourself, then add them to it');
   const askerId = await personWhoMayAsk(ctx, p, kind.workspace_id, input.for, true);

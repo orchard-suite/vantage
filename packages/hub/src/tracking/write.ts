@@ -267,6 +267,8 @@ export interface PutInput {
   /** For a new item a module files for a person, as the event door does: that person, by id. A person's own put asks for themselves. */
   readonly asker?: string | undefined;
   /** For a new request (VAN-3155): the person it is filed for, by their address. A member of its space's team, and an app for whoever it signs in, file for someone else; the item keeps who filed it. */ readonly for?: string | undefined;
+  /** With `for` (VAN-3224): it is a customer's mail, and that customer, by the name it gives, asks. Whoever sets it has checked that the caller works the space's desk. */ readonly customer?: { readonly name?: string | undefined } | undefined;
+  /** With `customer`, when the mail came in: the customer has waited since then. */ readonly since?: string | undefined;
   /** With `asker`: they asked by mail, and the module filed it from there (VAN-5039). */ readonly mailed?: boolean | undefined;
   /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */ readonly copied?: boolean | undefined;
   /** The hub wrote the title for the caller, from its own words or a person's (an order, a proposal it files): never refused as an agent's (VAN-0023). */
@@ -346,8 +348,8 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
     if (!ws && !isRequest(kind.definition)) await refuseStakeholder(ctx.db, p, kind.workspace_id);
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
-    if (!ws || (own && !input.copied)) await requireFiles(ctx.db, p, kind.workspace_id);
-    writes = ws?.role === 'author';
+    if (!input.customer && (!ws || (own && !input.copied))) await requireFiles(ctx.db, p, kind.workspace_id);
+    writes = !!input.customer || ws?.role === 'author';
     if (!writes) holdFiler(kind, input);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
@@ -396,7 +398,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { state: start, tookOn } = startOf(def, !p.mirror && (!!p.rule || (await filedByTeam(tx, kind.workspace_id, askerId))));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), ...(forOther ? { filedBy: forOther.filedBy } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought }), ...(open ? { open: true as const } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), ...(forOther ? { filedBy: forOther.filedBy } : {}), came: cameNow(actor, { mailed: input.mailed, brought: !!brought, since: input.since }), ...(open ? { open: true as const } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...[tagged, allocated].flatMap((data) => (data ? [{ id, data }] : [])),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
