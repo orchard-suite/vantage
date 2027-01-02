@@ -33,6 +33,8 @@ export const ITEM_READERS: Readonly<Record<string, FieldReader>> = {
   from: 'name',
   to: 'name',
   audience: 'name',
+  'answer_from.*.page': 'name',
+  'answer_from.*.quote': 'proof',
   'files.*': 'name',
   'send_to.*': 'name',
   'checkpoint.id': 'name',

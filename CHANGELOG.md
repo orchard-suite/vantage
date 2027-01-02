@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.201.0](https://github.com/orchard-suite/vantage/compare/v11.200.0...v11.201.0) (2027-01-02)
+
+### Features
+
+* **vantage:** answer a new question at once from the help pages ([2a168cd](https://github.com/orchard-suite/vantage/commit/2a168cd165ad184cba3e4eae5378b852f58f2bda))
+
+## [11.200.0](https://github.com/orchard-suite/vantage/compare/v11.199.0...v11.200.0) (2027-01-02)
+
+### Features
+
+* **vantage:** show customer mail on the desk ([7430b42](https://github.com/orchard-suite/vantage/commit/7430b4277f8249907f56b908b763995997999f0f))
+
+## [11.199.0](https://github.com/orchard-suite/vantage/compare/v11.198.0...v11.199.0) (2027-01-02)
+
+### Features
+
+* **vantage:** refuse an epic inside an epic ([b47a041](https://github.com/orchard-suite/vantage/commit/b47a041d41b97afd837429ff9e08735e582469c2))
+* **vantage:** hold an epic for the work it waits on ([2c0a6eb](https://github.com/orchard-suite/vantage/commit/2c0a6eb176640466fe7eeb24b193d8af1eb8b309))
+
+### Bug Fixes
+
+* **vantage:** count past a kept copy in a test ([2cbd852](https://github.com/orchard-suite/vantage/commit/2cbd852813881c340833e49f3028d70bf1772417))
+
 ## [11.198.0](https://github.com/orchard-suite/vantage/compare/v11.197.0...v11.198.0) (2027-01-02)
 
 ### Features

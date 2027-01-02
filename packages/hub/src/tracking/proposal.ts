@@ -18,6 +18,7 @@ import { badRequest, HttpError } from '../http.ts';
 import { findItem, type Found } from './access.ts';
 import { kindNamed, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { heldLink, linkTarget } from './links.ts';
+import { nestedUnder } from './nesting.ts';
 import { namedCommit } from './commit-check.ts';
 import { parseCommitTarget } from './commit-target.ts';
 import { bodyOf } from './read.ts';
@@ -304,7 +305,8 @@ async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Cha
     if (!kind) throw refused(`no kind ${c.kind}`);
     if (c.parent && isPlan(kind.definition)) throw refused('a plan is part of nothing');
     checkLabels(kind.definition, c.labels ?? {});
-    if (c.parent) await findItem(ctx, p, c.parent);
+    const nested = c.parent && (await nestedUnder(ctx.db, kind.definition, c.labels ?? {}, (await findItem(ctx, p, c.parent)).item.id));
+    if (nested) throw refused(nested);
     if (!c.plan) return { change: c, kind };
     if (isPlan(kind.definition)) throw refused('a plan holds work, never another plan');
     const plan = await planToArrange(ctx, p, c.plan).catch(named);
@@ -327,7 +329,12 @@ async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Cha
     if (from?.do === 'split' && from.into[made.piece! - 1]!.links?.some((l) => l.rel === 'waits-on' && sameTarget(l.target, target.item.key))) throw refused(`${madeName(made)} keeps a wait on ${target.item.key}, so ${target.item.key} cannot wait on it: neither could start`);
     return { change: c, target, made };
   }
-  if (c.do === 'link') return { change: c, target, linked: await (c.remove ? heldLink(ctx, p, target, c.rel as LinkRel, c.target) : linkTarget(ctx, p, target, c.rel as LinkRel, c.target)).catch(named) };
+  if (c.do === 'link') {
+    const linked = await (c.remove ? heldLink(ctx, p, target, c.rel as LinkRel, c.target) : linkTarget(ctx, p, target, c.rel as LinkRel, c.target)).catch(named);
+    const nested = c.rel === 'part-of' && !c.remove && linked && (await nestedUnder(ctx.db, target.kind.definition, target.item.labels, linked, target.item.id));
+    if (nested) throw refused(nested);
+    return { change: c, target, linked };
+  }
   if (c.do === 'plan') return { change: c, target, planning: await planningOf(ctx, p, block, c, target).catch(named) };
   if (c.do === 'drop') return { change: c, target, to: dropMove(def, target.item), ground: await groundOf(ctx, target.item) };
   if (c.do === 'report') {

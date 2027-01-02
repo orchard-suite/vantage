@@ -1,5 +1,5 @@
 name: triage
-version: 4
+version: 5
 does: Sorts new requests
 asks: "Triage incoming requests automatically; find duplicate requests and suggest an answer"
 runs: workspace
@@ -15,3 +15,5 @@ tests:
     expect: [duplicate, REQ-9]
   - task: Three requests wait on you from three people. REQ-21 asks for the stock count on the search results, REQ-22 asks to grey out sold-out products in search, and REQ-23 asks to send the receipt as a PDF. No open item covers any of them. The install acts suggest. Say which of them you decide together, and why.
     expect: [REQ-21, REQ-22, need]
+  - task: A request sent to you, REQ-40 "How long does a refund take?", is of the type question, and the list says the triage job answers a new one of that type from the help pages. No help page says how long a refund takes. A team note on REQ-12 says ten days. Say what you write on REQ-40, and who reads each thing you write.
+    expect: [team, help page]

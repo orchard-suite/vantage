@@ -101,6 +101,8 @@ export interface QuestionShape {
   readonly approval?: ApprovalAsk;
   /** A yes to it is followed by how it went, from 1 to 5 (rating.ts). */
   readonly rate?: true;
+  /** Whether it is solved, asked about the hub's own answer while the team still has the request: how the desk did is not in it. */
+  readonly helped?: true;
 }
 
 /** An approver's yes: which approver of the request's type it is for, and a digest of the words it is given to. */
@@ -122,8 +124,14 @@ export interface StartGate {
 /** SQL: a question on the item under this alias asks for something other than the yes its start waits on, so nothing moves the item until a person answers. */
 export const asksOf = (a: string): string => `(jsonb_array_length(${a}.questions) > 0 and exists (select 1 from jsonb_array_elements(${a}.questions) aq where not (aq ? 'gate')))`;
 
-/** The open question that says who moves the item next: the first that asks something of the item itself, and the yes its start waits on only when nothing else is asked. */
-export const questionMoving = <Q extends { readonly gate?: StartGate }>(s: { readonly questions: readonly Q[] }): Q | undefined => s.questions.find((q) => !q.gate) ?? s.questions[0];
+/** SQL: a question open on the item under this alias holds it until someone answers. Whether the hub's own answer solved it holds nothing: its team takes the request meanwhile. */
+export const holdingAsk = (a: string): string => `(jsonb_array_length(${a}.questions) > 0 and jsonb_path_exists(${a}.questions, '$[*] ? (!exists(@.helped))'))`;
+
+/** The open question that says who moves the item next: the first that asks something of the item itself, and the yes its start waits on only when nothing else is asked. Whether the hub's own answer solved it moves nothing on, so it is never the one. */
+export const questionMoving = <Q extends { readonly gate?: StartGate; readonly helped?: true }>(s: { readonly questions: readonly Q[] }): Q | undefined => {
+  const open = s.questions.filter((q) => !q.helped);
+  return open.find((q) => !q.gate) ?? open[0];
+};
 
 /** The one choice a step offers: the person did it. */
 export const STEP_DONE = 'I did it';
@@ -208,7 +216,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.sent ? { sent: d.sent } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.detail ? { detail: d.detail } : {}), ...(d.start ? { start: d.start } : {}), ...(d.gate ? { gate: d.gate } : {}), ...(d.approval ? { approval: d.approval } : {}), ...(d.rate ? { rate: true as const } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.helped ? { helped: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.sent ? { sent: d.sent } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.detail ? { detail: d.detail } : {}), ...(d.start ? { start: d.start } : {}), ...(d.gate ? { gate: d.gate } : {}), ...(d.approval ? { approval: d.approval } : {}), ...(d.rate ? { rate: true as const } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 /** A question in a few words, for a line that points at its card: its first sentence, its choices, and the asker's pick. */

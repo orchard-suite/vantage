@@ -55,10 +55,10 @@ async function saved<T>(db: Db, write: () => Promise<T>): Promise<T> {
 async function writers(ctx: AppContext, p: Principal, own: string, rounds: number): Promise<void> {
   let n = 0;
   const k = () => `k${n++}`;
-  const item = async (title: string) => (await put(ctx, p, { kind: 'SW', title, owner: 'me' }, k())).key;
+  const item = async (title: string, type = 'story') => (await put(ctx, p, { kind: 'SW', title, owner: 'me', labels: { type } }, k())).key;
   const [a, b] = [await item('Cache the prices'), await item('Warm the plates')];
   const parts: string[] = [];
-  for (let i = 0; i < 6; i++) parts.push(await item(`Part ${i}`));
+  for (let i = 0; i < 6; i++) parts.push(await item(`Part ${i}`, i === 5 ? 'task' : 'story'));
   for (const [i, part] of parts.entries()) await link(ctx, p, part, { rel: 'part-of', target: i % 2 ? a : b }, k());
   await link(ctx, p, parts[5]!, { rel: 'part-of', target: parts[0]! }, k());
   await startItem(ctx, p, a, true, k(), 'Ship the price cache');

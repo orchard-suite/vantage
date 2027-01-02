@@ -140,7 +140,7 @@ export async function seedPictures(t: TestApp, call: Call, people: { readonly ad
 /** What the stores team is asked for: something to buy waits for Cy, and for the manager its asker names. */
 const STORE_TYPES = `  labels: [{ name: manager, type: text, title: Your manager }, { name: cost, type: number, title: What it costs }]
   types:
-    - { name: question, title: Question, nature: question, hint: You want an answer. }
+    - { name: question, title: Question, nature: question, hint: You want an answer., answers: true }
     - { name: change, title: Change, nature: change, open: true, hint: "You want something new, or something that works another way." }
     - { name: buy, title: Something to buy, nature: change, hint: "You need a thing for your store that costs money.", asks: [manager, cost], approvers: [cy@example.com, "label:manager"] }
 `;

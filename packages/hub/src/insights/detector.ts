@@ -19,6 +19,7 @@ import type { Rewording } from '../decisions/hub-wording.ts';
 import type { WordRead } from '../decisions/hub-reading.ts';
 import type { PointWorse } from '../friction/point-watch.ts';
 import type { CorrectionKind } from '../sprout/corrections-read.ts';
+import type { HelpGap } from './help-gaps.ts';
 import type { MissedWords } from '../searches/missing.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
@@ -295,6 +296,8 @@ export interface Facts {
   readonly aging: readonly AgingWork[];
   /** Spaces whose searches keep finding nothing (VAN-3127). */
   readonly searchMisses: readonly MissedWords[];
+  /** Questions a person answered because no help page did (VAN-3155). */
+  readonly helpGaps: readonly HelpGap[];
   /** Spaces whose pages use acronyms nobody defined. */
   readonly undefinedWords: readonly UndefinedWords[];
   /** Spaces that hold the same page twice. */

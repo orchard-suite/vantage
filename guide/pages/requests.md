@@ -145,13 +145,15 @@ Each email is about one step. It says only what you can read on the page. Notes 
 
 | It says | What it means |
 |---|---|
-| **New** | Nobody has looked at it yet |
+| **New** | It waits for someone on the team |
 | **With the triage agent** | An agent is reading it |
 | **Triaged** | It has been looked at. A person decides next |
 | **It waits for** a name **to approve it** | Someone must say yes before the team can. See [requests that need a yes first](view:set-up-a-desk#approvers) |
 | **Under way** | The team said yes. The page shows the work. Once the work itself moves, you see that instead, such as **Building** |
 | **Resolved** | The team is done. [Say if it is solved](#answer-back) |
 | **Declined** | The team said no. The reason is on the page |
+
+**Did you get an answer within minutes?** Some teams let Vantage answer a question from their help pages. That reply says **from the help pages**, and has a link to the page. Say if it [solved your question](#answer-back). If it did not, press **No, not yet**, and a person on the team answers you. You do not have to ask again.
 
 If the team has a question for you, it comes to your [Inbox](view:inbox). Answer it there.
 

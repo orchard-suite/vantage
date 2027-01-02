@@ -52,7 +52,7 @@ function WriterFace({ w }: { readonly w: NoteWriter }) {
     );
   return (
     <span className="src-mark" aria-hidden="true">
-      <Icon name={w.by === 'rule' ? 'flow' : 'check'} size={14} />
+      <Icon name={w.by === 'rule' ? 'flow' : w.by === 'help' ? 'book' : 'check'} size={14} />
     </span>
   );
 }
@@ -73,7 +73,7 @@ const READS = { public: 'The asker reads this', team: 'The team reads this' } as
 /** Who said it, from where, and when. The first of a note leaves its face and its time to the row above it. */
 function By({ s, first }: { readonly s: NoteSaid; readonly first: boolean }) {
   const w = s.writer;
-  const place = w.by === 'agent' ? w.shown?.place?.text : w.by === 'tracker' ? `in ${w.from}` : undefined;
+  const place = w.by === 'agent' ? w.shown?.place?.text : w.by === 'tracker' ? `in ${w.from}` : w.by === 'help' ? 'from the help pages' : undefined;
   return (
     <p className="nt-by">
       {first ? null : <WriterFace w={w} />}

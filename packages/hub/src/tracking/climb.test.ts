@@ -22,10 +22,10 @@ async function seeded() {
   for (const yaml of [WORK, PLAN]) expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const p = s.me.principal;
   const record = async (title: string): Promise<string> => (await s.create({ title })).ref;
-  // A chain of roadmap items, each under the one before it, and a work item under the last.
+  // A chain of roadmap items, each a small step under the one before it, and a work item under the last.
   const plans = async (n: number): Promise<void> => {
-    for (let i = 1; i <= n; i++) await put(s.t.ctx, p, { kind: 'PLAN', title: `Outcome ${i}`, ...(i > 1 ? { parent: `AUTH-${i - 1}` } : {}) }, `plan${i}`);
-    await put(s.t.ctx, p, { kind: 'SW', title: 'Cache the prices', parent: `AUTH-${n}`, owner: 'me', delegate: true }, 'w1');
+    for (let i = 1; i <= n; i++) await put(s.t.ctx, p, { kind: 'PLAN', title: `Outcome ${i}`, ...(i > 1 ? { parent: `AUTH-${i - 1}`, labels: { type: 'task' } } : {}) }, `plan${i}`);
+    await put(s.t.ctx, p, { kind: 'SW', title: 'Cache the prices', labels: { type: 'task' }, parent: `AUTH-${n}`, owner: 'me', delegate: true }, 'w1');
   };
   const read = async (work: string): Promise<readonly string[]> => (await queue(s.t.ctx, p)).cards.find((c) => c.key === work)!.read;
   return { ...s, p, record, plans, read };
@@ -37,7 +37,7 @@ describe('the read-first climbs', () => {
     const { t, p } = s;
     await put(t.ctx, p, { kind: 'PLAN', title: 'The shop answers fast', body: 'y'.repeat(40) }, 'top');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: 'z'.repeat(25), parent: 'AUTH-1' }, 'mid');
-    await put(t.ctx, p, { kind: 'SW', title: 'Cache the prices', parent: 'AUTH-2', owner: 'me', delegate: true }, 'w1');
+    await put(t.ctx, p, { kind: 'SW', title: 'Cache the prices', labels: { type: 'task' }, parent: 'AUTH-2', owner: 'me', delegate: true }, 'w1');
     const own = await s.record('Prices are cached for a minute');
     const above = await s.record('Reads never wait on the price service');
     await link(t.ctx, p, 'AUTH-3', { rel: 'decision', target: own }, 'l1');

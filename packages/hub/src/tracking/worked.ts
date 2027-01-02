@@ -57,7 +57,7 @@ import { isVersionRef } from './version-ref.ts';
 import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketClass, ticketState } from './tickets.ts';
 import { isMessageTarget, messageItems } from './messages.ts';
-import { stepPartSql, YES_OPEN } from './sql-rules.ts';
+import { EPIC_WAITS, stepPartSql, YES_OPEN } from './sql-rules.ts';
 import { NEWEST_RELEASE } from './showcase-rules.ts';
 import { ranNote, runItems, type RunWork } from './run-work.ts';
 import { movedWords } from './moved-words.ts';
@@ -317,7 +317,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     const dropped = await nothingLeft(tx, def, s, proof);
     // Its tracker alone says a version it mirrors was released: proof starts one and never ships it.
     const version = tracked && isVersionRef(s.ref);
-    const waits = s.class !== 'done' && (version || dropped || (await waitsOnYes(tx, s)) || (await onOldProof(tx, def, s, proof.at)));
+    const waits = s.class !== 'done' && (version || dropped || (await waitsToFinish(tx, s)) || (await onOldProof(tx, def, s, proof.at)));
     // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
     const check = def.free ? levelOf('check', def.steps, await stepsOf(tx, s)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
@@ -402,10 +402,10 @@ async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: st
   return after;
 }
 
-/** Whether an item still waits on a yes it named: a run not ended, or a record not ruled. */
-export async function waitsOnYes(tx: Db, s: Pick<ItemState, 'id' | 'links'>): Promise<boolean> {
+/** Whether an open wait keeps an item from finishing: a yes it named (a run not ended, a record not ruled), or, for an epic, other work it waits on (VAN-3211). */
+export async function waitsToFinish(tx: Db, s: Pick<ItemState, 'id' | 'links'>): Promise<boolean> {
   if (!s.links.some((l) => l.rel === 'waits-on')) return false;
-  return !!(await maybe(tx, `select 1 as x from item_links l where l.item_id = $1 and ${YES_OPEN} limit 1`, [s.id]));
+  return !!(await maybe(tx, `select 1 as x from item_links l where l.item_id = $1 and (${YES_OPEN} or ${EPIC_WAITS}) limit 1`, [s.id]));
 }
 
 /** Whether every line of an item's Done when is met; for an item with none, whether a commit's word stands for them (`said`). */
@@ -568,11 +568,11 @@ export function doneByPerson(def: KindDef, s: Pick<ItemState, 'class' | 'state' 
   return def.moves.some((m) => m.from === s.enteredFrom && m.to === s.state && !(m.who ?? []).includes('proof'));
 }
 
-/** The worked items a change to these items may move: their parents, the items that name them as proof, the milestones they link toward, and the requests they came from. */
+/** The worked items a change to these items may move: their parents, the items that name them as proof, the epics that wait on them, the milestones they link toward, and the requests they came from. */
 export async function dependents(tx: Db, itemIds: readonly string[]): Promise<string[]> {
   if (!itemIds.length) return [];
   const rows = await tx.query<{ id: string }>(
-    "select parent_id as id from items where id = any($1::text[]) and parent_id is not null union select item_id as id from item_links where rel = 'proof' and target = any($1::text[]) union select target as id from item_links where rel = 'toward' and item_id = any($1::text[]) union select l.target as id from item_links l join items r on r.id = l.target join item_kinds k on k.id = r.kind_id where l.rel = 'came-from' and l.item_id = any($1::text[]) and k.root = 'request'",
+    "select parent_id as id from items where id = any($1::text[]) and parent_id is not null union select item_id as id from item_links where rel = 'proof' and target = any($1::text[]) union select l.item_id as id from item_links l where l.rel = 'waits-on' and l.target = any($1::text[]) and exists (select 1 from items c where c.parent_id = l.item_id) union select target as id from item_links where rel = 'toward' and item_id = any($1::text[]) union select l.target as id from item_links l join items r on r.id = l.target join item_kinds k on k.id = r.kind_id where l.rel = 'came-from' and l.item_id = any($1::text[]) and k.root = 'request'",
     [[...itemIds]],
   );
   return rows.map((r) => r.id);

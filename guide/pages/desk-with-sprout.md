@@ -107,6 +107,8 @@ A [job](view:agents-alone) is work an agent does by itself. The **triage** job r
 
 An email has no form, so the job fills one in. It picks the type, then fills each field that type asks with what the email says. It never guesses. A field the email says nothing about stays blank, and the request shows **Needs a look**. [Fill it in yourself](view:work-the-desk#needs-a-look).
 
+The job can also answer a question by itself, from your help pages and nothing else. You choose this for each type of request. See [let Vantage answer from your help pages](view:set-up-a-desk#answers-by-itself).
+
 An admin adds the job to your space first. Then its owner turns it on:
 
 1. Open the space, then **Jobs**.
@@ -138,7 +140,7 @@ The better your help pages, the more people get their answer without a request.
 ## What stays with a person {#stays-with-you}
 
 - **Yes and no.** An agent can say what it would answer. A person presses the button, unless your space says otherwise.
-- **The promise.** A reply from an agent does not stop the clock for a first answer.
+- **The promise.** A reply from an agent does not stop the clock for a first answer. An answer from your help pages counts only when the person who asked says it solved it.
 - **An approval.** Only the person who was asked can give it.
 - **What you can open.** An agent never reads more than the person it works for.
 

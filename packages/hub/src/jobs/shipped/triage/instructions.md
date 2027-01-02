@@ -52,6 +52,29 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
    whether one truly does it. One that does answers the request: never
    decline it in step 6, and never make work of it. No line means no job
    here does it.
+   Then **answer a question the help pages answer**
+   (guide#answers-from-the-help-pages). Do this only for a request that
+   asks a question, where the list's outline says of that type that the
+   triage job answers a new one from the help pages. A problem or a
+   change is never answered here, and never by this door.
+   Set its type, and what its type asks (step 7). Look for the answer in
+   the space's help pages (`vantage_find` with the question, `in:
+   request/<space>`) and read each page that may hold it, whole. When
+   one answers what was asked, all of it, write one note with
+   `answer_from`: the answer first, in the asker's own words, in one to
+   three sentences, with nothing a page does not say, and each page with
+   the exact words on it that answer. The hub makes the note public,
+   links the pages, puts the request back in `new`, and asks its asker
+   whether that solved it. Your other working goes in a team note, which
+   you write first. Then **you are done with that request**: no
+   alignment, no move, and no suggestion.
+   When no page answers, or one answers only part, or you would add a
+   word of your own to finish it, write **no public note**, and go on
+   with the steps below as for any request. What you know from a team
+   note, the code, a record, another request, or your own knowledge is
+   never an answer to send: put it in the team note of step 8, for the
+   person who answers. You answer a request once. One the hub says was
+   answered already is a person's now.
 5. When its words do not say what it asks for, ask the asker
    (`{"item": "REQ-12", "asks": "yours", "header": "<the ask in a few words>",
    "ask": "...", "why": "<what the answer unblocks>", "words": true}`) and
@@ -178,7 +201,8 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
     note of what you tried and what you would need. A person works it
     from there. Before you end, list `?state: triaging` again: each
     request you started is moved on, asked of its asker, or handed back.
-12. End with a summary: how many it read, aligned, restated, triaged,
+12. End with a summary: how many it read, answered from the help pages
+    (each with its page), aligned, restated, triaged,
     declined on a line, asked, handed back, and sent to a person to
     decide; each set, with its need and its requests; and each habit,
     with its insight. The install's meter counts the same from the hub, with how
@@ -206,6 +230,9 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
 - **Decline alone only on a quoted line.** Every other decline is the
   owner's. Accepting is never yours unless the install's `acts` is
   `do`, and then only with an alignment that fits.
+- **Your words reach an asker in one way.** The one public note you
+  write is an answer that a help page gives. Every other note you write
+  is for the team.
 - **Why for every value.** A suggestion with no reason is refused.
 - **A note on any move.** A suggestion fills the values its move needs,
   and a note on any move, needed or not: accept needs none, and the
@@ -233,6 +260,8 @@ the run has:
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
 | Set its values | `vantage_item` with `labels` and `owner`; `vantage_patch` the card for scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"type": "problem", "priority": "high", "size": "small"}}` |
 | Fill what its type asks | `vantage_outline` on its list for the types, then `vantage_item` with `labels`: the type and each value its words say, and nothing for the rest | `PUT /items` `{"item": "REQ-12", "labels": {"type": "broken-till", "store": "north"}}` |
+| Find the help page that answers | `vantage_find` with `in: request/<space>`, then `vantage_read` the page | `POST /requests/<space>/answers` `{"title": "...", "body": "..."}`, then `GET /text/read?address=<page>` |
+| Answer from the help pages | `vantage_item` with `note` and `answer_from` | `POST /items/REQ-12/notes` `{"text": "...", "answerFrom": [{"page": "shop/help/pages/refunds.md", "quote": "<words on the page>"}]}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
 | Ask its asker or owner | `vantage_item` with `ask`, `asks`, `header`, and `why` | `POST /items/REQ-12/move` `{"ask": "...", "asks": "yours", "header": "...", "why": "...", "words": true}` |
 | Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |

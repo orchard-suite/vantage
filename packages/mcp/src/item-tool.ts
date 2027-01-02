@@ -82,6 +82,12 @@ const action = {
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
   audience: z.enum(['team', 'public']).optional().describe('With a note, or a move of a request that carries one: who reads it (VAN-3155). public: its asker and whoever reads the request read it as a reply; team, as it is when left out: its team alone. Never put a team fact in a public note'),
+  answer_from: z
+    .array(z.object({ page: z.string().min(1).max(500).describe('The help page, by its address: shop/help/pages/keys.md'), quote: z.string().min(1).max(600).describe('The words on that page that answer it, exactly as they stand there') }).strict())
+    .min(1)
+    .max(3)
+    .optional()
+    .describe('With a note alone on a question whose type answers from the help pages (guide#answers-from-the-help-pages): the note is the public answer, and these are the help pages it rests on, each with its quote. The hub reads each page as the person who asked may, refuses a quote the page does not hold, links each page under the note, asks them whether it solved it, and leaves the request in the queue for a person. One answer for a request, ever. When no help page answers, write no public note'),
   reader: z.enum(['person', 'agent']).optional().describe('With a note alone: who it is for. person: something its people should know, in words a person who saw none of the work can follow; the cold reader reads it first. agent, as it is when left out: what the next worker needs, such as files, commands, and what you tried'),
   files: z.array(z.string().max(64)).max(50).optional().describe('With a note alone: the ids of files on the item the note speaks of, as vantage_read VAN-12#files shows them; whoever reads the note reads them'),
   send_to: z.array(z.string().min(3).max(320)).min(1).max(10).optional().describe('With a note alone on a request: the email addresses of people outside it, such as another team, each of whom gets the note by mail with the title alone. What they answer joins its thread, for the team. You may send to people who sign in to this hub; to anyone else, leave the note for the team, and a person sends it from the page'),

@@ -60,6 +60,8 @@ export interface HelpPage {
 /** A page with its words, to hold what someone asks against. */
 export interface SaidPage extends HelpPage {
   readonly says: readonly Said[];
+  /** Its words, as its reader may read them. */
+  readonly text: string;
 }
 
 interface View {
@@ -108,7 +110,7 @@ export async function helpPages(ctx: AppContext, p: Principal, ws: { readonly id
     pages.push({ page: { title, ...(line ? { line } : {}), href, address: `${ws.slug}/${doc.slug}/${path}` }, heads: `${line}\n${heads.join('\n')}`, text });
   }
   const stems = await stemsOf(ctx.dbRead, pages.flatMap((x) => [x.page.title, x.heads, x.text]));
-  const out = pages.map((x, i) => ({ ...x.page, says: [{ stems: stems[i * 3]!, counts: 1 }, { stems: stems[i * 3 + 1]!, counts: 0.8 }, { stems: stems[i * 3 + 2]!, counts: 0.5 }] }));
+  const out = pages.map((x, i) => ({ ...x.page, text: x.text, says: [{ stems: stems[i * 3]!, counts: 1 }, { stems: stems[i * 3 + 1]!, counts: 0.8 }, { stems: stems[i * 3 + 2]!, counts: 0.5 }] }));
   if (held.size >= HELD_MAX) held.delete(held.keys().next().value!);
   held.set(key, out);
   return out;
