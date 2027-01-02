@@ -11,6 +11,8 @@ export type Way = 'app' | 'agent' | 'mail' | 'product' | 'hub' | 'script' | 'imp
 export interface Came {
   readonly way: Way;
   readonly tool?: string;
+  /** When a customer's mail came in, which is when they asked, whenever it was filed (VAN-3224). */
+  readonly at?: string;
 }
 
 /** How an item was filed, and by whom, as its page and its text say it. */

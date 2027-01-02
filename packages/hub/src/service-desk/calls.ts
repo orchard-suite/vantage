@@ -11,8 +11,7 @@ import { dayCalls, type DayCalls } from '../day/calls/setting.ts';
 import { every, refsAt, some, textAt, thingsOf, type Thing } from '../day/calls/catalog.ts';
 import { numberText } from '../day/phone.ts';
 import { customerOf, linesOf, OWED_MS } from '../day/sources/calls.ts';
-import { HttpError } from '../http.ts';
-import { readerFor, type Reader } from '../widgets/panel/orrery.ts';
+import { asThey, readerFor, type Reader } from '../widgets/panel/orrery.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 import { waysOf, type DeskWay } from './playbook/answers.ts';
 import type { MyDesk } from './roster.ts';
@@ -25,16 +24,6 @@ export const phonesOf = (settings: Readonly<Record<string, unknown>> | undefined
   const v = settings?.['phones'];
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 };
-
-/** What the catalog refuses a person is nothing to them; a catalog that fails says so. */
-async function asThey<T>(read: () => Promise<T>, none: T): Promise<T> {
-  try {
-    return await read();
-  } catch (err) {
-    if (err instanceof HttpError && err.status < 500) return none;
-    throw err;
-  }
-}
 
 /** A missed call as a row of the queue; none when nothing is owed on it. */
 export function callRow(t: Thing, s: DayCalls, { rules, calendar }: DeskWay, desk: string | undefined, now: number): DeskRow | undefined {

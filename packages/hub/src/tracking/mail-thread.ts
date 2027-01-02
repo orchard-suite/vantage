@@ -11,8 +11,18 @@ import type { Principal } from '../auth/principal.ts';
 import { sha256 } from '../crypto.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { membersOf, namedBy } from './gate.ts';
+import { TITLE_MAX } from './item-limits.ts';
 import { kindById } from './kinds.ts';
 import { commit, type WriteAnswer } from './write.ts';
+
+/** A mail's subject with no Re: or Fwd: before it. */
+export const bareSubject = (subject: string): string => subject.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, '').replace(/\s+/g, ' ').trim();
+
+/** A mail's subject as a request's title; where it has none, how its words start. */
+export function mailTitle(subject: string, text: string): string {
+  const title = bareSubject(subject) || (text.split('\n').find((l) => l.trim()) ?? '').trim();
+  return title.length <= TITLE_MAX ? title : `${title.slice(0, TITLE_MAX - 1).trimEnd()}…`;
+}
 
 /** Keeps a mail as one of an item's; one already kept stays where it is. */
 export async function keepMail(db: Db, orgId: string, itemId: string, messageId: string): Promise<void> {

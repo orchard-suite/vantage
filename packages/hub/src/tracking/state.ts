@@ -391,7 +391,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       ticks: [],
       questions: [],
       // Filed when its asker filed it: a ticket a tracker brought, the day it opened there.
-      createdAt: d.imported?.opened ?? e.at,
+      createdAt: d.imported?.opened ?? d.came?.at ?? e.at,
       updatedAt: e.at,
       ...broughtAt(d.imported, e.at),
     };

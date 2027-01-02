@@ -3,6 +3,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { callsOwed, phonesToPick } from '../service-desk/calls.ts';
+import { bringMail, noAnswer, ownDesk, setOwnDesk } from '../service-desk/mail-bring.ts';
+import { mailRows } from '../service-desk/mail.ts';
 import { worked } from '../service-desk/queue.ts';
 import { handOn } from '../service-desk/hand.ts';
 import { calledInVain } from '../service-desk/called.ts';
@@ -27,6 +29,10 @@ const HandBody = z.object({ ticket: z.string().min(1).max(64), to: z.string().mi
 
 const ReadBody = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(50) }).strict();
 
+const MailBody = z.object({ mail: z.string().min(1).max(300), desk: z.string().min(1).max(200).optional() }).strict();
+const DoneBody = MailBody.omit({ desk: true });
+const OwnBody = z.object({ desk: z.string().min(1).max(200).nullable() }).strict();
+
 const CalledBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
 
 const TELL_WORDS = { new: `what is new, in one line of at most ${NEWS_MAX.line} characters, which each person on the desk reads until they press Got it; needed when the change is real and somebody else works the desk`, why: 'why, as it finishes "they changed it because" (optional)' };
@@ -45,6 +51,30 @@ export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'get', path: '/service-desk/phones', summary: 'The phone queues the catalog shows the caller, by name: what a desk may name as its own', tag: 'service desk', auth: 'user', responses: { '200': '{ phones: [{ id, name }] }' } });
   app.get('/service-desk/phones', async (c) => c.json({ phones: await phonesToPick(ctx, principal(c)) }));
+
+  reg.add({ method: 'get', path: '/service-desk/mail', summary: "The customer mail the caller's desks owe a word (VAN-3224), the one that runs out first at the top: who wrote, when, the subject, and whose mailbox it came to, never its words. Read from the estate's catalog as the caller, and kept nowhere. `own` is the desk whose tickets the caller's own customer mail becomes by itself", tag: 'service desk', auth: 'user', responses: { '200': '{ mail: [{ id, title, from, since, says, desk, owner, mine, owed: { what, at, late } }], own }' } });
+  app.get('/service-desk/mail', async (c) => {
+    const p = principal(c);
+    const [mail, own] = await Promise.all([worked(ctx, p).then((desks) => mailRows(ctx, p, desks)), ownDesk(ctx.dbRead, p.userId)]);
+    return c.json({ mail, own });
+  });
+
+  reg.add({ method: 'post', path: '/service-desk/mail/bring', summary: "Make a customer's mail a ticket, with its words, its files, and its thread, so what they write next joins it. The words are read once from the mailbox it came to, as the caller, so only the one it came to brings it, and anyone who works the desk what reached the desk's own address alone. Mail on the thread of a ticket becomes a note on that ticket", tag: 'service desk', body: { mail: 'its id in the queue, without `mail:`', desk: "the slug of the desk's space, when it is not the one it came to (optional)" }, auth: 'user', responses: { '200': '{ key, href }', '403': 'it came to somebody else, or the caller has not signed in for their mail', '404': 'it waits no more' } });
+  app.post('/service-desk/mail/bring', async (c) => {
+    const { mail, desk } = await body(c, MailBody);
+    return c.json(await bringMail(ctx, principal(c), mail, desk));
+  });
+  reg.add({ method: 'post', path: '/service-desk/mail/done', summary: "Say that a customer's mail needs no answer, so it leaves the queue. Only the one it came to, or anyone who works the desk for what reached the desk's own address alone", tag: 'service desk', body: { mail: 'its id in the queue, without `mail:`' }, auth: 'user', responses: { '204': 'kept' } });
+  app.post('/service-desk/mail/done', async (c) => {
+    await noAnswer(ctx, principal(c), (await body(c, DoneBody)).mail);
+    return c.body(null, 204);
+  });
+  reg.add({ method: 'put', path: '/service-desk/mail/own', summary: "Have the caller's own customer mail become a ticket by itself from now on, on a desk they work, or with null bring each one themselves again", tag: 'service desk', body: { desk: "the slug of the desk's space, or null" }, auth: 'user', responses: { '200': '{ own }' } });
+  app.put('/service-desk/mail/own', async (c) => {
+    const p = principal(c);
+    await setOwnDesk(ctx, p, (await body(c, OwnBody)).desk);
+    return c.json({ own: await ownDesk(ctx.db, p.userId) });
+  });
 
   reg.add({ method: 'post', path: '/service-desk/take', summary: "Put the caller's name on a ticket of a desk they work and answer the page to open. With no ticket named, or one somebody took a moment ago, it is the one owed most that nobody has; href is null when nothing is left. Only people who work a desk", tag: 'service desk', body: { ticket: "a ticket's id, as the queue lists it (optional)" }, auth: 'user', responses: { '200': '{ href }' } });
   app.post('/service-desk/take', async (c) => c.json(await takeNext(ctx, principal(c), (await body(c, TakeBody)).ticket)));

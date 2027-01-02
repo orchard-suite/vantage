@@ -27,8 +27,8 @@ import { isInbox } from './triage-states.ts';
 const WAY: Readonly<Record<ActorKind, Way>> = { person: 'app', agent: 'agent', token: 'script', import: 'import', app: 'product', system: 'system' };
 
 /** How a filing made now came in: by mail when the product that files it says so, from another hub when its asker was brought from one, else as its actor came. */
-export function cameNow(actor: Actor, o: { readonly mailed?: boolean | undefined; readonly brought?: boolean } = {}): Came {
-  if (o.mailed) return { way: 'mail' };
+export function cameNow(actor: Actor, o: { readonly mailed?: boolean | undefined; readonly brought?: boolean; readonly since?: string | undefined } = {}): Came {
+  if (o.mailed) return { way: 'mail', ...(o.since ? { at: o.since } : {}) };
   if (o.brought) return { way: 'hub' };
   const way = WAY[actor.kind];
   const tool = way === 'agent' ? calledTool() : undefined;

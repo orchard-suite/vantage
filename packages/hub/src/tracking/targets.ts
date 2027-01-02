@@ -257,7 +257,7 @@ export async function requestTargets(db: Db, orgId: string, ids: readonly string
     ),
   ]);
   const logs = new Map<string, TargetEvent[]>();
-  for (const r of rows) logs.set(r.item_id, [...(logs.get(r.item_id) ?? []), { position: Number(r.position), at: +r.at, data: r.data, actorId: r.actor_id, actorKind: r.actor_kind, team: r.team }]);
+  for (const r of rows) logs.set(r.item_id, [...(logs.get(r.item_id) ?? []), { position: Number(r.position), at: r.data.type === 'created' && r.data.came?.at ? Date.parse(r.data.came.at) : +r.at, data: r.data, actorId: r.actor_id, actorKind: r.actor_kind, team: r.team }]);
   return new Map(
     held.map((r) => {
       const way = ways.get(r.workspace_id)!;

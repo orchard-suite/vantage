@@ -43,7 +43,7 @@ export interface PeopleFacts {
 export async function peopleFacts(db: Db, orgId: string): Promise<PeopleFacts> {
   const [a, people, addresses, agents, tokens, delegations, routines] = await Promise.all([
     access(db, orgId),
-    db.query<{ id: string; created_at: Date; pending_since: Date | null; runtime_grant: 'held' | 'none' | null }>('select id, created_at, pending_since, runtime_grant from users where org_id = $1', [orgId]),
+    db.query<{ id: string; created_at: Date; pending_since: Date | null; runtime_grant: 'held' | 'none' | null }>('select id, created_at, pending_since, runtime_grant from users where org_id = $1 and not outside', [orgId]),
     db.query<{ user_id: string; address: string }>('select user_id, address from person_addresses where org_id = $1 order by learned_at, address', [orgId]),
     db.query<{ id: string; name: string; host: string | null; client: string; user_id: string; created_at: Date; last_used_at: Date | null }>(
       `select a.id, a.name, a.host, a.client, a.user_id, a.created_at,

@@ -116,7 +116,7 @@ export async function peopleUse(db: Db, orgId: string, s: Pick<SproutConfig, 'wa
               to_char(d.first, 'YYYY-MM-DD') as first, to_char(d.last, 'YYYY-MM-DD') as last, coalesce(d.days, 0)::int as days, coalesce(d.usd, 0)::float8 as usd
          from users u left join (select user_id, min(day) as first, max(day) as last, count(*) filter (where day > $2::date - 7) as days, sum(usd) filter (where day >= date_trunc('month', $2::date)) as usd
            from sprout_person_days where org_id = $1 and day <= $2::date group by user_id) d on d.user_id = u.id
-        where u.org_id = $1 and u.disabled_at is null`,
+        where u.org_id = $1 and u.disabled_at is null and not u.outside`,
       [orgId, today],
     ),
     peopleByWave(db, orgId, s),

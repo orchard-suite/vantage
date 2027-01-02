@@ -109,6 +109,8 @@ export function askersWords({ def, before, after, data, actor, teams }: NoticeIn
 export function broughtIn({ after, data, actor }: NoticeInput): Notice[] {
   const title = clip(after.title, 120);
   const tell = (to: string, head: string, text: string): Notice[] => (to === actor.userId ? [] : [{ kind: 'request', to: [to], title: head, text: clip(text), follows: after.id }]);
+  // A customer's own mail is theirs already: they read where it stands, not who filed it.
+  if (data.type === 'created' && data.came?.at && after.askerId) return tell(after.askerId, `We have your mail: ${title}`, `It is on our list as ${after.key}. You hear each step here. To add something, answer this mail.`);
   if (data.type === 'created' && data.filedBy && after.askerId) return tell(after.askerId, `${after.key} was filed for you: ${title}`, `${actor.name ?? actor.label} filed it as yours. You hear each step, and you may answer, add a note, or withdraw it.`);
   if (data.type !== 'joined' || data.how !== 'added') return [];
   return tell(data.userId, `You were added to ${after.key}: ${title}`, `${askerCalled(after, actor.userId) ?? actor.name ?? actor.label} said you want this too. You hear each step, and you may add a note.`);

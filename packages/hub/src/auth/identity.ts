@@ -154,7 +154,7 @@ async function samePerson(tx: Db, log: Logger, orgId: string, signIn: SignIn, ad
   }
   const pending = await byAddress(tx, orgId, addresses, 'pending');
   if (pending) {
-    await tx.query('update users set subject = $2, person_id = $3, pending_since = null where id = $1', [pending.id, signIn.subject, signIn.person ?? null]);
+    await tx.query('update users set subject = $2, person_id = $3, pending_since = null, outside = false where id = $1', [pending.id, signIn.subject, signIn.person ?? null]);
     log.info('identity.pending.claimed', { userId: pending.id, waited: Math.round((Date.now() - new Date(pending.pending_since!).getTime()) / 86_400_000) });
     return { user: { ...pending, subject: signIn.subject, person_id: signIn.person ?? null, pending_since: null }, claimed: true };
   }

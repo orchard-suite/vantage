@@ -77,6 +77,7 @@ malformed value stops the process with the variable named.
 | `MEMBER_ORIGINS` | The estate's other apps that show Sprout's panel beside their own pages, as comma separated origins (`https://catalog.example.com`), each under the same domain as the hub. The app's own setting names this hub. Unset, no app can show it |
 | `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Desk shows only the hub's own |
 | `DAY_CALLS` | The kinds the catalog keeps the calls to a queue under, as JSON (see Calls in a person's day); needs `CATALOG_ASK`. Unset, no day shows a call to a queue |
+| `DESK_MAIL` | The kind the catalog keeps the mail of its people with customers under, as JSON (see Customer mail on a desk); needs `CATALOG_ASK`. Unset, no desk shows customer mail |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key (or `AI_KEY_FILE`), and the model a revision, a generation, or Sprout uses unless the person picks another |
 | `AI_KEY_FILE` | A file holding the key in place of `AI_API_KEY`: the key alone, or JSON whose `token` field holds it. The hub reads it on each use, so a key that rotates is followed without a restart. The chart mounts it from `ai.keySecret` |
@@ -1287,6 +1288,47 @@ The fields the hub reads are the same in every catalog:
 A missed call is owed for four days. The day is read again each minute
 while the person has it open, and it is as fresh as the catalog's own
 read of the phone system. Set `DAY_CALLS` on the web and worker pods.
+
+## Customer mail on a desk
+
+With `DESK_MAIL` set, the Desk shows the mail a customer sent to one of
+its people, until someone on the desk writes back to that customer. The
+hub reads the catalog of `CATALOG_ASK` with `for` set to the reader, and
+keeps none of it. The catalog holds who wrote, when, and the subject; the
+words stay in the mailbox.
+
+```json
+{
+  "mail": "customer_mail",
+  "customer": { "kind": "store", "relation": "store" },
+  "contact": "contact",
+  "filter": { "field": "kind", "op": "eq", "value": "support" }
+}
+```
+
+| Setting | What it holds |
+|---|---|
+| `mail` | The kind of a mail |
+| `customer` | The kind of a customer, and the mail's relation to it. A mail tied to no customer is not shown |
+| `contact` | The mail's relation to the person at the customer. Optional; its title is the name a row shows |
+| `filter` | A catalog filter that holds for customer mail alone. Optional |
+
+The fields of a mail are the same in every catalog: `message_id` (the
+mail's own Message-ID, in its angle brackets), `received_at`, `direction`
+(`inbound` or `outbound`), `sender`, `outside` (the addresses outside the
+organization it was sent to or came from), `mailboxes` (the addresses of
+the organization it reached, or was sent from), and `subject`. Push sent
+mail too: it is how the hub knows a mail was answered.
+
+A person brings a mail to the desk in one press, and the hub then reads
+its words and its files from their own mailbox, as them, through the gate
+of `JOB_RUNNER`. That needs a personal template that reads
+`graph.microsoft.com`, switched on, and the person's own sign-in. A mail
+that reached only the desk's shared mailbox becomes a ticket even when no
+tool of theirs can open that mailbox; the ticket says where the words are.
+A mail nobody answers leaves the list after ten days. Someone who chose it
+has their own customer mail brought by itself, which the worker does every
+five minutes. Set `DESK_MAIL` on the web and worker pods.
 
 ## Behind a front door
 

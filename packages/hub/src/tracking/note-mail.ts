@@ -34,7 +34,7 @@ import { UNRETRACTED } from './note-sql.ts';
 import { standsFor } from './note-thread.ts';
 import { sendNotices } from './notify-items.ts';
 import { isRequest } from './risk.ts';
-import { spaceByMail } from './space-mail.ts';
+import { spaceByMail, spaceMail } from './space-mail.ts';
 import { commit, type WriteAnswer } from './write.ts';
 
 /** The most people one note goes to by mail. */
@@ -153,10 +153,11 @@ export async function mailNote(ctx: AppContext, job: Pick<JobRow, 'org_id' | 'pa
 }
 
 /** Hands a mail to Dispatch; undefined when it was taken, else why it was not, and whether trying again would change that. */
-async function sent(ctx: AppContext, mail: string, m: { readonly item_id: string; readonly address: string; readonly title: string }, text: string, from: string | undefined): Promise<{ readonly why: string; readonly final: boolean } | undefined> {
+async function sent(ctx: AppContext, mail: string, m: { readonly item_id: string; readonly workspace_id: string; readonly address: string; readonly title: string }, text: string, from: string | undefined): Promise<{ readonly why: string; readonly final: boolean } | undefined> {
   try {
     const token = await mintMailReply(ctx.db, m.item_id, mail);
-    const res = await postEvent(ctx, { kind: 'vantage.request_note', key: mail, title: m.title, text, ...(from ? { facts: [{ name: 'From', value: from }] } : {}), to: [{ person: m.address }], reply: { token } });
+    const address = await spaceMail(ctx, m.workspace_id);
+    const res = await postEvent(ctx, { kind: 'vantage.request_note', key: mail, title: m.title, text, ...(from ? { facts: [{ name: 'From', value: from }] } : {}), to: [{ person: m.address }], reply: { token, ...(address ? { address } : {}) } });
     const answer = (await res.json().catch(() => ({}))) as { readonly messages?: number; readonly repeat?: boolean; readonly error?: string };
     if (!res.ok) return { why: `${res.status} ${answer.error ?? ''}`.trim(), final: res.status === 400 || res.status === 422 };
     return answer.messages === 0 && !answer.repeat ? { why: 'Dispatch sends them no mail', final: true } : undefined;

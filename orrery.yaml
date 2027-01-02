@@ -892,6 +892,10 @@ features:
     - GET /api/v1/service-desk/draft
     - POST /api/v1/service-desk/draft
     - POST /api/v1/service-desk/hand
+    - GET /api/v1/service-desk/mail
+    - POST /api/v1/service-desk/mail/bring
+    - POST /api/v1/service-desk/mail/done
+    - PUT /api/v1/service-desk/mail/own
     - POST /api/v1/service-desk/step
     - POST /api/v1/service-desk/take
     pages: [/desk]
