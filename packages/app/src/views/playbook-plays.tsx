@@ -4,7 +4,7 @@
  * what a ticket will show.
  */
 import { useId, useState, type FormEvent } from 'react';
-import { FILLS, LATERS, MORNING, PLAY_MAX, STEP_KINDS, stepNote, type PlayStep, type StepKind } from '../../../hub/src/service-desk/playbook/plays.ts';
+import { FILLS, LATERS, MORNING, PLAY_MAX, STEP_KINDS, stepNote, whenWords, type PlayStep, type StepKind } from '../../../hub/src/service-desk/playbook/plays.ts';
 import type { PlaybookPlay, PlaybookPlays, PlaybookTeam } from '../../../hub/src/web/playbook-page.ts';
 import { MenuButton, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -13,11 +13,12 @@ import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { Ring, StepList } from './play-steps.tsx';
+import { TellTeam, type Told } from './playbook-tell.tsx';
 
 /** The lists as the team reads them, each opened in place. */
 export function TeamPlays({ rows }: { readonly rows: PlaybookTeam['plays'] }) {
   return (
-    <ul className="pb-card pb-plays">
+    <ul className="pbk-card pbk-plays">
       {rows.map((x) => (
         <li key={x.id}>
           <details>
@@ -54,7 +55,7 @@ export function Plays({ m }: { readonly m: PlaybookPlays }) {
         }
       />
       {m.rows.length ? (
-        <ul className="pb-card pb-plays">
+        <ul className="pbk-card pbk-plays">
           {m.rows.map((x) => (
             <li key={x.id}>
               <a href={x.href}>
@@ -67,7 +68,7 @@ export function Plays({ m }: { readonly m: PlaybookPlays }) {
           ))}
         </ul>
       ) : (
-        <p className="pb-own">A play is a short list of steps for something that comes in again and again. Write the one your desk gets most. A ticket it fits shows the steps beside the talk.</p>
+        <p className="pbk-own">A play is a short list of steps for something that comes in again and again. Write the one your desk gets most. A ticket it fits shows the steps beside the talk.</p>
       )}
     </div>
   );
@@ -102,7 +103,7 @@ function Extra({ s, set }: { readonly s: Draft; readonly set: (to: Partial<PlayS
         </>
       );
     case 'later':
-      return <MenuButton label="When" ariaLabel="When the ticket comes back" align="left" className="pb-val" items={LATERS.map((l) => ({ label: l.label, value: l.value, checked: l.value === (s.when ?? MORNING) }))} onPick={(when) => set({ when })} />;
+      return <MenuButton label="When" ariaLabel="When the ticket comes back" align="left" className="pbk-val" items={LATERS.map((l) => ({ label: l.label, value: l.value, checked: l.value === (s.when ?? MORNING) }))} onPick={(when) => set({ when })} />;
     case 'ask':
     case 'reply':
       return null;
@@ -125,21 +126,27 @@ export function PlayEditor({ m }: { readonly m: PlaybookPlay }) {
   };
   const url = `/api/v1/playbook/${encodeURIComponent(m.space.slug)}/plays`;
   const written = steps.filter((s) => s.text.trim());
-  const save = (e: FormEvent): void => {
-    e.preventDefault();
+  const [telling, setTelling] = useState(false);
+  const save = (told?: Told): void => {
     const filled = (s: Draft) => Object.fromEntries(Object.entries({ id: s.id, kind: s.kind, text: s.text, link: s.link, opens: s.opens, who: s.who, phone: s.phone, when: s.when }).filter(([k, v]) => k === 'id' || v?.trim()));
-    void w.run(m.id ? 'PUT' : 'POST', m.id ? `${url}/${m.id}` : url, { title, types, steps: written.map(filled) }, () => {
+    void w.run(m.id ? 'PUT' : 'POST', m.id ? `${url}/${m.id}` : url, { title, types, steps: written.map(filled), ...told }, () => {
       say('Saved. The tickets it fits show it now.');
       navigate(m.back);
     });
+  };
+  const done = (e: FormEvent): void => {
+    e.preventDefault();
+    if (m.tell) setTelling(true);
+    else save();
   };
   const drop = (): void => void w.run('DELETE', `${url}/${m.id}`, undefined, () => (say('It is out of the Playbook.'), navigate(m.back)));
   return (
     <div className="playbook">
       <PageHeader title={m.id ? m.play.title : 'Add a play'} actions={m.id ? <MenuButton label="More" ariaLabel="More about this play" align="right" className="btn tk-more" current={<Icon name="more" size={16} />} items={[{ label: 'Take it out of the Playbook', value: 'drop' }]} onPick={drop} /> : undefined} />
-      <div className="pb-write">
-        <form className="pb-mid" onSubmit={save}>
-          <section className="pb-card pb-form">
+      <div className="pbk-write">
+        <div className="pbk-mid">
+        <form className="pbk-mid" onSubmit={done}>
+          <section className="pbk-card pbk-form">
             <label>
               What goes wrong? Say it as it follows the word “when”.
               <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={PLAY_MAX.title} placeholder="A till will not open" autoFocus={!m.id} />
@@ -147,12 +154,12 @@ export function PlayEditor({ m }: { readonly m: PlaybookPlay }) {
             {m.types.length > 1 ? (
               <div role="group" aria-labelledby={`${id}-t`}>
                 <span id={`${id}-t`}>Which requests is it for?</span>
-                <span className="pb-set">
-                  <button type="button" className="pb-val" aria-pressed={!types.length} onClick={() => setTypes([])}>
+                <span className="pbk-set">
+                  <button type="button" className="pbk-val" aria-pressed={!types.length} onClick={() => setTypes([])}>
                     Any request
                   </button>
                   {m.types.map((t) => (
-                    <button key={t.name} type="button" className="pb-val" aria-pressed={types.includes(t.name)} onClick={() => setTypes(types.includes(t.name) ? types.filter((x) => x !== t.name) : [...types, t.name])}>
+                    <button key={t.name} type="button" className="pbk-val" aria-pressed={types.includes(t.name)} onClick={() => setTypes(types.includes(t.name) ? types.filter((x) => x !== t.name) : [...types, t.name])}>
                       {t.title}
                     </button>
                   ))}
@@ -160,12 +167,12 @@ export function PlayEditor({ m }: { readonly m: PlaybookPlay }) {
               </div>
             ) : null}
           </section>
-          <ol className="pb-steps" aria-label="Steps">
+          <ol className="pbk-steps" aria-label="Steps">
             {steps.map((s, i) => (
-              <li key={s.at} className="pb-card">
-                <span className="pb-num">{i + 1}</span>
+              <li key={s.at} className="pbk-card">
+                <span className="pbk-num">{i + 1}</span>
                 <input className="field" aria-label={`Step ${i + 1}`} value={s.text} maxLength={PLAY_MAX.text} placeholder={i ? 'And then' : 'Ask for a full restart'} onChange={(e) => set(s.at, { text: e.target.value })} />
-                <span className="pb-tools">
+                <span className="pbk-tools">
                   <button type="button" className="ib" aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                     <Icon name="chevron" size={14} className="flip" />
                   </button>
@@ -176,14 +183,14 @@ export function PlayEditor({ m }: { readonly m: PlaybookPlay }) {
                     <Icon name="close" size={14} />
                   </button>
                 </span>
-                <div className="pb-extra">
-                  <MenuButton label={shownAs(s.kind)} ariaLabel={`What step ${i + 1} is`} align="left" className="pb-val" items={STEP_KINDS.map((k) => ({ label: k.label, value: k.id, checked: k.id === s.kind }))} onPick={(k) => set(s.at, { kind: k as StepKind })} />
+                <div className="pbk-extra">
+                  <MenuButton label={shownAs(s.kind)} ariaLabel={`What step ${i + 1} is`} align="left" className="pbk-val" items={STEP_KINDS.map((k) => ({ label: k.label, value: k.id, checked: k.id === s.kind }))} onPick={(k) => set(s.at, { kind: k as StepKind })} />
                   <Extra s={s} set={(to) => set(s.at, to)} />
                 </div>
               </li>
             ))}
           </ol>
-          <div className="pb-foot">
+          {telling ? null : <div className="pbk-foot">
             <button type="button" className="btn" disabled={steps.length >= PLAY_MAX.steps} onClick={() => setSteps([...steps, blank()])}>
               Add a step
             </button>
@@ -193,10 +200,12 @@ export function PlayEditor({ m }: { readonly m: PlaybookPlay }) {
             <button className="btn primary" disabled={w.busy || !title.trim() || !written.length}>
               Save it
             </button>
-          </div>
-          <WriteError text={w.error} />
+          </div>}
+          {telling ? null : <WriteError text={w.error} />}
         </form>
-        <aside className="pb-side">
+        {telling ? <TellTeam start={`${m.id ? '' : 'New: '}what we do when ${whenWords(title.trim())}`.replace(/^what/, 'What')} busy={w.busy} error={w.error} send={save} back={() => setTelling(false)} /> : null}
+        </div>
+        <aside className="pbk-side">
           <section className="tk-card ps-card" aria-label="As a ticket shows it">
             <h2 className="ps-title">
               <small>What we do when</small>
@@ -213,7 +222,7 @@ export function PlayEditor({ m }: { readonly m: PlaybookPlay }) {
             />
             {written.length ? null : <p>Your steps show here as a ticket will show them.</p>}
           </section>
-          {m.given ? <p className="pb-own">{m.given}. {m.used ? `${m.used === 1 ? 'One ticket' : `${m.used} tickets`} followed it.` : 'No ticket followed it yet.'}</p> : null}
+          {m.given ? <p className="pbk-own">{m.given}. {m.used ? `${m.used === 1 ? 'One ticket' : `${m.used} tickets`} followed it.` : 'No ticket followed it yet.'}</p> : null}
         </aside>
       </div>
     </div>

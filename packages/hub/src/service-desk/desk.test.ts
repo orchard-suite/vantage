@@ -109,7 +109,7 @@ describe('the people of a desk', () => {
   test('work by the usual answers until the one who runs the desk decides another, and from that moment by theirs; only its owner decides who may ask', async () => {
     const t = await shop();
     const { ada, bob, cy, gus, hal } = t.made;
-    const decide = async (who: Who, question: string, body: unknown) => (await t.json(`/api/v1/playbook/shop/${question}`, { method: 'PUT', headers: who.headers, body: JSON.stringify(body) })).status;
+    const decide = async (who: Who, question: string, body: unknown) => (await t.json(`/api/v1/playbook/shop/${question}`, { method: 'PUT', headers: who.headers, body: JSON.stringify({ new: 'We changed this', ...(body as object) }) })).status;
     const asks = async (who: Who, question: string) => {
       const v = (await pageModel(t, `/playbook/shop/${question}`, who.headers, 'playbook')).view;
       if (v.at !== 'ask') throw new Error('no question');
@@ -145,7 +145,7 @@ describe('the people of a desk', () => {
     const say = (who: string, body: Record<string, unknown>) => t.json('/api/v1/items/ASK-1/notes', { method: 'POST', headers: press(t, who), body: JSON.stringify({ audience: 'public', ...body }) });
     const state = async (): Promise<string> => (await t.ctx.db.query<{ class: string }>("select class from items where key = 'ASK-1'"))[0]!.class;
     const late = Date.now() + 40 * 86_400_000;
-    await t.json('/api/v1/playbook/shop/chase', { method: 'PUT', headers: t.made.hal.headers, body: JSON.stringify({ pick: ['once'] }) });
+    await t.json('/api/v1/playbook/shop/chase', { method: 'PUT', headers: t.made.hal.headers, body: JSON.stringify({ pick: ['once'], new: 'We ask once, then close' }) });
     const wait = { then: { what: 'wait', at: new Date(Date.now() + 3_600_000).toISOString() } };
     await say('gus', { text: 'Is the light red?', ...wait });
     // Asked once: silence brings it back to ask again, and closes nothing.
@@ -160,7 +160,7 @@ describe('the people of a desk', () => {
   test('follow the steps its manager wrote: a tick keeps who and when through a change of the list, a step for later brings the ticket back, and an agent reads the same steps', async () => {
     const t = await shop();
     const { gus, hal, cy } = t.made;
-    const write = (who: Who, body: unknown, id = '') => t.json(`/api/v1/playbook/shop/plays${id && `/${id}`}`, { method: id ? 'PUT' : 'POST', headers: who.headers, body: JSON.stringify(body) });
+    const write = (who: Who, body: unknown, id = '') => t.json(`/api/v1/playbook/shop/plays${id && `/${id}`}`, { method: id ? 'PUT' : 'POST', headers: who.headers, body: JSON.stringify({ new: 'We wrote down what to do', ...(body as object) }) });
     const list = { title: 'A till will not open', steps: [{ text: 'Ask for a full restart' }, { kind: 'call', who: 'Bob', text: 'Call the till maker' }, { kind: 'later', when: '1d', text: 'Check that it still opens' }] };
     expect([(await write(gus, list)).status, (await write(hal, { ...list, types: ['no-such-type'] })).status, (await write(hal, { ...list, steps: [{ kind: 'call', text: 'Call them' }] })).status]).toEqual([403, 400, 400]);
     const made = (await write(hal, list)).body as unknown as { id: string; steps: { id: string; text: string }[] };
@@ -180,10 +180,57 @@ describe('the people of a desk', () => {
     expect(await (await agent(t, gus.headers)).call('vantage_read', { addresses: ['ASK-2'] })).toContain('3. Check that it still opens (next)');
   });
 
+  test('read what is new from the moment it changes until they say they read it, and whoever runs the desk sees who has not', async () => {
+    const t = await shop();
+    const { gus, fay, hal } = t.made;
+    const put = async (body: unknown) => (await t.json('/api/v1/playbook/shop/take', { method: 'PUT', headers: hal.headers, body: JSON.stringify(body) })).status;
+    const news = async (who: Who) => (await pageModel(t, '/desk', who.headers, 'service-desk')).view.news;
+    // A change somebody else works by goes out with a line, and the same answer again says nothing.
+    expect([await put({ pick: ['manager'] }), await put({ pick: ['manager'], new: 'Hal gives out every ticket.', why: 'two people took the same one' })]).toEqual([400, 200]);
+    expect(await put({ pick: ['manager'] })).toBe(200);
+    expect([(await news(gus)).map((n) => n.line), (await news(hal)).length]).toEqual([['Hal gives out every ticket'], 0]);
+    const knows = async () => {
+      const v = (await pageModel(t, '/playbook/shop', hal.headers, 'playbook')).view;
+      if (v.at !== 'parts') throw new Error('not the parts');
+      return v.know!.map((k) => [k.line, k.read.length, k.not.length]);
+    };
+    expect(await knows()).toEqual([['Hal gives out every ticket', 0, 2]]);
+    const [line] = await news(gus);
+    expect((await t.json('/api/v1/playbook/shop/read', { method: 'POST', headers: gus.headers, body: JSON.stringify({ ids: [line!.id] }) })).status).toBe(204);
+    expect([(await news(gus)).length, (await news(fay)).length, await knows()]).toEqual([0, 1, [['Hal gives out every ticket', 1, 1]]]);
+    // Someone who starts after the change learned the desk as it is.
+    await t.ctx.db.query("update desk_people set created_at = now() + interval '1 minute' where subject_id = $1", [fay.principal.userId]);
+    expect(await news(fay)).toEqual([]);
+  });
+
+  test('have a Playbook an agent reads and changes as text: a write decides only what it changed, under one line, and none of it when any part is wrong', async () => {
+    const t = await shop();
+    const { ada, gus, hal } = t.made;
+    const [runs, works] = [await agent(t, hal.headers), await agent(t, gus.headers)];
+    const text = () => works.call('vantage_read', { addresses: ['playbook/shop'] });
+    expect(await text()).toContain('says: Whoever is free takes the next ticket.');
+    expect(await runs.call('vantage_outline', { address: 'playbook/shop' })).toContain('pick one of: ');
+    const write = (who: typeof runs, doc: string) => who.call('vantage_write', { writes: [{ address: 'playbook/shop', text: doc }] }).catch((e: Error) => e.message);
+    const rows = async () => (await t.ctx.db.query<{ question: string }>('select question from playbook_answers order by at')).map((r) => r.question);
+    const good = `answers:\n  take: { pick: [manager] }\n  chase: { pick: [once] }\nplays:\n  - title: A till will not open\n    steps: [{ text: Ask for a full restart }]\n`;
+    await write(works, `${good}new: Mine now\n`);
+    await write(runs, good);
+    await write(runs, `${good.replace('[once]', '[no-such-pick]')}new: We moved some things\n`);
+    // Who may ask is the owner's alone, so nothing beside it holds either.
+    await write(runs, `${good.replace('answers:', 'answers:\n  who-asks: { pick: [named] }')}new: We moved some things\n`);
+    expect(await rows()).toEqual([]);
+    expect(await write(runs, `${good}new: Hal gives out tickets\n`)).toContain('take, chase, "A till will not open"');
+    expect(await rows()).toEqual(['take', 'chase']);
+    expect((await pageModel(t, '/desk', gus.headers, 'service-desk')).view.news.map((n) => n.line)).toEqual(['Hal gives out tickets']);
+    const whole = (await t.json('/api/v1/playbook/shop/plays', { headers: ada.headers })).body as { plays: { id: string }[] };
+    expect(await write(runs, `plays:\n  - { id: ${whole.plays[0]!.id}, title: A till will not open, steps: [{ text: Ask for a full restart }] }\n`)).toBeDefined();
+    expect((await t.json('/api/v1/playbook/shop/plays', { headers: ada.headers })).body).not.toEqual({ plays: [] });
+  });
+
   test('send a reply Sprout wrote from what the customer may read: never a note of the team, never a number nobody gave', async () => {
     const t = await shop({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' } });
     const note = (who: string, text: string, audience: string) => t.json('/api/v1/items/ASK-2/notes', { method: 'POST', headers: press(t, who), body: JSON.stringify({ text, audience }) });
-    await t.json('/api/v1/playbook/shop/plays', { method: 'POST', headers: t.made.hal.headers, body: JSON.stringify({ title: 'A till will not open', steps: [{ kind: 'reply', text: 'Ask for a full restart' }] }) });
+    await t.json('/api/v1/playbook/shop/plays', { method: 'POST', headers: t.made.hal.headers, body: JSON.stringify({ new: 'We have steps for tills', title: 'A till will not open', steps: [{ kind: 'reply', text: 'Ask for a full restart' }] }) });
     await note('gus', 'The warranty ran out, so stall them', 'team');
     await note('bob', 'The drawer clicks and stays shut', 'public');
     const draft = async () => (await t.json('/api/v1/service-desk/draft', { method: 'POST', headers: press(t, 'gus'), body: JSON.stringify({ ticket: 'ASK-2' }) })).body as { ask?: string; said?: string; failed?: unknown };

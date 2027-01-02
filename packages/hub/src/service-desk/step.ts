@@ -61,19 +61,20 @@ export function stepOf(f: StepFacts, rules: DeskRules, cal: WorkCalendar, now: n
   return { what: 'write', at: due(cal, ours.at, spanOf(f.cls === 'in-progress' ? rules.underWay : rules.word, f.high)) };
 }
 
-interface TalkRow {
+/** One word said between a desk and whoever asked. */
+export interface TalkRow {
   readonly item_id: string;
+  readonly position: string | number;
   readonly at: Date;
   readonly actor_id: string | null;
   readonly theirs: boolean;
   readonly outside: string | null;
 }
 
-/** Who spoke last on each of these tickets, in one read of their logs. A ticket someone filed for themselves and owns is talked about by its team alone. */
-export async function talkOn(db: Db, ids: readonly string[]): Promise<ReadonlyMap<string, Talk>> {
-  if (!ids.length) return new Map();
-  const rows = await db.query<TalkRow>(
-    `select w.item_id, w.at, w.actor_id, w.theirs, w.outside from (
+/** Every word said between the desk and whoever asked on these tickets, the oldest first. A ticket someone filed for themselves and owns is talked about by its team alone. */
+export const wordsOn = (db: Db, ids: readonly string[]): Promise<readonly TalkRow[]> =>
+  db.query<TalkRow>(
+    `select w.item_id, w.position, w.at, w.actor_id, w.theirs, w.outside from (
        select e.item_id, e.position, e.at, e.type, e.data, e.actor_id, e.actor_kind, e.data ->> 'outside' as outside, i.asker_id,
               e.type in ('noted', 'answered', 'moved') and (e.data ? 'mailed' or e.data ? 'outside'
                 or ((e.actor_id = i.asker_id or i.askers ? coalesce(e.actor_id, '')) and (i.owner_kind = 'user' and i.owner_id = e.actor_id) is not true)) as theirs
@@ -86,6 +87,10 @@ export async function talkOn(db: Db, ids: readonly string[]): Promise<ReadonlyMa
       order by w.position`,
     [[...ids]],
   );
+
+/** Who spoke last on each of these tickets, in one read of their logs. */
+export async function talkOn(db: Db, ids: readonly string[]): Promise<ReadonlyMap<string, Talk>> {
+  const rows = ids.length ? await wordsOn(db, ids) : [];
   const out = new Map<string, Talk>();
   for (const r of rows) {
     const had = out.get(r.item_id) ?? { tries: 0 };

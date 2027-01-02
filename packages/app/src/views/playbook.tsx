@@ -6,8 +6,8 @@
  */
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { daysOf, detailsFor, wholeAnswer, questionOf, type Answer, type Detail } from '../../../hub/src/service-desk/playbook/questions.ts';
-import { dateText } from '../../../hub/src/service-desk/playbook/words.ts';
+import { daysOf, detailsFor, sameAnswer, wholeAnswer, questionOf, type Answer, type Detail } from '../../../hub/src/service-desk/playbook/questions.ts';
+import { dateText, listed } from '../../../hub/src/service-desk/playbook/words.ts';
 import type { PartCard, PlaybookAsk, PlaybookParts, PlaybookTeam } from '../../../hub/src/web/playbook-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton, Switch, WriteError } from '../kit/controls.tsx';
@@ -19,6 +19,7 @@ import { navigate } from '../lib/router.ts';
 import { usePhone } from '../lib/window-width.ts';
 import { useWrite } from '../lib/write.ts';
 import { DeskTabs } from './desk-tabs.tsx';
+import { NewsCards, TellTeam, type Told } from './playbook-tell.tsx';
 import { PlayEditor, Plays, TeamPlays } from './playbook-plays.tsx';
 
 type Page = ViewOf<'playbook'>;
@@ -55,7 +56,7 @@ function Parts({ m }: { readonly m: PlaybookParts }) {
         }
       />
       {m.next ? (
-        <section className="pb-next" aria-label="Next to decide">
+        <section className="pbk-next" aria-label="Next to decide">
           <div>
             <small>Next to decide</small>
             <h2>{m.next.ask}</h2>
@@ -66,26 +67,60 @@ function Parts({ m }: { readonly m: PlaybookParts }) {
           </a>
         </section>
       ) : null}
-      <p className="pb-count">
+      <p className="pbk-count">
         <b>
           {m.parts.length} parts of a {m.desk ? 'desk' : 'team'} that runs well
         </b>
         {counts}
       </p>
-      <ol className="pb-parts">
+      <ol className="pbk-parts">
         {m.parts.map((x) => (
           <li key={x.n}>
-            <span className="pb-top">
+            <span className="pbk-top">
               {x.n}
-              <span className={`pb-pill ${x.state}`}>{STATE[x.state]}</span>
+              <span className={`pbk-pill ${x.state}`}>{STATE[x.state]}</span>
             </span>
             <a href={x.href}>{x.name}</a>
             <span>{x.line}</span>
           </li>
         ))}
       </ol>
+      {m.know || m.talk ? (
+        <div className="pbk-two">
+          {m.know ? (
+            <section className="pbk-card">
+              <h2>Does the team know?</h2>
+              {m.know.length ? (
+                <ul className="pbk-know">
+                  {m.know.map((k) => (
+                    <li key={k.line}>
+                      <span>{k.line}</span>
+                      <span className={`pbk-pill ${k.not.length ? 'yours' : 'decided'}`}>{knows(k)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Nothing changed in the last 30 days.</p>
+              )}
+            </section>
+          ) : null}
+          {m.talk ? (
+            <section className="pbk-card">
+              <h2>Talk about it on {m.talk.on}</h2>
+              <p>{m.talk.line}</p>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
+}
+
+/** Who has read a line, or who has not while anyone is left: two by name, and the rest by how many. */
+function knows({ read, not }: { readonly read: readonly string[]; readonly not: readonly string[] }): string {
+  const who = not.length ? not : read;
+  const names = who.length > 3 ? [...who.slice(0, 2), `${who.length - 2} more`] : who;
+  return `${listed(names)} ${!not.length ? 'read it' : not.length === 1 ? 'has not' : 'have not'}`;
 }
 
 function Team({ m }: { readonly m: PlaybookTeam }) {
@@ -106,16 +141,17 @@ function Team({ m }: { readonly m: PlaybookTeam }) {
           ) : undefined
         }
       />
-      <input className="field pb-find" type="search" aria-label="Find something in the Playbook" placeholder="What do we do when…" value={find} onChange={(e) => setFind(e.target.value)} />
+      <input className="field pbk-find" type="search" aria-label="Find something in the Playbook" placeholder="What do we do when…" value={find} onChange={(e) => setFind(e.target.value)} />
+      <NewsCards slug={m.space.slug} news={m.news} since={m.since} />
       {plays.length ? (
         <>
-          <h2 className="pb-head">What we do when</h2>
+          <h2 className="pbk-head">What we do when</h2>
           <TeamPlays rows={plays} />
-          {parts.length ? <h2 className="pb-head">How we work</h2> : null}
+          {parts.length ? <h2 className="pbk-head">How we work</h2> : null}
         </>
       ) : null}
-      {plays.length || parts.length ? null : <p className="pb-own">Nothing in this Playbook says that.</p>}
-      {parts.length ? <div className="pb-card pb-team">
+      {plays.length || parts.length ? null : <p className="pbk-own">Nothing in this Playbook says that.</p>}
+      {parts.length ? <div className="pbk-card pbk-team">
         {parts.map((x) => (
           <section key={x.name}>
             <h2>{x.name}</h2>
@@ -136,9 +172,9 @@ function Days({ value, set, shut }: { readonly value: string; readonly set: (v: 
   const [day, setDay] = useState('');
   const days = daysOf(value);
   return (
-    <span className="pb-set">
+    <span className="pbk-set">
       {days.map((d) => (
-        <button key={d} type="button" className="pb-val" disabled={shut} aria-label={`Take off ${dateText(d)}`} onClick={() => set(days.filter((x) => x !== d).join(','))}>
+        <button key={d} type="button" className="pbk-val" disabled={shut} aria-label={`Take off ${dateText(d)}`} onClick={() => set(days.filter((x) => x !== d).join(','))}>
           {dateText(d)}
           {shut ? null : <Icon name="close" size={12} />}
         </button>
@@ -158,16 +194,16 @@ function Days({ value, set, shut }: { readonly value: string; readonly set: (v: 
 function DetailRow({ d, value, set, people, shut }: { readonly d: Detail; readonly value: string; readonly set: (v: string) => void; readonly people: PlaybookAsk['people']; readonly shut: boolean }) {
   const picked = daysOf(value);
   return (
-    <div className="pb-row">
+    <div className="pbk-row">
       <span>{d.label}</span>
       {d.kind === 'switch' ? (
         <Switch on={value === 'on'} label={d.label} disabled={shut} onFlip={(on) => set(on ? 'on' : 'off')} />
       ) : d.kind === 'days' ? (
         <Days value={value} set={set} shut={shut} />
       ) : d.kind === 'people' ? (
-        <span className="pb-set">
+        <span className="pbk-set">
           {people.map((h) => (
-            <button key={h.id} type="button" className="pb-val" disabled={shut} aria-pressed={picked.includes(h.id)} onClick={() => set((picked.includes(h.id) ? picked.filter((x) => x !== h.id) : [...picked, h.id]).join(','))}>
+            <button key={h.id} type="button" className="pbk-val" disabled={shut} aria-pressed={picked.includes(h.id)} onClick={() => set((picked.includes(h.id) ? picked.filter((x) => x !== h.id) : [...picked, h.id]).join(','))}>
               {h.name}
             </button>
           ))}
@@ -175,7 +211,7 @@ function DetailRow({ d, value, set, people, shut }: { readonly d: Detail; readon
       ) : shut ? (
         <span>{d.options.find((o) => o.value === value)?.label}</span>
       ) : (
-        <MenuButton label={d.label} ariaLabel={d.label} align="right" className="pb-val" items={d.options.map((o) => ({ label: o.label, value: o.value, checked: o.value === value }))} onPick={set} />
+        <MenuButton label={d.label} ariaLabel={d.label} align="right" className="pbk-val" items={d.options.map((o) => ({ label: o.label, value: o.value, checked: o.value === value }))} onPick={set} />
       )}
     </div>
   );
@@ -187,28 +223,34 @@ function Ask({ m }: { readonly m: PlaybookAsk }) {
   const { run, busy, error } = useWrite();
   // The settings say what no choice here does, so none stands until one is picked.
   const [a, setA] = useState<Answer>(m.own ? { pick: [], with: m.answer.with } : m.answer);
+  /** The answer that waits for its line to the team. */
+  const [telling, setTelling] = useState<Answer>();
   const shut = m.closed !== undefined;
   const details = a.pick.length ? detailsFor(q, a.pick) : [];
   const valid = a.pick.length > 0 && details.every((d) => d.kind !== 'people' || daysOf(a.with[d.id]).length > 0);
   const url = `/api/v1/playbook/${encodeURIComponent(m.space.slug)}/${encodeURIComponent(m.id)}`;
   const changes = useQuery({ queryKey: ['playbook-changes', m.space.slug, m.id, a], queryFn: ({ signal }) => get<{ changes: string }>(`${url}/changes?answer=${encodeURIComponent(JSON.stringify(a))}`, signal), enabled: m.desk && !shut && valid, placeholderData: keepPreviousData, retry: false });
+  const change = (to: Answer): void => (setA(to), setTelling(undefined));
   const pick = (id: string): void => {
     const next = !m.many ? [id] : a.pick.includes(id) ? a.pick.filter((x) => x !== id) : m.choices.map((c) => c.id).filter((c) => c === id || a.pick.includes(c));
-    setA(next.length ? { pick: next, with: { ...wholeAnswer(q, { pick: next, with: a.with }).with } } : { pick: [], with: a.with });
+    change(next.length ? { pick: next, with: { ...wholeAnswer(q, { pick: next, with: a.with }).with } } : { pick: [], with: a.with });
   };
-  const decide = (answer: Answer): void =>
-    void run('PUT', url, answer, () => {
+  const name = (id: string): string => m.people.find((h) => h.id === id)?.name ?? 'someone';
+  const short = (x: Answer): string => q.short(x, name);
+  const send = (answer: Answer, told?: Told): void =>
+    void run('PUT', url, { ...answer, ...told }, () => {
       say('Decided. The desk works this way from now on.');
       navigate(m.then);
     });
+  const decide = (answer: Answer): void => (m.tell && (m.own !== undefined || !sameAnswer(m.answer, answer)) ? setTelling(answer) : send(answer));
   return (
     <div className="playbook">
-      <div className="pb-ask">
-        <ul className="pb-list" aria-label="Parts of the Playbook">
+      <div className="pbk-ask">
+        <ul className="pbk-list" aria-label="Parts of the Playbook">
           {m.parts.map((x) => (
             <li key={x.name}>
               <a href={x.href} {...(x.on ? { 'aria-current': 'true' as const } : {})}>
-                <span className={x.decided ? 'pb-tick' : 'pb-tick open'} role="img" aria-label={x.decided ? 'Decided' : 'Not decided yet'}>
+                <span className={x.decided ? 'pbk-tick' : 'pbk-tick open'} role="img" aria-label={x.decided ? 'Decided' : 'Not decided yet'}>
                   {x.decided ? <Icon name="check" size={11} /> : null}
                 </span>
                 {x.name}
@@ -216,22 +258,22 @@ function Ask({ m }: { readonly m: PlaybookAsk }) {
             </li>
           ))}
         </ul>
-        <section className="pb-mid">
-          <p className="pb-of">
+        <section className="pbk-mid">
+          <p className="pbk-of">
             <span>{m.of}</span>
             {m.given ? <span>{m.given}</span> : null}
           </p>
           <h1>{m.ask}</h1>
-          <p className="pb-why">{m.why}</p>
-          {m.own ? <p className="pb-own">{m.own}</p> : null}
-          <div className="pb-picks" role={m.many ? 'group' : 'radiogroup'} aria-label={m.ask}>
+          <p className="pbk-why">{m.why}</p>
+          {m.own ? <p className="pbk-own">{m.own}</p> : null}
+          <div className="pbk-picks" role={m.many ? 'group' : 'radiogroup'} aria-label={m.ask}>
             {m.choices.map((c) => (
-              <button key={c.id} type="button" className="pb-pick" role={m.many ? 'checkbox' : 'radio'} aria-checked={a.pick.includes(c.id)} disabled={shut} onClick={() => pick(c.id)}>
+              <button key={c.id} type="button" className="pbk-pick" role={m.many ? 'checkbox' : 'radio'} aria-checked={a.pick.includes(c.id)} disabled={shut} onClick={() => pick(c.id)}>
                 <i>{m.many && a.pick.includes(c.id) ? <Icon name="check" size={12} /> : null}</i>
                 <span>
                   <b>
                     {c.label}
-                    {c.usual ? <span className="pb-pill usual">Usual answer</span> : null}
+                    {c.usual ? <span className="pbk-pill usual">Usual answer</span> : null}
                   </b>
                   <small>{c.line}</small>
                 </span>
@@ -239,16 +281,16 @@ function Ask({ m }: { readonly m: PlaybookAsk }) {
             ))}
           </div>
           {details.length ? (
-            <div className="pb-card pb-rows">
+            <div className="pbk-card pbk-rows">
               {details.map((d) => (
-                <DetailRow key={d.id} d={d} value={a.with[d.id] ?? d.usual} people={m.people} shut={shut} set={(v) => setA({ ...a, with: { ...a.with, [d.id]: v } })} />
+                <DetailRow key={d.id} d={d} value={a.with[d.id] ?? d.usual} people={m.people} shut={shut} set={(v) => change({ ...a, with: { ...a.with, [d.id]: v } })} />
               ))}
             </div>
           ) : null}
-          <WriteError text={error} />
-          <div className="pb-foot">
+          {telling ? <TellTeam start={!m.own && short(telling) === short(m.answer) ? '' : short(telling)} busy={busy} error={error} send={(told) => send(telling, told)} back={() => setTelling(undefined)} /> : <WriteError text={error} />}
+          {telling ? null : <div className="pbk-foot">
             {shut ? (
-              <span className="pb-own">{m.closed}</span>
+              <span className="pbk-own">{m.closed}</span>
             ) : (
               <button type="button" className="btn" disabled={busy} onClick={() => decide(wholeAnswer(q, { pick: m.usual, with: {} }))}>
                 Use the usual answer
@@ -259,31 +301,31 @@ function Ask({ m }: { readonly m: PlaybookAsk }) {
             </a>
             {shut ? null : (
               <button type="button" className="btn primary" disabled={busy || !valid} onClick={() => decide({ pick: a.pick, with: Object.fromEntries(details.map((d) => [d.id, a.with[d.id] ?? d.usual])) })}>
-                Decide and tell the team
+                {m.tell ? 'Decide and tell the team' : 'Decide it'}
               </button>
             )}
-          </div>
+          </div>}
         </section>
-        <aside className="pb-side" aria-label="What to know">
+        <aside className="pbk-side" aria-label="What to know">
           {m.fact ? (
-            <section className="pb-card">
+            <section className="pbk-card">
               <h2>On your desk now</h2>
-              <b className="pb-big">{m.fact.big}</b>
+              <b className="pbk-big">{m.fact.big}</b>
               <p>{m.fact.line}</p>
             </section>
           ) : null}
           {m.desk && !shut ? (
-            <section className="pb-card">
+            <section className="pbk-card">
               <h2>What changes when you decide</h2>
               <p aria-live="polite">{!valid ? 'Pick an answer to see it.' : changes.isError ? 'This could not be read. Your answer still holds once you decide.' : (changes.data?.changes ?? 'Reading your desk.')}</p>
             </section>
           ) : null}
-          <section className="pb-card">
+          <section className="pbk-card">
             <h2>How you will know it is kept</h2>
             <p>{m.kept}</p>
           </section>
           {m.settings ? (
-            <p className="pb-own">
+            <p className="pbk-own">
               This is also in the space&apos;s settings. <a href={m.settings}>Open them</a>
             </p>
           ) : null}

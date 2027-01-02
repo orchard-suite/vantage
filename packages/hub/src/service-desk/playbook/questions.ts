@@ -465,6 +465,12 @@ export const QUESTIONS: readonly PlaybookQuestion[] = [
 const BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
 export const questionOf = (id: string): PlaybookQuestion | undefined => BY_ID.get(id);
 
+/** The questions a space answers: a desk's are all of them. */
+export const asked = (q: PlaybookQuestion, desk: boolean): boolean => desk || q.everyone === true;
+
+/** Whether two whole answers have a desk work the same way. */
+export const sameAnswer = (a: Answer, b: Answer): boolean => [...a.pick].sort().join() === [...b.pick].sort().join() && [...new Set([...Object.keys(a.with), ...Object.keys(b.with)])].every((k) => a.with[k] === b.with[k]);
+
 /** The details that go with these picks. */
 export const detailsFor = (q: PlaybookQuestion, pick: readonly string[]): readonly Detail[] => q.details.filter((d) => !d.when || d.when.some((id) => pick.includes(id)));
 

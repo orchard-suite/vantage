@@ -352,7 +352,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
 }
 
 interface Open {
-  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'analytics-grants' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'status' | 'query' | 'journal' | 'sprout' | 'file' | 'dashboard';
+  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'analytics-grants' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'playbook' | 'hub-settings' | 'status' | 'query' | 'journal' | 'sprout' | 'file' | 'dashboard';
   readonly key: string;
   failed?: string;
   doc?: { at: DocumentAt; yaml: string; pages: Map<string, string>; touched: Set<string>; yamlTouched: boolean };
@@ -373,8 +373,8 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
   const order: string[] = [];
   const thing = async (a: Address): Promise<Open> => {
     refusePatch(a);
-    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'analytics-grants' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'time' && a.kind !== 'timesheet' && a.kind !== 'load-budgets' && a.kind !== 'hub-settings' && a.kind !== 'sprout' && a.kind !== 'file' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day' && a.kind !== 'dashboard') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the analytics grants, the favorites, a conflict, an exception, a delegation, a delegation job, the budgets, the time settings, a timesheet, the load budgets, the hub settings, what shapes Sprout, a file in your store, a status edition, a saved query, a journal day, or a dashboard; a new thing is a vantage_write');
-    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'analytics-grants' ? ANALYTICS_GRANTS : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'dashboard' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
+    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'analytics-grants' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'time' && a.kind !== 'timesheet' && a.kind !== 'load-budgets' && a.kind !== 'playbook' && a.kind !== 'hub-settings' && a.kind !== 'sprout' && a.kind !== 'file' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day' && a.kind !== 'dashboard') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the analytics grants, the favorites, a conflict, an exception, a delegation, a delegation job, the budgets, the time settings, a timesheet, the load budgets, the hub settings, what shapes Sprout, a file in your store, a status edition, a saved query, a journal day, or a dashboard; a new thing is a vantage_write');
+    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'analytics-grants' ? ANALYTICS_GRANTS : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'playbook' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'dashboard' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
     let o = open.get(key);
     if (o) return o;
     if (a.kind === 'journal-day') {
@@ -383,7 +383,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     } else if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'status' || a.kind === 'query') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
-    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'dashboard') {
+    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'playbook' || a.kind === 'hub-settings' || a.kind === 'dashboard') {
       const t = await readThing(ctx, p, a);
       o = { kind: a.kind, key, record: { text: t.text, current: t.text }, revision: t.version };
     } else if (a.kind === 'item') {
@@ -414,7 +414,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       o = await thing(a);
       if (o.failed) continue;
       const part = partOf(a);
-      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'dashboard') {
+      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'playbook' || a.kind === 'hub-settings' || a.kind === 'dashboard') {
         const r = o.record!;
         yamlOp(e);
         if (e.op) {
@@ -513,7 +513,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       out.push(await settle(() => commitStanding(ctx, p, Number(o.key.slice(DELEGATIONS.length + 1)), r.text), o.key, 'delegations-and-proposals'));
       continue;
     }
-    if (o.kind === 'routine' || o.kind === 'budgets' || o.kind === 'time' || o.kind === 'timesheet' || o.kind === 'load-budgets' || o.kind === 'hub-settings' || o.kind === 'sprout' || o.kind === 'file') {
+    if (o.kind === 'routine' || o.kind === 'budgets' || o.kind === 'time' || o.kind === 'timesheet' || o.kind === 'load-budgets' || o.kind === 'playbook' || o.kind === 'hub-settings' || o.kind === 'sprout' || o.kind === 'file') {
       const a = parseAddress(o.key) as WorkAddress;
       out.push(await settle(() => commitWork(ctx, p, a, o.record!.text), o.key, topicOf(a)));
       continue;

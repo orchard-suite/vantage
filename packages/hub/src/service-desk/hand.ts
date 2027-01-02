@@ -20,15 +20,18 @@ export interface DeskHand {
   readonly id: string;
   readonly email: string;
   readonly name: string;
+  /** When they came to the desk. */
+  readonly since: Date;
 }
 
 /** Everyone who works a desk now, or only who runs it, themselves or through a team, by name. */
 const onDesk = (db: Db, workspaceId: string, standings: readonly Standing[]): Promise<DeskHand[]> =>
   db.query<DeskHand>(
-    `select u.id, u.email, coalesce(nullif(u.display_name, ''), u.email) as name from users u
-      where u.email is not null and u.disabled_at is null and exists (select 1 from desk_people d where d.workspace_id = $1 and d.standing = any($2::text[])
-        and (d.subject_kind = 'user' and d.subject_id = u.id or d.subject_kind = 'team' and exists (select 1 from team_members m where m.team_id = d.subject_id and m.user_id = u.id)))
-      order by name`,
+    `select u.id, u.email, coalesce(nullif(u.display_name, ''), u.email) as name, min(d.since) as since from users u
+       join (select subject_id as user_id, created_at as since from desk_people where workspace_id = $1 and standing = any($2::text[]) and subject_kind = 'user'
+             union all select m.user_id, greatest(d.created_at, m.created_at) from desk_people d join team_members m on m.team_id = d.subject_id where d.workspace_id = $1 and d.standing = any($2::text[]) and d.subject_kind = 'team') d on d.user_id = u.id
+      where u.email is not null and u.disabled_at is null
+      group by u.id, u.email, u.display_name order by name`,
     [workspaceId, [...standings]],
   );
 

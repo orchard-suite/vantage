@@ -2,6 +2,9 @@
 
 const HOUR_MS = 3_600_000;
 
+/** How long the line about a change may be, and its reason. */
+export const NEWS_MAX = { line: 160, why: 200 } as const;
+
 /** A length of working time: hours (`4h`) or working days (`2d`). */
 export type Length = `${number}${'h' | 'd'}`;
 

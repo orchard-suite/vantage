@@ -11,7 +11,8 @@ import { badRequest, forbidden, HttpError } from '../../http.ts';
 import { shared } from '../../shared/held.ts';
 import { kindsIn, rootOf } from '../../tracking/kinds.ts';
 import type { Place } from './decide.ts';
-import { LATERS, MORNING, PLAY_MAX, type Play, type PlayBody, type PlayStep, type SentStep } from './plays.ts';
+import { someoneToTell, tell, toTell, type Told } from './news.ts';
+import { LATERS, MORNING, PLAY_MAX, whenWords, type Play, type PlayBody, type PlayStep, type SentStep } from './plays.ts';
 
 /** A list as it stands, and who wrote it so last. */
 export interface KeptPlay extends Play {
@@ -62,15 +63,17 @@ function checkedStep(s: SentStep, n: number): PlayStep {
   return base;
 }
 
-const mayWrite = (place: Place): void => {
+/** Refuses whoever does not write the desk's lists. */
+export const requireWrites = (place: Place): void => {
   if (!place.decides) throw forbidden(`only the people who run this desk and the owner of ${place.slug} write its steps`);
 };
 
-/** Keeps a list as it reads now: a new one with no id. */
-export async function savePlay(ctx: AppContext, p: Principal, by: string, place: Place, id: string | undefined, sent: Omit<PlayBody, 'steps'> & { readonly steps: readonly SentStep[] }): Promise<Play> {
-  mayWrite(place);
+/** Keeps a list as it reads now, and tells the desk: a new one with no id. */
+export async function savePlay(ctx: AppContext, p: Principal, by: string, place: Place, id: string | undefined, sent: Omit<PlayBody, 'steps'> & { readonly steps: readonly SentStep[] }, told?: Told | 'said'): Promise<Play> {
+  requireWrites(place);
   const [plays, types] = await Promise.all([playsIn(ctx.db, p.orgId, place.id), typesIn(ctx.db, p.orgId, place.id)]);
-  if (id !== undefined && !plays.some((x) => x.id === id)) throw new HttpError(404, `The Playbook of ${place.slug} has no such list of steps.`);
+  const had = plays.find((x) => x.id === id);
+  if (id !== undefined && !had) throw new HttpError(404, `The Playbook of ${place.slug} has no such list of steps.`);
   if (id === undefined && plays.length >= PLAY_MAX.plays) throw badRequest(`a Playbook holds ${PLAY_MAX.plays} lists; take one out first`);
   const other = sent.types.find((t) => !types.some((x) => x.name === t));
   if (other) throw badRequest(`${place.slug} takes no request of type ${other}; its types are ${types.map((t) => t.name).join(', ') || 'none'}`);
@@ -79,19 +82,22 @@ export async function savePlay(ctx: AppContext, p: Principal, by: string, place:
   if (new Set(steps.map((s) => s.id)).size !== steps.length) throw badRequest('two steps have one id; leave the id out of a new step');
   const body: PlayBody = { title: sent.title, types: [...new Set(sent.types)], steps };
   const play = id ?? randomId();
-  await keep(ctx, p, by, place, play, body);
+  const news = await toTell(ctx, p, place, !had || !Bun.deepEquals(body, { title: had.title, types: had.types, steps: had.steps }), told);
+  await keep(ctx, p, by, place, play, body, news);
   return { ...body, id: play };
 }
 
-/** Takes a list out. A ticket that followed it keeps what was done. */
+/** Takes a list out, which the desk reads too. A ticket that followed it keeps what was done. */
 export async function dropPlay(ctx: AppContext, p: Principal, by: string, place: Place, id: string): Promise<void> {
-  mayWrite(place);
-  if (!(await playsIn(ctx.db, p.orgId, place.id)).some((x) => x.id === id)) throw new HttpError(404, `The Playbook of ${place.slug} has no such list of steps.`);
-  await keep(ctx, p, by, place, id, null);
+  requireWrites(place);
+  const play = (await playsIn(ctx.db, p.orgId, place.id)).find((x) => x.id === id);
+  if (!play) throw new HttpError(404, `The Playbook of ${place.slug} has no such list of steps.`);
+  await keep(ctx, p, by, place, id, null, (await someoneToTell(ctx.db, place, p.userId)) ? { line: `We no longer keep steps for when ${whenWords(play.title)}` } : undefined);
 }
 
-const keep = (ctx: AppContext, p: Principal, by: string, place: Place, play: string, body: PlayBody | null): Promise<void> =>
+const keep = (ctx: AppContext, p: Principal, by: string, place: Place, play: string, body: PlayBody | null, news: Told | undefined): Promise<void> =>
   ctx.db.transaction(async (tx) => {
     await tx.query('insert into playbook_plays (id, org_id, workspace_id, play, body, by) values ($1, $2, $3, $4, $5::jsonb, $6)', [randomId(), p.orgId, place.id, play, body ? JSON.stringify(body) : null, p.userId]);
+    if (news) await tell(tx, p, place, `play:${play}`, undefined, news);
     await audit(tx, ctx.log, { orgId: p.orgId, who: by, what: 'workspace.playbook', surface: p.surface, target: `workspace:${place.id}`, details: { play, title: body?.title ?? null } });
   });

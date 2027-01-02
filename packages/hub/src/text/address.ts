@@ -25,7 +25,7 @@ import { thingPath, type ThingRef } from '../tracking/thing-ref.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments', 'chats'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'features', 'catalog', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'page-templates', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people', 'request', 'reading', 'why', 'breaks', 'stale']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'playbook', 'wakes', 'friction', 'features', 'catalog', 'timesheet', 'admin', ...SPROUT_ROOTS, 'glossary', 'page-templates', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals', 'people', 'request', 'reading', 'why', 'breaks', 'stale']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -101,6 +101,8 @@ export type Address =
   | { readonly kind: 'load'; readonly hours?: LoadHours; readonly part?: string }
   /** The load budgets (VAN-3107): calls, changes, and items, each by name with warn and limit. */
   | { readonly kind: 'load-budgets'; readonly part?: string }
+  /** How a space's service desk works (VAN-3223): its answers and its lists of steps; the caller's own desk with no space. */
+  | { readonly kind: 'playbook'; readonly space?: string; readonly part?: string }
   /** The Control room (VAN-5048): who has what, what it costs, what fails, and what needs an admin; every system role, and whoever looks after a team as that team. */
   | { readonly kind: 'hub'; readonly part?: string }
   /** Under it, for a system role: `hub/people/<id>` one person and what each agent of theirs starts with, `hub/people/<id>/words` their own words, `hub/sources/<id>` one source of instructions, `hub/names` the names only an issue tracker mentioned. */
@@ -254,6 +256,9 @@ export function parseAddress(text: string | undefined): Address {
   if (thing) return { kind: 'catalog-thing', thing: { kind: thing[1]!, key: unwritten(thing[2]!) }, ...withPart };
   if (head === 'friction/points') return { kind: 'friction-points' };
   if (head.startsWith('friction/points/') && head.length > 'friction/points/'.length) return { kind: 'friction-point', slug: head.slice('friction/points/'.length) };
+  if (head === 'playbook') return { kind: 'playbook', ...withPart };
+  const book = /^playbook\/([a-z0-9][a-z0-9-]*)$/.exec(head);
+  if (book) return { kind: 'playbook', space: book[1]!, ...withPart };
   if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
   if (head.startsWith('load/')) {
     const hours = LOAD_WINDOWS[head.slice('load/'.length) as keyof typeof LOAD_WINDOWS];
@@ -422,6 +427,8 @@ export function thingAddress(a: Address): string {
       return loadAddress(a.hours);
     case 'load-budgets':
       return LOAD_BUDGETS;
+    case 'playbook':
+      return a.space ? `playbook/${a.space}` : 'playbook';
     case 'hub':
       return 'hub';
     case 'hub-under':

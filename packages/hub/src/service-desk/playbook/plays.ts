@@ -84,6 +84,9 @@ export function stepNote(s: PlayStep): string {
   }
 }
 
+/** A title as it follows the word "when": a name in capitals stays as it is. */
+export const whenWords = (title: string): string => (/^\p{Lu}(?!\p{Lu}|\d)/u.test(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title);
+
 /** A list in a few words: whom it starts by calling, or how long it is. */
 export function playShort(p: PlayBody): string {
   const [first] = p.steps;

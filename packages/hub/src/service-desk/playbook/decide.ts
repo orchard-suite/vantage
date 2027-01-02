@@ -17,7 +17,9 @@ import { handsOf } from '../hand.ts';
 import { queueQuiet } from '../quiet-queue.ts';
 import { desksOf, keepsDesk, type Standing } from '../roster.ts';
 import { answersIn, tried } from './answers.ts';
-import { daysOf, detailsFor, questionOf, type Answer, type PlaybookQuestion } from './questions.ts';
+import { bookOf, saysOf, standsOf } from './book.ts';
+import { tell, toTell, type Told } from './news.ts';
+import { asked, daysOf, detailsFor, questionOf, sameAnswer, type Answer, type PlaybookQuestion } from './questions.ts';
 import { carried, writeSetting } from './settings.ts';
 
 /** The most other closed days, and the most people, one answer names. */
@@ -48,9 +50,6 @@ export async function placeOf(ctx: AppContext, p: Principal, slug?: string): Pro
   const owns = givesStarts(p, ws);
   return { id: ws.id, slug: ws.slug, name: ws.name, desk: await keepsDesk(ctx.dbRead, p.orgId, ws.id), ...(on ? { standing: on.standing } : {}), decides: owns || on?.standing === 'manager', owns };
 }
-
-/** The questions a space answers: a desk's are all of them. */
-export const asked = (q: PlaybookQuestion, desk: boolean): boolean => desk || q.everyone === true;
 
 /** An answer a person sent, held to what its question offers. */
 export async function checkedAnswer(ctx: AppContext, place: Place, id: string, a: Answer): Promise<{ readonly q: PlaybookQuestion; readonly answer: Answer }> {
@@ -88,18 +87,26 @@ export async function checkedAnswer(ctx: AppContext, place: Place, id: string, a
 /** Whether a reader answers this question. */
 export const mayDecide = (place: Place, q: PlaybookQuestion): boolean => (q.owner ? place.owns : place.decides);
 
-/** Gives an answer: the desk works by it from now on. */
-export async function decide(ctx: AppContext, p: Principal, by: string, place: Place, id: string, sent: Answer): Promise<void> {
-  const { q, answer } = await checkedAnswer(ctx, place, id, sent);
+/** Refuses whoever does not. */
+export function requireDecides(place: Place, q: PlaybookQuestion): void {
   if (!mayDecide(place, q)) throw forbidden(q.owner ? `only the owner of ${place.slug} decides who may ask it` : `only the people who run this desk and the owner of ${place.slug} decide how it works`);
+}
+
+/** Gives an answer: the desk works by it from now on, and is told what is new. */
+export async function decide(ctx: AppContext, p: Principal, by: string, place: Place, id: string, sent: Answer, told?: Told | 'said'): Promise<void> {
+  const { q, answer } = await checkedAnswer(ctx, place, id, sent);
+  requireDecides(place, q);
   const ws = (await workspaceById(ctx.db, place.id))!;
-  const [now, then] = await Promise.all([answersIn(ctx.db, p.orgId, place.id), tried(ctx.db, p.orgId, place.id, id, answer)]);
+  const [now, then, book] = await Promise.all([answersIn(ctx.db, p.orgId, place.id), tried(ctx.db, p.orgId, place.id, id, answer), bookOf(ctx.db, p.orgId, place)]);
+  const stood = standsOf(book).find((s) => s.q.id === id)!;
+  const news = await toTell(ctx, p, place, stood.own !== undefined || !sameAnswer(stood.answer, answer), told);
   const dayHours = then.way.calendar.dayHours;
   await ctx.db.transaction(async (tx) => {
     await tx.query('insert into playbook_answers (id, org_id, workspace_id, question, answer, by) values ($1, $2, $3, $4, $5::jsonb, $6)', [randomId(), p.orgId, place.id, id, JSON.stringify(answer), p.userId]);
     await writeSetting(tx, p.orgId, ws, dayHours, id, answer);
     // A promise made in working days is as many hours as the desk's day now has.
     if (id === 'hours' && dayHours !== now.calendar.dayHours) await carried(tx, ws, now.calendar.dayHours, dayHours);
+    if (news) await tell(tx, p, place, id, saysOf(stood, book), news);
     await audit(tx, ctx.log, { orgId: p.orgId, who: by, what: 'workspace.playbook', surface: p.surface, target: `workspace:${place.id}`, details: { question: id, answer } });
   });
   if (!place.desk) return;

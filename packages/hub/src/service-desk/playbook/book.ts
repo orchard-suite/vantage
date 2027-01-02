@@ -7,9 +7,9 @@
 import type { Db } from '../../db/db.ts';
 import { workspaceById } from '../../workspace-by-id.ts';
 import { handsOf, type DeskHand } from '../hand.ts';
-import { asked, type Place } from './decide.ts';
+import type { Place } from './decide.ts';
 import { answersIn, givenIn } from './answers.ts';
-import { PARTS, QUESTIONS, wholeAnswer, type Answer, type NameOf, type Part, type PlaybookQuestion } from './questions.ts';
+import { asked, PARTS, QUESTIONS, wholeAnswer, type Answer, type NameOf, type Part, type PlaybookQuestion } from './questions.ts';
 import { asksAll, ownTime } from './settings.ts';
 
 /** How one question stands. */
@@ -53,6 +53,12 @@ export async function bookOf(db: Db, orgId: string, place: Pick<Place, 'id' | 'd
     name: (id) => names.get(id) ?? 'someone who left the desk',
   };
 }
+
+/** Every question, in the order of the parts. */
+export const standsOf = (b: Book): readonly Stand[] => b.parts.flatMap((x) => x.stands);
+
+/** How one question stands, as the team reads it. */
+export const saysOf = (s: Stand, b: Book): string => (s.own?.each ? `Each group has a time of its own. ${s.own.each}.` : s.q.team(s.answer, b.name));
 
 /** Where a part stands: all of it decided, waiting for the one who runs the desk, or working on usual answers. */
 export const partState = (stands: readonly Stand[]): 'decided' | 'yours' | 'usual' => (stands.every((s) => s.decided) ? 'decided' : stands.some((s) => !s.decided && s.q.yours) ? 'yours' : 'usual');

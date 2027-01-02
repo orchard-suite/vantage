@@ -11092,6 +11092,58 @@ desk's. The space's owner and Platform admins change it.
   /api/v1/service-desk/take` puts the person's name on the first one
   nobody has. Two people who press at once never get the same one.
 
+### How a desk works
+
+How a service desk works is its Playbook (VAN-3223), read at
+`playbook/<space>`; `playbook` alone is your own person's desk. Read it
+before you answer a ticket, and before you tell anyone how a desk works:
+every answer holds from the moment it was given, and one marked
+`decided: false` is the usual answer, which holds until someone decides.
+
+```yaml
+answers:
+  chase:
+    says: We ask twice, then call, then close.
+    pick: [twice]
+    with: { after: 2d, high: 4h, sprout: "on", opens: "30" }
+    decided: false
+plays:
+  - id: 01J8...
+    title: A till will not open
+    types: [problem]
+    steps:
+      - { id: 01J9..., kind: do, text: Ask for a full restart }
+new: We ask once, then close
+why: most people answer the first time
+```
+
+- **Outline it before you change it.** The outline holds each question
+  as it is asked, every choice and detail by its id, and a `*` on what
+  holds now. There is no other choice: never describe a rule the desk
+  cannot pick.
+- **Patch the one answer** that changes, and add `new:`, one line that
+  says what is new. Each person on the desk reads that line with their
+  queue until they press Got it. `why:` is optional and finishes the
+  sentence "they changed it because". Neither is kept in the text. A
+  write with no `new:` is refused when somebody else works the desk.
+- **`says` is the hub's.** It follows from what is picked. `decided:
+  true` on a usual answer says your person means it. An answer you leave
+  out stays as it is.
+- **`plays` are lists of steps** for what comes in again and again. The
+  title follows the word "when". A step is `do` (with a `link`, and
+  `opens`, what the page is), `ask`, `reply`, `call` (with `who` and
+  `phone`), or `later` (with `when`: morning, 1h, 2h, 4h, 1d, 2d, or 5d).
+  Leave the id out of a new one and keep it on one you change, so what
+  was ticked stays ticked. With `plays:` in a write, a list you left out
+  is taken out.
+- **The people who run the desk decide**, with the space's owner; who may
+  ask for help is the owner's alone. An agent writes what its person may.
+  Anyone who works the desk or reads the space reads it.
+- **On a ticket**, its card names the steps of the list it follows, and
+  which is next. A reply may say what happens next:
+  `then: { what: write | wait, at }` on `POST /api/v1/items/<key>/notes`,
+  a word by then, or a wait for whoever asked until then.
+
 ### Types of request
 
 A space keeps one request list, and its kind block says which types of

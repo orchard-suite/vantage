@@ -7,8 +7,10 @@ import { worked } from '../service-desk/queue.ts';
 import { handOn } from '../service-desk/hand.ts';
 import { calledInVain } from '../service-desk/called.ts';
 import { checkedAnswer, decide, mayDecide, placeOf } from '../service-desk/playbook/decide.ts';
+import { gotIt } from '../service-desk/playbook/news.ts';
+import { AnswerBody, DecideBody, PlaySent, toldBy } from '../service-desk/playbook/sent.ts';
+import { NEWS_MAX } from '../service-desk/playbook/words.ts';
 import { changesOf } from '../service-desk/playbook/facts.ts';
-import { PLAY_MAX, STEP_KINDS } from '../service-desk/playbook/plays.ts';
 import { dropPlay, playsIn, savePlay } from '../service-desk/playbook/plays-store.ts';
 import { askDraft, draftOn } from '../service-desk/draft.ts';
 import { press } from '../service-desk/steps.ts';
@@ -23,15 +25,12 @@ const TakeBody = z.object({ ticket: z.string().min(1).max(64).optional() }).stri
 
 const HandBody = z.object({ ticket: z.string().min(1).max(64), to: z.string().min(1).max(200), why: z.string().trim().min(1, 'say why in a line, so whoever gets it knows').max(2000) }).strict();
 
+const ReadBody = z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(50) }).strict();
+
 const CalledBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
 
-const AnswerBody = z.object({ pick: z.array(z.string().min(1).max(40)).min(1).max(20), with: z.record(z.string().max(40), z.string().max(2000)).default({}) }).strict();
-
-const line = (max: number) => z.string().trim().min(1).max(max);
-const [firstKind, ...moreKinds] = STEP_KINDS.map((k) => k.id);
-const StepBody = z.object({ id: z.string().max(64).default(''), kind: z.enum([firstKind!, ...moreKinds]).default('do'), text: line(PLAY_MAX.text), link: line(PLAY_MAX.link).optional(), opens: line(PLAY_MAX.line).optional(), who: line(PLAY_MAX.line).optional(), phone: z.string().trim().max(40).regex(/^[+\d][\d\s().-]{2,}$/, 'a phone number holds digits, spaces, and dashes').optional(), when: line(20).optional() }).strict();
-const PlaySent = z.object({ title: line(PLAY_MAX.title), types: z.array(z.string().min(1).max(64)).max(20).default([]), steps: z.array(StepBody).min(1, 'write at least one step').max(PLAY_MAX.steps) }).strict();
-const PLAY_WORDS = { title: 'what goes wrong, as it follows "when": "A till will not open"', types: 'the types of request it is for, by name; any when left out', steps: '[{ id, kind: do | ask | reply | call | later, text, link, opens, who, phone, when }], in order; id is left out on a new step, link (https, with {ticket}, {title}, {name}, or {email} filled in) and opens go with do, who and phone with call, when (morning, or a length such as 2h or 1d) with later' };
+const TELL_WORDS = { new: `what is new, in one line of at most ${NEWS_MAX.line} characters, which each person on the desk reads until they press Got it; needed when the change is real and somebody else works the desk`, why: 'why, as it finishes "they changed it because" (optional)' };
+const PLAY_WORDS = { title: 'what goes wrong, as it follows "when": "A till will not open"', types: 'the types of request it is for, by name; any when left out', steps: '[{ id, kind: do | ask | reply | call | later, text, link, opens, who, phone, when }], in order; id is left out on a new step, link (https, with {ticket}, {title}, {name}, or {email} filled in) and opens go with do, who and phone with call, when (morning, or a length such as 2h or 1d) with later', ...TELL_WORDS };
 const PressBody = z.object({ ticket: z.string().min(1).max(64), play: z.string().min(1).max(64), step: z.string().min(1).max(64).optional(), done: z.boolean().default(true), said: z.string().max(500).optional() }).strict();
 const DraftBody = z.object({ ticket: z.string().min(1).max(64) }).strict();
 
@@ -76,17 +75,27 @@ export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   reg.add({ method: 'post', path: '/playbook/:space/plays', summary: "Write a list of steps into a space's Playbook: every open ticket it fits shows it from now on. The people who run the desk, and the space's owner", tag: 'service desk', body: PLAY_WORDS, auth: 'user', responses: { '201': '{ id, title, types, steps }' } });
   app.post('/playbook/:space/plays', async (c) => {
     const p = principal(c);
-    return c.json(await savePlay(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), undefined, await body(c, PlaySent)), 201);
+    const { new: line, why, ...play } = await body(c, PlaySent);
+    return c.json(await savePlay(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), undefined, play, toldBy({ new: line, why })), 201);
   });
   reg.add({ method: 'put', path: '/playbook/:space/plays/:play', summary: 'Change a list of steps: the tickets open now show it as it reads from now on, and keep the steps that were done. A step keeps its tick by its id', tag: 'service desk', body: PLAY_WORDS, auth: 'user', responses: { '200': '{ id, title, types, steps }' } });
   app.put('/playbook/:space/plays/:play', async (c) => {
     const p = principal(c);
-    return c.json(await savePlay(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), c.req.param('play'), await body(c, PlaySent)));
+    const { new: line, why, ...play } = await body(c, PlaySent);
+    return c.json(await savePlay(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), c.req.param('play'), play, toldBy({ new: line, why })));
   });
-  reg.add({ method: 'delete', path: '/playbook/:space/plays/:play', summary: 'Take a list of steps out of a Playbook. A ticket that followed it keeps the steps that were done', tag: 'service desk', auth: 'user', responses: { '204': 'it is out' } });
+  reg.add({ method: 'delete', path: '/playbook/:space/plays/:play', summary: 'Take a list of steps out of a Playbook. A ticket that followed it keeps the steps that were done, and the people on the desk read that it is gone', tag: 'service desk', auth: 'user', responses: { '204': 'it is out' } });
   app.delete('/playbook/:space/plays/:play', async (c) => {
     const p = principal(c);
     await dropPlay(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), c.req.param('play'));
+    return c.body(null, 204);
+  });
+
+  reg.add({ method: 'post', path: '/playbook/:space/read', summary: "Say that the caller read what is new in a space's Playbook (VAN-3223), so those lines leave their Desk and whoever runs the desk sees who knows", tag: 'service desk', body: { ids: 'the lines, by id' }, auth: 'user', responses: { '204': 'kept' } });
+  app.post('/playbook/:space/read', async (c) => {
+    const p = principal(c);
+    const { ids } = await body(c, ReadBody);
+    await gotIt(ctx.db, p.userId, await placeOf(ctx, p, c.req.param('space')), ids);
     return c.body(null, 204);
   });
 
@@ -99,11 +108,12 @@ export function serviceDeskApi(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.json({ changes: place.desk ? await changesOf(ctx.dbRead, p.orgId, place.id, q.id, answer) : '' });
   });
 
-  reg.add({ method: 'put', path: '/playbook/:space/:question', summary: "Decide a question of a space's Playbook (VAN-3223): its desk works by the answer from now on. The people who run the desk decide, with the space's owner; who may ask is the owner's alone. An answer that is a setting of the space writes that setting", tag: 'service desk', body: { pick: 'the ids of the choices', with: 'each detail by its id (optional; a detail left out takes its usual value)' }, auth: 'user', responses: { '200': '{ question }' } });
+  reg.add({ method: 'put', path: '/playbook/:space/:question', summary: "Decide a question of a space's Playbook (VAN-3223): its desk works by the answer from now on. The people who run the desk decide, with the space's owner; who may ask is the owner's alone. An answer that is a setting of the space writes that setting. Each person on the desk reads the line that says what is new", tag: 'service desk', body: { pick: 'the ids of the choices', with: 'each detail by its id (optional; a detail left out takes its usual value)', ...TELL_WORDS }, auth: 'user', responses: { '200': '{ question }' } });
   app.put('/playbook/:space/:question', async (c) => {
     const p = principal(c);
     const question = c.req.param('question');
-    await decide(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), question, await body(c, AnswerBody));
+    const { pick, with: details, new: line, why } = await body(c, DecideBody);
+    await decide(ctx, p, who(p), await placeOf(ctx, p, c.req.param('space')), question, { pick, with: details }, toldBy({ new: line, why }));
     return c.json({ question });
   });
 

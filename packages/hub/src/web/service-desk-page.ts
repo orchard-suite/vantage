@@ -10,6 +10,7 @@ import { HttpError, unauthorized } from '../http.ts';
 import { dayCalls } from '../day/calls/setting.ts';
 import { catalogAsk } from '../catalog/setting.ts';
 import { ticketsOf, worked } from '../service-desk/queue.ts';
+import { unread } from '../service-desk/playbook/news.ts';
 import type { DeskRow } from '../service-desk/rows.ts';
 import { sendPage } from './app-page.ts';
 import { deskTabs, type DeskTab } from './desk-tabs.ts';
@@ -22,6 +23,8 @@ export interface ServiceDeskPage {
   /** The desks the reader works, by name, each with its form for a new ticket. */
   readonly desks: readonly { readonly name: string; readonly slug: string; readonly ask: string }[];
   readonly tickets: readonly DeskRow[];
+  /** What is new in how these desks work, until its reader has it, the oldest first. */
+  readonly news: readonly { readonly id: string; readonly line: string; readonly slug: string; /** Named for someone on more than one desk. */ readonly desk?: string }[];
   readonly dayHours: number;
   /** When the hub read them, so the page counts from the hub's clock. */
   readonly at: string;
@@ -37,11 +40,13 @@ export function serviceDeskRoutes(ctx: AppContext): Hono<HubEnv> {
     const desks = await worked(ctx, p);
     if (!desks.length) throw new HttpError(404, 'You do not work a service desk. The owner of a space says who works its desk.');
     const now = Date.now();
-    const [{ rows, dayHours }, { tabs }] = await Promise.all([ticketsOf(ctx, p, desks, now), deskTabs(ctx, p, 'queue')]);
+    const [{ rows, dayHours }, { tabs }, news] = await Promise.all([ticketsOf(ctx, p, desks, now), deskTabs(ctx, p, 'queue'), unread(ctx.dbRead, p.userId, desks.map((d) => d.id), now)]);
+    const on = new Map(desks.map((d) => [d.id, d]));
     const view: ServiceDeskPage = {
       tabs,
       desks: desks.map((d) => ({ name: d.name, slug: d.slug, ask: `/request/${encodeURIComponent(d.slug)}` })),
       tickets: rows,
+      news: news.map((n) => ({ id: n.id, line: n.line, slug: on.get(n.workspaceId)!.slug, ...(desks.length > 1 ? { desk: on.get(n.workspaceId)!.name } : {}) })),
       dayHours,
       at: new Date(now).toISOString(),
       ...(dayCalls(ctx.config) && catalogAsk(ctx.config) ? { calls: true as const } : {}),
@@ -76,6 +81,10 @@ export const SERVICE_DESK_CSS = `
 .qd-due.plain{background:var(--well);color:var(--ink2)}
 .qd-due.warn{background:var(--warn-bg);color:var(--warn-ink)}
 .qd-due.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.qd-new{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel);font-size:var(--fs-m);color:var(--ink2)}
+.qd-new p{flex:1 1 280px;margin:0;text-wrap:pretty}
+.qd-new b{margin-right:10px;color:var(--ink);font-weight:var(--w-strong)}
+@media (min-width:641px){.qd-new{position:sticky;bottom:12px}}
 .qd-none{margin:0;padding:28px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel);color:var(--ink2);text-align:center}
 .qd-first{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border:1px solid var(--accent);border-radius:var(--r-card);background:var(--panel)}
 .qd-first .top{display:flex;align-items:center;gap:10px;color:var(--ink2);font-size:var(--fs-m)}

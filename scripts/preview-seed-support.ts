@@ -65,10 +65,12 @@ const TICKETS: readonly Filed[] = [
   { by: 'dee', title: 'A clerk cannot see the stock page', body: 'It says the page is not for them.', type: 'question', ago: 2 * DAY + 60, has: 'fay', said: 'I can open it for them.', asks: { header: 'Who is the clerk?', why: 'I open the page for one person at a time.', question: 'What is the email address of the clerk?' } },
 ];
 
+/** How long ago the desk was set up. What changed since is still news. */
+const SET_UP_DAYS = 40;
+
 /** What the one who runs the desk decided already; the rest is theirs to pick. */
 const DECIDED: readonly (readonly [string, { readonly pick: readonly string[]; readonly with?: Readonly<Record<string, string>> }])[] = [
   ['hours', { pick: ['own'], with: { opens: '08:00', closes: '18:00', week: 'mon-sat' } }],
-  ['call-back', { pick: ['1h'] }],
   ['high', { pick: ['site', 'money'] }],
   ['order', { pick: ['soonest'] }],
   ['take', { pick: ['each'] }],
@@ -93,9 +95,20 @@ export async function seedSupport(t: TestApp, call: Call, ada: Person, desk: { r
   await call(ada.headers, 'POST', `/workspaces/${slug}/documents`, { name: 'Support ticket', yaml: KIND });
   await call(ada.headers, 'PATCH', `/workspaces/${slug}`, { settings: { lanes: [{ name: 'Everyone', holders: [], gate: { weigh: false }, targets: { answer: 1.5, resolve: 24 } }] } });
   await call(ada.headers, 'PUT', `/workspaces/${slug}/desk`, { agents: [desk.gus.email, desk.fay.email], managers: [desk.hal.email], phones: ['orders', 'web'] });
-  for (const [question, answer] of DECIDED) await call(desk.hal.headers, 'PUT', `/playbook/${slug}/${question}`, answer);
-  const plays = [];
-  for (const body of PLAYS) plays.push((await call(desk.hal.headers, 'POST', `/playbook/${slug}/plays`, body)) as { id: string; steps: { id: string }[] });
+  for (const [question, answer] of DECIDED) await call(desk.hal.headers, 'PUT', `/playbook/${slug}/${question}`, { ...answer, new: 'How we start' });
+  const plays: { id: string; steps: { id: string }[] }[] = [];
+  for (const body of PLAYS) plays.push((await call(desk.hal.headers, 'POST', `/playbook/${slug}/plays`, { ...body, new: 'How we start' })) as { id: string; steps: { id: string }[] });
+  await db.query("update playbook_news set at = at - $1 * interval '1 day'", [SET_UP_DAYS + 30]);
+  await db.query("update desk_people set created_at = created_at - $1 * interval '1 day'", [SET_UP_DAYS]);
+  // Two things changed since. Everyone read the first, and Gus has not read the second.
+  const [till] = PLAYS;
+  await call(desk.hal.headers, 'PUT', `/playbook/${slug}/plays/${plays[0]!.id}`, { ...till, steps: till!.steps.map((s, i) => ({ ...s, id: plays[0]!.steps[i]!.id, ...(i === 3 ? { text: 'Tell them which till to use today' } : {}) })), new: 'What we do when a till will not open' });
+  await call(desk.hal.headers, 'PUT', `/playbook/${slug}/call-back`, { pick: ['1h'], new: 'Call backs are due in an hour', why: 'one caller in three called again' });
+  const fresh = await db.query<{ id: string }>('select id from playbook_news where at > now() - interval \'1 day\' order by at');
+  const read = (who: Person, ids: readonly string[]) => call(who.headers, 'POST', `/playbook/${slug}/read`, { ids });
+  await read(desk.fay, fresh.map((n) => n.id));
+  await read(desk.gus, [fresh[0]!.id]);
+  await db.query("update playbook_news set at = at - interval '2 days' where at > now() - interval '1 day'");
   for (const f of TICKETS) {
     const { key } = (await call(customers[f.by].headers, 'PUT', '/items', { kind: 'SUP', title: f.title, body: f.body, labels: { type: f.type } })) as { key: string };
     const [row] = await db.query<{ id: string }>('select id from items where key = $1', [key]);
