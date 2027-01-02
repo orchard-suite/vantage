@@ -8,6 +8,7 @@ import { TopicName } from '../scopes/topics.ts';
 import { isRegistryPrefix, SupportSchema, SUPPORTS_MAX, type SupportLine } from '@vantage/model';
 import { MARKS, type Marks } from '../tracking/footing.ts';
 import { AskSchema, SAID_MAX, type RecordAsk } from './ask.ts';
+import type { FirstWords } from '../tracking/questions.ts';
 
 /** The longest title a record keeps. */
 export const RECORD_TITLE_MAX = 200;
@@ -352,6 +353,8 @@ export interface Decision {
   readonly batch: string | null;
   /** What it asks the person it waits on (VAN-0024); null on a record that asks nothing. */
   readonly ask: RecordAsk | null;
+  /** What its agent first asked, where the hub said it again in plainer words. */
+  readonly askFirst?: readonly FirstWords[];
   /** Why nobody has run its Design yet, in words; null once work that follows it is done, or when it has no Design. */
   readonly unproven: string | null;
   /** The open challenges to its Decision, oldest first: each a better way an agent found, waiting on its rulers. */

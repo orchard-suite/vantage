@@ -44,7 +44,7 @@ describe('an answer goes back to whoever asked', () => {
     // Before the answer, the card says where it goes: the session that asked.
     const said = await outcomeOf(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'ADA-1'), { type: 'answered' }, 'answer');
     expect(said.reach).toBe('run');
-    expect(said.before).toBe("Your answer wakes the session of your agent that asked, and it goes on with ADA-1. If that session cannot resume, ADA-1 waits first in your agent's queue.");
+    expect(said.before).toBe('Your answer goes back to your agent, which asked, and it goes on from there. If it is gone, this waits for the next one.');
     await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-1', { text: 'A week.' }, 'ans1');
     expect((await w.item()).answer).toMatchObject({ agentId: w.agentId, userId: w.ada.principal.userId });
     // The session that asked is woken first, and the item is held for it.
@@ -71,7 +71,7 @@ describe('an answer goes back to whoever asked', () => {
     await w.t.ctx.db.query("update item_rows set body_id = 'legacy' where key = 'ADA-1'");
     expect(await retirePersonLines(w.t.ctx.db)).toBe(1);
     const said = await outcomeOf(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'ADA-1'), { type: 'answered' }, 'answer');
-    expect(said).toMatchObject({ reach: 'queue', before: 'Your answer goes to the agents that work for the owner of ADA-1. They read it the next time one starts, and take up ADA-1 first.' });
+    expect(said).toMatchObject({ reach: 'queue', before: 'Your answer goes to the agents of whoever owns this. They read it the next time one starts, and take this up first.' });
     expect(await w.offered(w.run('run-1'))).toEqual([]);
     await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-1', { text: 'A week.' }, 'ans1');
     expect(await w.offered(w.run('run-1'))).toEqual(['ADA-1']);

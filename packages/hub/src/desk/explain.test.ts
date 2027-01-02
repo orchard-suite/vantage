@@ -96,7 +96,7 @@ describe('Explain on a card', () => {
     expect(calls[0]!.system).toStartWith(COLD_READER);
     const facts = calls[0]!.prompt;
     expect(facts).toContain('Item: ADA-1 (Cache the prices), in Open.');
-    expect(facts).toContain('What led here: You last acted on ADA-1 today: you filed it.');
+    expect(facts).toContain('It opens with: ');
     expect(facts).toContain('- A day (marked Recommended): Prices stay fresh; twice the calls. If picked: ');
     expect(facts).toContain('With no answer: ');
     // What is left comes from the item itself.

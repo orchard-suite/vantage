@@ -37,10 +37,10 @@ export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise
  * leaves nothing in anyone's inbox.
  */
 export const RETIRED: Readonly<Record<string, string>> = {
-  'owner-load': "A person's load is a fact shown to them in their own work (`@me`), to those who may read numbers about people in analytics (VAN-3094), and to their manager in the catalog, never an insight (VAN-3088).",
-  'shipped-open': "Shipped work with lines still open sits in its owner's agents' queue, and the hub keeps its books from commits (VAN-3193, VAN-3195).",
-  'no-outcome': 'Where an item is filed is the pick of the agent or the hub that files it, and a flat item is allowed when no epic fits (VAN-3186); the write that files one names the epics to pick from (VAN-3195).',
-  'big-unsplit': 'The write that sizes an item XL with no parts tells its writer to split it (VAN-3195).',
-  'quiet-item': 'An item that has not changed in two weeks is a fact, shown as the Quiet mark on the item and its plan, found by `is: quiet`, and listed in the program read (VAN-3111). It is never a card for a person (VAN-3205).',
-  'owed-work': 'A decision built in its conversation files no item (VAN-3193), so a record with no item is no sign of owed work (VAN-3195).',
+  'owner-load': "How much a person has to do is shown to them in their own work, and to those who may see numbers about people.",
+  'shipped-open': "Work that shipped with a line still open goes to its owner's agents, who close it.",
+  'no-outcome': 'Work may stand by itself when no larger goal fits it.',
+  'big-unsplit': 'An agent that sizes work as very large is told to split it then.',
+  'quiet-item': 'Work that has not changed in two weeks shows the Quiet mark on its own page and on its plan.',
+  'owed-work': 'A decision can be built in the same conversation, so one with no work item may be done already.',
 };

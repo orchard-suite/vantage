@@ -11,6 +11,8 @@ import { plainText } from '../decisions/lead.ts';
 /** One choice a question offers (VAN-3142): its label, a line that says what it does and costs, and whether it is the asker's pick. */
 export interface Choice {
   readonly label: string;
+  /** The words its button says, on a card whose answers every card of its sort shares (a Start card). */
+  readonly says?: string;
   readonly line: string;
   readonly pick?: true;
   /** Why the asker picks it, on a pick (VAN-3147). */
@@ -65,6 +67,8 @@ export interface QuestionShape {
   readonly needs?: HeldStepNeeds;
   /** On a step of the body, a sign-in, or another human: why no tool can do the act. */
   readonly because?: string;
+  /** On a step the hub said again in plainer words: the words its asker sent, so the same step sent again is known. */
+  readonly sent?: string;
   /** On a step: the Done when line it blocks, by its number. */
   readonly blocks?: number;
   /** A question that asks for values (ORC-2007 point 3): the fields its one card takes. Sending them is the yes. */
@@ -85,8 +89,10 @@ export interface QuestionShape {
   readonly asks?: Asks;
   /** What happened on the item that led here, on a question the hub wrote. */
   readonly before?: string;
-  /** What stays stuck with no answer, on a question the hub wrote. */
+  /** What stays stuck with no answer, in its writer's words. */
   readonly silent?: string;
+  /** What only the agent who works it next needs: its card keeps it folded. */
+  readonly detail?: string;
   /** It is a Start card: the work to file and start on its person's press. */
   readonly start?: StartAsk;
   /** It asks for the yes a start waits on (VAN-2045): only someone who may start builders in the space answers it. */
@@ -175,7 +181,7 @@ export const stepCheckName = (questionId: string): string => `${STEP_CHECK}${que
 export const stepOfCheck = (name: string): string | undefined => (name.startsWith(STEP_CHECK) ? name.slice(STEP_CHECK.length) : undefined);
 
 /** The shape of a step a person does for the item (VAN-3188): a card on the work it blocks, ended by its one choice. */
-export const stepShape = (key: string, s: { readonly needs?: StepNeeds; readonly act?: GrantAct; readonly late?: string; readonly check?: StepCheck; readonly unseen?: string; readonly verify?: string; readonly watch?: readonly string[]; readonly because?: string; readonly blocks?: number } = {}): QuestionShape => ({ header: 'A step for you', why: `${key} goes on when you have done this.`, choices: [{ label: STEP_DONE, line: 'You did it. The agent checks that it worked, and goes on.' }, { label: STEP_NOT_NEEDED, line: 'Ends it with nothing done. The work goes on, and it counts against whoever asked.' }], asks: 'yours', step: true, ...(s.needs ? { needs: s.needs } : {}), ...(s.act ? { act: s.act } : {}), ...(s.late ? { late: s.late } : {}), ...(s.check ? { check: s.check } : {}), ...(s.unseen ? { unseen: s.unseen } : {}), ...(s.verify ? { verify: s.verify } : {}), ...(s.watch?.length ? { watch: s.watch } : {}), ...(s.because ? { because: s.because } : {}), ...(s.blocks ? { blocks: s.blocks } : {}) });
+export const stepShape = (s: { readonly needs?: StepNeeds; readonly act?: GrantAct; readonly late?: string; readonly check?: StepCheck; readonly unseen?: string; readonly verify?: string; readonly watch?: readonly string[]; readonly because?: string; readonly sent?: string; readonly blocks?: number } = {}): QuestionShape => ({ header: 'A step for you', why: 'This work goes on when you have done this.', choices: [{ label: STEP_DONE, line: 'You did it. An agent checks that it worked, and goes on.' }, { label: STEP_NOT_NEEDED, line: 'You do nothing, and the work goes on without it.' }], asks: 'yours', step: true, ...(s.needs ? { needs: s.needs } : {}), ...(s.act ? { act: s.act } : {}), ...(s.late ? { late: s.late } : {}), ...(s.check ? { check: s.check } : {}), ...(s.unseen ? { unseen: s.unseen } : {}), ...(s.verify ? { verify: s.verify } : {}), ...(s.watch?.length ? { watch: s.watch } : {}), ...(s.because ? { because: s.because } : {}), ...(s.sent ? { sent: s.sent } : {}), ...(s.blocks ? { blocks: s.blocks } : {}) });
 
 /** A choice of a question the hub writes: it always says what picking it starts. */
 export type HubChoice = Choice & { readonly then: string };
@@ -199,7 +205,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}), ...(d.gate ? { gate: d.gate } : {}), ...(d.approval ? { approval: d.approval } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.sent ? { sent: d.sent } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.detail ? { detail: d.detail } : {}), ...(d.start ? { start: d.start } : {}), ...(d.gate ? { gate: d.gate } : {}), ...(d.approval ? { approval: d.approval } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 /** A question in a few words, for a line that points at its card: its first sentence, its choices, and the asker's pick. */

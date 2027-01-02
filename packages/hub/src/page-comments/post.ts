@@ -2,9 +2,10 @@
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { COMMENT_TARGETS, COMMENT_TEXT, type Actor, type ProposedEdit } from '../comments.ts';
+import { COMMENT_MAX, COMMENT_TARGETS, COMMENT_TEXT, commentKey, type Actor, type ProposedEdit } from '../comments.ts';
 import { badRequest } from '../http.ts';
-import { postComment, subjectOf, type Mentioned, type MentionScope } from '../mentions.ts';
+import { keepFirst, plainText } from '../writing/words-door.ts';
+import { postComment, scopeName, subjectOf, type Mentioned, type MentionScope } from '../mentions.ts';
 import { OUTCOME_MAX } from '../tracking/note-events.ts';
 import { SPROUT_AGENT } from '../sprout/agent.ts';
 import { conversationOfRun } from '../sprout/answer-back.ts';
@@ -34,7 +35,12 @@ export interface SharedInput {
   readonly edit?: ProposedEdit | undefined;
 }
 
-export async function postShared(ctx: AppContext, p: Principal, actor: Actor, scope: MentionScope, input: SharedInput): Promise<Mentioned> {
+/** What a posted comment answers: it, and what the hub said of an agent's words it put plainer. */
+export interface Posted extends Mentioned {
+  readonly said: string;
+}
+
+export async function postShared(ctx: AppContext, p: Principal, actor: Actor, scope: MentionScope, input: SharedInput): Promise<Posted> {
   const on = subjectOf(scope);
   if (input.replyTo && (input.anchor || input.quote !== undefined)) throw badRequest('a reply sits where its thread does; leave the part out');
   // A comment on boxes is on that part of its view, however it named them.
@@ -49,7 +55,9 @@ export async function postShared(ctx: AppContext, p: Principal, actor: Actor, sc
   const by: Actor = chat && !chat.works ? { ...actor, agent: SPROUT_AGENT.id } : actor;
   const owner = edit && (await ownerToAsk(ctx, by, scope));
   // Whoever is asked for a yes to the edit hears that, and not that there is a note too.
-  const posted = await postComment(ctx, by, scope, { text: input.text, viewId: view, targets: anchor?.kind === 'box' ? anchor.ids : input.targets, replyTo: input.replyTo, part, edit }, owner ? [owner] : []);
+  const plain = await plainText(ctx, p, `comment:${on.id}`, { is: 'A comment', text: input.text, max: COMMENT_MAX, lines: true }, scopeName(scope));
+  const posted = await postComment(ctx, by, scope, { text: plain.text, viewId: view, targets: anchor?.kind === 'box' ? anchor.ids : input.targets, replyTo: input.replyTo, part, edit }, owner ? [owner] : []);
+  await keepFirst(ctx, p.orgId, commentKey(posted.comment.id), plain.was);
   if (owner) await tellOwner(ctx, by, scope, owner, { ...posted.comment, edit });
-  return posted;
+  return { ...posted, said: plain.said };
 }

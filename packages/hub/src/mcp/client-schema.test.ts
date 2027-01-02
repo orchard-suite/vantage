@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { READS } from '@vantage/mcp';
+import { READS, TOOL_READERS } from '@vantage/mcp';
 import { bare } from '../testing.ts';
 import { agent } from './testing.ts';
 
@@ -83,6 +83,14 @@ describe('the strictest client reads every tool (VAN-5016)', () => {
     expect([...READS].filter((n) => !names.has(n))).toEqual([]);
     expect(tools.filter((t) => READS.has(t.name) && t.annotations?.readOnlyHint !== true).map((t) => t.name)).toEqual([]);
     expect(tools.filter((t) => !READS.has(t.name) && t.annotations?.readOnlyHint === true).map((t) => t.name)).toEqual([]);
+    await close();
+  });
+
+  test('every write tool says how its words reach a person, so a new one cannot ship unread (VAN-0014 point 5)', async () => {
+    const { tools, close } = await served();
+    const writes = tools.filter((t) => !READS.has(t.name)).map((t) => t.name);
+    expect(writes.filter((n) => !(n in TOOL_READERS)).map((n) => `${n}: say how its words reach a person in tool-readers.ts`)).toEqual([]);
+    expect(Object.keys(TOOL_READERS).filter((n) => !writes.includes(n))).toEqual([]);
     await close();
   });
 

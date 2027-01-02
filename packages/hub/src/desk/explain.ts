@@ -37,7 +37,7 @@ import { actorOf } from '../tracking/write.ts';
 import { approvalCards } from './approval-card.ts';
 import { explainedOf } from './card-facts.ts';
 import { explainSteps, sproutExplainsSteps, stepsExplained, stepsPressed } from './explain-steps.ts';
-import { cardBox } from '../tracking/card-box.ts';
+import { cardBox, opensWith } from '../tracking/card-box.ts';
 import { questionOf } from './stage.ts';
 import { PLAIN_SHAPE, plainFaults, plainText } from '../tracking/explain-words.ts';
 import { itemFacts, jsonIn, PLAIN_JOB, writePlain, type ExplainRun } from './explain-write.ts';
@@ -50,8 +50,7 @@ export function cardText(item: Pick<ItemState, 'key' | 'title'>, state: string, 
   return [
     `Item: ${item.key} (${item.title}), in ${state}.`,
     `Title of the card: ${card.header}`,
-    ...(card.before ? [`What led here: ${card.before}`] : []),
-    ...(card.why ? [`Why now: ${card.why}`] : []),
+    ...(opensWith(card) ? [`It opens with: ${opensWith(card)}`] : []),
     `What it asks: ${card.text}`,
     ...(card.choices.length ? ['Choices:', ...card.choices.map((c) => `- ${c.label}${c.pick ? ' (marked Recommended)' : ''}: ${c.line}${c.then ? ` If picked: ${c.then}` : ''}${c.pick && c.because ? ` Why it is recommended: ${c.because}` : ''}`)] : ['It offers no choices: the reader answers in their own words.']),
     `Under the card, a box to type in, marked: ${cardBox(card)}`,

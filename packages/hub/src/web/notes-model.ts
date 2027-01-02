@@ -73,6 +73,8 @@ export interface Word {
   /** An answer to the question, and the choice it picked. */
   readonly answer?: { readonly chose?: string };
   readonly edited?: boolean;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly first?: string;
   /** Its words as the reader may change them; none for a reader who may not. */
   readonly edit?: string;
   /** Taking it back leaves nobody's answer hanging. */
@@ -102,6 +104,8 @@ export interface Talked {
   readonly settled?: { readonly by: NoteWriter; readonly at: string; readonly mine: boolean; readonly outcome?: string };
   /** How many earlier notes it stands in place of. */
   readonly replaced?: number;
+  /** One agent's word to the next: the page folds it. */
+  readonly work?: true;
   /** The boxes a comment points at, and the view it was written on. */
   readonly targets?: readonly string[];
   readonly view?: string;
@@ -126,13 +130,15 @@ export interface NoteSaid {
   /** The files it names and does not draw, each with where it opens in place while its thing holds it. */
   readonly files?: readonly (NoteFile & { readonly href?: string })[];
   readonly proposes?: NoteEdit;
+  /** What its agent first wrote, where the hub said it again in plainer words. */
+  readonly first?: string;
   /** Whom it went to by mail, in words: one line for each way it stands. */
   readonly mailed?: readonly string[];
   /** It came back by mail. */
   readonly outside?: true;
 }
 
-export type NoteGroup = 'open' | 'settled' | 'notes';
+export type NoteGroup = 'open' | 'settled' | 'notes' | 'work';
 
 export interface NoteRow {
   readonly id: string;
@@ -260,7 +266,7 @@ export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteR
   });
   const line = (text: string): string => keyedHtml(text, keys).replace(/<a [^>]*>|<\/a>/g, '');
   const [first, ...rest] = t.said;
-  const group: NoteGroup = t.waits ? 'open' : t.settled ? 'settled' : 'notes';
+  const group: NoteGroup = t.work ? 'work' : t.waits ? 'open' : t.settled ? 'settled' : 'notes';
   const top = headline(htmlOf(first!), t.ask);
   const answered = t.said.findLast((w) => w.answer);
   const words = answered && !answered.answer!.chose && answered.text ? headline(htmlOf(answered), false, ANSWER_MAX) : undefined;
@@ -293,6 +299,7 @@ export function noteRow(t: Talked, keys: KeyLinks, attached?: FileLookup): NoteR
       ...(w.asker ? { asker: true as const } : {}),
       ...(files.length ? { files } : {}),
       ...(w.proposes ? { proposes: w.proposes } : {}),
+      ...(w.first ? { first: w.first } : {}),
       ...(w.mailed ? { mailed: mailedSays(w.mailed) } : {}),
       ...(w.outside ? { outside: true as const } : {}),
     };
@@ -328,5 +335,5 @@ export function notesSay(rows: readonly Pick<NoteRow, 'group' | 'yours'>[]): str
   const open = rows.filter((r) => r.group === 'open');
   const yours = open.filter((r) => r.yours).length;
   if (yours) return `${yours} wait${yours === 1 ? 's' : ''} on you`;
-  return open.length ? `${open.length} open` : rows.length ? 'Nothing open' : undefined;
+  return open.length ? `${open.length} open` : rows.some((r) => r.group !== 'work') ? 'Nothing open' : undefined;
 }

@@ -30,7 +30,7 @@ export function ItemNotes({ m, ask }: { readonly m: ItemModel; readonly ask?: Re
   const p = m.agents?.runs;
   const ran = p && (p.rounds.length || p.lane?.runs.length) ? p : undefined;
   return (
-    <Fold id="activity" anchor="notes" title="Notes" n={n.rows.length} right={n.says} stays holds={['activity', 'runs', 'history', ...n.rows.map((r) => r.anchor)]} lead={<MyChats itemKey={m.key} />}>
+    <Fold id="activity" anchor="notes" title="Notes" n={n.rows.filter((r) => r.group !== 'work').length} right={n.says} stays holds={['activity', 'runs', 'history', 'for-agent', ...n.rows.map((r) => r.anchor)]} lead={<MyChats itemKey={m.key} />}>
       <Notes
         m={n}
         since={since}

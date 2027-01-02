@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { hubLines } from './hub-question-lines.ts';
 import type { HubQuestion } from './question-shape.ts';
-import { HEADER_MAX, LINE_MAX } from './questions.ts';
+import { HEADER_MAX } from '@vantage/mcp';
+import { LINE_MAX } from './ask-shape.ts';
 import { QUESTION_MAX } from './state.ts';
 import { foldStops } from './stop-words.ts';
 

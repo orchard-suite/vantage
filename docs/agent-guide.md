@@ -6825,6 +6825,11 @@ Small words, short sentences, one fact per sentence.
   you chose, a thing you left out, where the next piece plugs in. A
   builder with a repository writes it as the `Handoff:` line of its
   closing commit; a run with no disk sends it with `finish`.
+- **Their words first, the next worker's last.** What only whoever
+  works it next needs (a file, a command, a commit, what you tried) goes
+  where people see it folded: `detail` on a question, the last section
+  of an item, a note of its own. A note alone is for the next worker.
+  One its people should know says `reader: "person"`.
 - **A question is at most 600 characters, in Markdown, in four short
   parts.** The ask in bold, with the link to what it is about. What it
   does, in a sentence or two. The risk and how to undo it, when there is
@@ -6878,6 +6883,33 @@ It switches which secret the deploy job reads (`shop-api-key` to `shop-deploy-ke
 **Risk is small.** If anything goes wrong, apply the commit before.
 
 After you approve, answer here. The next session asks for the key apply.
+```
+
+#### The reader at the door
+
+Where the organization's title judge is on (`guide#writing-a-title`), a
+cold reader reads what you write for a person before the person does
+(VAN-0014 point 5): a question, a step, a Start card, the part of an item
+above `## For the agent`, a run summary, a note for a person, a comment,
+and the why beside a move. It reads as someone back from a month away.
+
+- Words it follows go in, and you hear nothing of it.
+- Words that stop it come back once, and nobody was shown them. The
+  refusal says what the reader took you to mean and which words stopped
+  it. Say it plainer, and send the same action again.
+- Words that still stop it go in, said again by the hub in plain words.
+  The answer shows the new words, and yours sit one press away on the
+  page. Your work goes on.
+- A reader that is off, down, or slow holds nothing: your words go in as
+  you wrote them. A card that went in unread is read within minutes and
+  said again the same way. The history keeps both.
+
+Each time words stop the reader counts against their writer. It never
+reads what a person types, or work copied from another tracker.
+
+```text
+Bad:  The port is done and green: 9 files at dd5d7bb. This sandbox has no key for the other repository, so it needs the patch applied there, then a land.
+Good: Shoppers still see old prices. The fix is written and tested. It goes live when it is put into the price service, which this agent cannot reach.
 ```
 
 #### The app's own words
@@ -7667,10 +7699,11 @@ also says who reads it (guide#who-reads-a-request).
 - A question takes the chat's question shape (VAN-3142, VAN-3147). The
   person opens it cold, so it carries what they need to decide in a
   glance:
-  - `header`: the ask in a few words, at most 40 characters. It is the
-    card's title.
-  - `why`: one line, at most 200 characters, that says what the answer
-    unblocks now.
+  - `header`: the card's title, one plain line of at most 80 characters
+    that says what this is about.
+  - `why`: the first words they read, one to three short sentences, at
+    most 320 characters: what is wrong or at stake for them, and what led
+    to this. Say what each thing you name is. Never count the work.
   - The question in `ask`: the detail, short. Open it with the question
     itself, in bold or as its own first line: the item's own page says
     that as its one sentence, with each choice as a button under it
@@ -7680,6 +7713,12 @@ also says who reads it (guide#who-reads-a-request).
     would pick with `"pick": true` and say why in one line, `"because"`.
     A question with one answer marks exactly one pick; `"multi": true`
     lets the person pick several, each pick with its because.
+  - `stuck`: what stays stuck with no answer, in one line, such as
+    `With no answer, this work waits and shoppers see old prices.` Left
+    out, the card says this work waits.
+  - `detail`: what only whoever works it next needs, such as the file,
+    the command, and how it gets checked. The card keeps it folded under
+    "For the agent".
   - Or `"words": true` in place of choices, when the answer is a fact
     only the person holds, such as a name or a number.
   - Or `fields` in place of choices and words, with `asks: "yours"`,
@@ -7702,30 +7741,25 @@ also says who reads it (guide#who-reads-a-request).
 
   The reader is a person back from a month away (VAN-0014): the work
   moved under them, and they know nothing of it. They decide from the
-  card alone. The hub writes three lines on every card from its own
-  facts, so you never write them:
-  - **What led here**: the reader's own last act on the item, and what
-    moved since (the states it went through, how often an agent worked
-    on it, the notes added).
-  - **What each answer starts**: where the answer goes and who goes on,
-    such as the session that asked waking, or the item waiting first in
-    your queue.
-  - **With no answer**: who keeps waiting, where the item stays, and
+  card alone. The hub adds two lines from its own facts:
+  - **What each answer starts**, where it knows: where the answer goes
+    and who goes on.
+  - **With no answer**, when you send no `stuck`: this work waits, and
     what waits behind it.
 
   You write the rest: the question, the choices, your pick, and why.
   Choices are the norm. Send them whenever the answers can be listed:
   people, items, dates, and yes or no are choices. `"words": true` is
   only for a fact nobody but the person holds. A `why` never says the
-  question again: it says what the answer unblocks. Write only what the
-  decision needs: the hub counts the words each card asks its person
-  to read, and the daily cold reader fails a card padded with your run's
-  story (VAN-0028).
+  question again. Write only what the decision needs: the hub counts the
+  words each card asks its person to read, and the cold reader stops a
+  card padded with your run's story (VAN-0028,
+  guide#writing-for-a-person).
 
   ```text
   Bad card:
     Who owns it?
-    Why now: Nobody moves it until it has an owner.
+    Nobody moves it until it has an owner.
     Who answers for SW-12? It waits on its owner, and it has none.
     [ an empty box ]
   ```
@@ -7735,18 +7769,16 @@ also says who reads it (guide#who-reads-a-request).
 
   ```text
   Good card:
-    Cache life
-    What led here: You last acted on SW-12 on Wed, Dec 2: you approved
-      it. Since then it went from Ready to Building and an agent worked
-      on it twice.
-    Why now: The deploy waits on it.
-    How long should a price live in the cache?
-    1. A day (Recommended): prices stay fresh; twice the calls.
-    2. A week: the fewest calls; a price can be six days old.
-    Why A day: prices change daily during a sale.
-    Your answer wakes the session that asked, and it goes on with SW-12.
-    With no answer, the agent keeps waiting, and SW-12 stays in
-      Building. SW-14 (Show the cached prices) waits on it.
+    How long should a price stay before it is looked up again?
+    The price page is slow because it asks the supplier for every price,
+    every time. Keeping each price for a while makes it fast, and a kept
+    price can be out of date.
+    How long should a price be kept?
+    1. A day (Recommended): prices are at most a day old, and the page is
+       fast. Why: prices change daily during a sale.
+    2. A week: the fewest calls to the supplier. A price can be six days
+       old.
+    With no answer, this work waits and the page stays slow.
   ```
 
   A question with neither choices nor words, with no pick, or with a pick
@@ -7754,8 +7786,8 @@ also says who reads it (guide#who-reads-a-request).
   choices in its words (two or more lines that start `-`, `1.`, or
   `A)`) and sends none. The person always may answer in their own words
   instead. The item page leads with the question, above the item: its
-  title, why now, the choices, and your pick marked Recommended with its
-  reason. The Inbox and Sprout draw it with the same card: digits pick a
+  title, what led to it, the choices, and your pick marked Recommended
+  with its reason. The Inbox and Sprout draw it with the same card: digits pick a
   choice, and one choice sends at once. The hub's own questions (who
   should own an item no rule gives an owner, whether shipped work is
   done, a run in the catalog that did not end well on an item no agent
@@ -7764,11 +7796,14 @@ also says who reads it (guide#who-reads-a-request).
   hub's own words; one where the hub has no view marks no pick.
 
   ```json
-  {"item": "SW-12", "asks": "choice", "ask": "**How long should the price cache live?**", "header": "Cache life",
-   "why": "The deploy waits on it.",
-   "choices": [{"label": "A day", "line": "Prices stay fresh; twice the calls to the supplier.", "pick": true,
+  {"item": "SW-12", "asks": "choice", "header": "How long should a price stay before it is looked up again?",
+   "why": "The price page is slow because it asks the supplier for every price, every time. Keeping each price for a while makes it fast, and a kept price can be out of date.",
+   "ask": "**How long should a price be kept?**",
+   "choices": [{"label": "A day", "line": "Prices are at most a day old, and the page is fast.", "pick": true,
                 "because": "Prices change daily during a sale."},
-               {"label": "A week", "line": "The fewest calls; a price can be six days old."}]}
+               {"label": "A week", "line": "The fewest calls to the supplier. A price can be six days old."}],
+   "stuck": "With no answer, this work waits and the page stays slow.",
+   "detail": "The setting is price_ttl in config/prices.yaml. Run the price page test after it changes."}
   ```
 - `{"item": "SW-12", "asks": "...", "ask": "...", "header": "...", "why": "...", "choices": [...], "reword": true}`
   rewords an open question in place (VAN-3147): your side asked it, or
@@ -7798,7 +7833,7 @@ also says who reads it (guide#who-reads-a-request).
   dropped one ended.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
-- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk.", "verify": "Read the build host's disks over its shell and see the new one."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail.", "verify": "Read the pallet's tracking page and see a new shipment."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
+- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only you in, on your own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in your closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk.", "verify": "Read the build host's disks over its shell and see the new one."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail.", "verify": "Read the pallet's tracking page and see a new shipment."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
   hands a person every step only they can do, at once (VAN-3188). An
   ask is never an item: the steps are one card on the item they block,
   with a row and a button for each, and no item is filed for them. A
@@ -7812,7 +7847,8 @@ also says who reads it (guide#who-reads-a-request).
   a vendor or a carrier), or `act`, an act the hub keeps from agents,
   named in `act` (`fold`, `status`, `undo-run`, `run`, `job`). A
   `body`, `sign-in`, or `human` step says in `because`, one line, why
-  only they can give it; the card shows it. It says in `body` where to
+  only they can give it, said to them as "you"; the card shows it. `unseen` and `verify` sit
+  folded under "For the agent". It says in `body` where to
   do the act and how, with a link to each place it sends them
   (guide#writing-for-a-person), since its person opens the card cold: the hub
   refuses one with no body, and a step asked again carries its body
@@ -7969,9 +8005,9 @@ Bad:  step "Compare a build from the runner with one from the laptop"
 Good: read both builds yourself, line by line, and file each difference.
 
 Good: step "Plug the new disk into the build host", needs body,
-      because "The build host is in their closet.", blocks 1.
+      because "The build host is in your closet.", blocks 1.
 Good: step "Approve the payment in the bank's app", needs sign-in,
-      because "The bank lets only them in, on their own phone.".
+      because "The bank lets only you in, on your own phone.".
 Good: step "Ask the carrier to resend the pallet", needs human,
       because "Only the carrier can resend it.".
 ```
@@ -8118,13 +8154,26 @@ template makes. You never file it, and you never ask leave to. Raise a
 Start card on the item it blocks, and the person decides with one press
 (VAN-3201):
 
-`{"item": "SW-12", "ask": "<what the work is and why SW-12 needs it>", "why": "<one line: what it unblocks>", "work": {"title": "<the new item's title>", "done": ["<a line a person can check>", "..."], "template": "<an agent template, by name>"}}`
+```json
+{"item": "SW-12", "header": "The price service needs a change first",
+ "why": "Shoppers still see yesterday's price after a sale starts. The price service, which another team's repository holds, never says that a price changed.",
+ "ask": "The checkout side is built and waits. The price service has to send word when a price changes.",
+ "choices": [{"label": "Start the price service change", "line": "An agent builds and releases it. Then this work finishes by itself. You do nothing else.", "pick": true, "because": "shoppers see old prices until it is in."},
+             {"label": "Not now", "line": "Nothing changes. Shoppers keep seeing old prices for up to a day."}],
+ "detail": "The event is PriceChanged, on the prices topic. Checkout reads it in cart/prices.ts.",
+ "work": {"title": "The price service says when a price changes", "done": ["A changed price sends word within a minute."], "template": "service-builder"}}
+```
 
-- The card files nothing. The hub writes its header and its two
-  choices, Start and Not now, so send no `header`, `choices`, or `asks`.
-  `done` is 1 to 12 lines, each at most 200 characters; `template` is
-  optional, and with none the work starts where its person runs new
-  work.
+- The card files nothing. Write it as any question
+  (guide#agents-on-items): `header`, `why`, and `ask` are its person's
+  words, and `detail` goes to whoever builds the new work. Send no
+  `asks`. `choices` are your words for the same two answers on every
+  Start card: the first starts the work and is your pick, the second
+  leaves it. With none, the hub writes both. `done` is 1 to 12 lines,
+  each at most 200 characters; `template` is optional, and with none the
+  work starts where its person runs new work.
+- A change another agent can make is a Start card, never a step. A step
+  that asks a person to land, apply, or run something is refused.
 - Its person may change the title, the lines, and the template on the
   card, then press Start. That one press files the item in the list of
   the item the card sits on (or in their own tasks, where that list takes
@@ -12713,8 +12762,8 @@ decide, then questions, then approvals, then what only waits), each with
 its act beside it. A record or a question that waits on the reader is
 answered right there, with the one question card, drawn short (VAN-3142
 point 4): the question is the card's sentence, each choice is a button,
-and one press answers. What led here, why now, what each choice starts,
-what no answer does, Explain, and Something else open with one press of
+and one press answers. What led to it, what each choice starts, what no
+answer does, Explain, and Something else open with one press of
 "More about this", on the same card. The Inbox and Today draw the card
 whole. Start is on the card's
 bar whenever a builder takes the work and no run works it, whatever the
@@ -13944,10 +13993,8 @@ views: []
   - `card-misses`: names the writer with the most missed cards in the
     last seven days, two or more (VAN-0014). A miss is a card its reader
     could not act on as written: they pressed Explain, they left it for
-    a conversation, the hub refused the ask, or the cold reader that
-    reads each agent's open cards once a day failed it, for a card it
-    could not act on or one that asks more reading than its decision
-    needs (VAN-0028). The writer is an agent,
+    a conversation, the hub refused the ask, or the cold reader stopped
+    on its words, before anyone saw them or on a card that was open. The writer is an agent,
     a job, or one of the hub's own cards by its title. Its act is to
     read those cards and change how that writer asks;
   - `sprout-corrections`: people turned Sprout back for the same reason

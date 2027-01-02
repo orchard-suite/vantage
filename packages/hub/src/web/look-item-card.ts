@@ -140,12 +140,13 @@ export const ITEM_CARD_CSS = `
 .iq-does{margin:0;padding:0;list-style:none;display:grid;gap:4px;color:var(--ink2)}
 .iq-does b{color:var(--ink);font-weight:600}
 .iq-opts{display:flex;flex-direction:column;gap:8px}
-.iq-opt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:9px 12px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;line-height:1.45;text-align:left;cursor:pointer}
+.iq-opt{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--r-ml);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;line-height:1.5;text-align:left;cursor:pointer}
+.iq-opt.pick{padding:9px 11px;border:2px solid var(--accent)}
 .iq-opt:hover:not(:disabled){border-color:var(--accent)}
 .iq-opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.iq-opt>b{font-weight:600}
-.iq-opt>.iq-line{color:var(--muted)}
-.iq-rec{padding:0 8px;border:1px solid var(--ok-line);border-radius:var(--r-pill);color:var(--ok-ink);font-size:12px;font-weight:600;line-height:1.5}
+.iq-opt b{font-weight:600}
+.iq-because{color:var(--muted)}
+.iq-rec{margin-left:8px;color:var(--accent-ink);font-size:12px;font-weight:600}
 .iq-other{position:relative;align-self:flex-start;padding:2px 2px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .iq-other:hover{color:var(--ink)}
 .iq-go{display:flex;flex-wrap:wrap;gap:8px}

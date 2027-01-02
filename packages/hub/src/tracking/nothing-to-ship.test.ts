@@ -41,7 +41,7 @@ describe('nothing to ship (VAN-3153)', () => {
     const item = (await findItem(t.ctx, p, key)).item;
     expect([item.state, item.grade]).toEqual(['done', 'attested']);
     const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and type = 'moved' order by position", [item.id]);
-    expect(notes.map((r) => r.note)).toContain('nothing to ship: no commit names it');
+    expect(notes.map((r) => r.note)).toContain('Finished. It changed no code, so nothing had to be released.');
   });
 
   test('one with an open part waits on the part', async () => {

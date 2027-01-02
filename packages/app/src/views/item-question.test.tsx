@@ -61,15 +61,30 @@ describe('ItemQuestion', () => {
     }
   });
 
+  test('a Start card or a form inside a card of its host never says again what the host says', () => {
+    const start: AskCard = { ...card, header: 'The till needs a change first', why: 'Refunds fail at the till.', text: 'An agent cannot reach it.', start: { title: 'Mend the till', done: ['A refund works.'], templates: [] } };
+    const form: AskCard = { ...card, header: 'Who owns the till?', why: 'Nobody is named.', text: '**Who answers for it?**', fields: [{ name: 'who', label: 'Their name' }] };
+    for (const [c, left] of [[start, 'An agent cannot reach it.'], [form, 'Who answers for it?']] as const) {
+      const all = drawIn(<ItemQuestion card={c} />).container.textContent!;
+      expect([all.includes(c.header), all.includes(c.why!)]).toEqual([true, true]);
+      cleanup();
+      const on = drawIn(<ItemQuestion card={c} short={{ more: false, said: { why: true } }} />).container.textContent!;
+      expect([on.includes(c.header), on.includes(c.why!), on.includes(left)]).toEqual([false, false, true]);
+      cleanup();
+      const stage = drawIn(<ItemQuestion card={c} inside />).container.textContent!;
+      expect([stage.includes(c.header), stage.includes(c.why!)]).toEqual([false, true]);
+      cleanup();
+    }
+  });
+
   test('a card has three ways out, and each says what it does', () => {
     const open: AskCard = { ...card, ways: { explain: '/api/v1/cards/SW-1/explain', back: '/api/v1/cards/SW-1/back', item: 'SW-1' }, then: 'Your answer goes to the agent working on SW-1.' };
     const { container } = drawIn(<ItemQuestion card={open} />);
-    // Answer: the box says it is the answer, beside Send.
-    expect(container.querySelector('.iq-foot')!.textContent).toContain('This box is your answer. A picture alone is enough. Your answer goes to the agent working on SW-1.');
+    expect(container.querySelector('.iq-foot')!.textContent).toContain('Your answer goes to the agent working on SW-1.');
     // Explain and Something else sit under it, and neither is the answer.
     const out = [...container.querySelectorAll<HTMLButtonElement>('.iq-out button')];
     expect(out.map((b) => b.textContent)).toEqual(['Explain', 'Something else']);
-    for (const b of out) expect(b.title).toContain('The question stays open.');
+    expect(container.textContent).toContain('Neither one answers.');
   });
 
   test('an explanation shows on the card, and the question is still open under it', () => {

@@ -140,9 +140,9 @@ export async function applyMarks(ctx: AppContext, p: Principal, shaken: readonly
   for (const s of shaken) {
     const mark = marks?.[s.key];
     try {
-      if (mark === 'holds' && s.pinned) await holds(ctx, p, s.key, { note: `${change}; it still holds`, only }, undefined);
-      else if (mark === 'reshape' && s.back) await move(ctx, p, s.key, { to: s.back, note: `${change}; sent back to be shaped` }, undefined);
-      else if (mark === 'reshape') await note(ctx, p, s.key, `${change}; its writer says it no longer holds as approved. Its owner sends it back to be shaped.`, undefined);
+      if (mark === 'holds' && s.pinned) await holds(ctx, p, s.key, { note: `${change}. This work is still right.`, only }, undefined);
+      else if (mark === 'reshape' && s.back) await move(ctx, p, s.key, { to: s.back, note: `${change}. This work goes back to be planned again.` }, undefined);
+      else if (mark === 'reshape') await note(ctx, p, s.key, `${change}. Whoever changed it says this work is no longer right as planned. Its owner can send it back to be planned again.`, undefined);
     } catch (err) {
       // The write has landed; an item that changed in between stays stale, and its owner judges it.
       if (!(err instanceof HttpError)) throw err;

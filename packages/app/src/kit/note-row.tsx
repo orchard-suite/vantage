@@ -5,6 +5,7 @@
  * do about it. A question that was settled reads as what came of it, under
  * what was asked. Everything a person does to a note happens inside it.
  */
+import { FirstSaid } from './first-said.tsx';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { dayOf, minuteText, nearDay } from '../../../hub/src/day.ts';
@@ -217,6 +218,9 @@ function Opened({ r, scene }: { readonly r: NoteRow; readonly scene: NoteScene }
           <By s={s} first={i === 0} />
           {doing?.act === 'edit' && doing.said.id === s.id ? <EditBox at={scene} call={['PATCH', at(s.id)]} id={s.id} text={s.edit!.text} names={s.edit!.names} onClose={done} /> : s.html ? <div className="nt-w" dangerouslySetInnerHTML={{ __html: s.html }} /> : null}
           {s.proposes ? <Proposed e={s.proposes} may={!!scene.canEdit && r.group === 'open'} busy={w.busy} rule={(accept) => void w.run('POST', `${at(s.id)}/edit`, { accept }, scene.after)} /> : null}
+          {s.first ? (
+            <FirstSaid text={s.first} />
+          ) : null}
           {s.files?.length ? (
             <p className="nt-links">
               {s.files.map((f) => (

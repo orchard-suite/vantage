@@ -119,8 +119,8 @@ describe('commits meet lines, and the hub finishes', () => {
     await move(t.ctx, checker, 'AUTH-1', { to: 'building' }, 'm3');
     await push([commit('a', ['AUTH-1'], ['AUTH-1#1'], V1)]);
     const moves = (await t.ctx.db.query<{ m: string }>("select (data->>'from') || ' > ' || (data->>'to') || ': ' || coalesce(data->>'note', '') as m from item_events where type = 'moved' and item_id = (select id from items where key = 'AUTH-1') order by position")).map((r) => r.m);
-    expect(moves).toContain('building > verifying: every line of its Done when is met');
-    expect(moves.some((m) => m.startsWith('verifying > shipping: its proof passed the check'))).toBe(true);
+    expect(moves).toContain('building > verifying: Everything it had to do is done.');
+    expect(moves.some((m) => m.startsWith('verifying > shipping: It passed its check'))).toBe(true);
     expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('done');
     // In a repository that releases by landing, it reaches done on the release named after its branch.
     await put(t.ctx, p, { kind: 'TW', title: 'Empty the cache', owner: 'me', labels: { size: 'small' }, body: '## Done when\n\n- A price change empties it.\n' }, 'p2');
