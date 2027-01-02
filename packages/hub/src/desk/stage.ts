@@ -5,6 +5,7 @@
  * reply), so the Desk holds no rule of its own: the stage only says which
  * call answers the row, and the hub decides as it always does.
  */
+import { titleOf } from '../tracking/card-box.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -242,7 +243,7 @@ export async function questionOf(ctx: AppContext, who: Principal | { readonly us
   const found = steps.length ? await foundSteps(ctx.dbRead, f.item.id) : [];
   // A Start card names the templates its reader may start the work on.
   const start = q.start && 'orgId' in who ? { start: await startCardOf(ctx, who, f, q.start) } : {};
-  return { card: { ...cardOf(q), ...start, ...(steps.length ? { steps } : {}), ...(found.length ? { found } : {}), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id, q.step ? who : undefined)) }, by, at: q.at };
+  return { card: { ...cardOf(q), ...start, ...(steps.length ? { steps } : {}), ...(found.length ? { found } : {}), ...(await cardFactsOf(ctx, f, q)), ...(await waysOf(ctx, f.item, q.id, q.step ? who : undefined)) }, by, at: q.at };
 }
 
 /**
@@ -470,7 +471,7 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const parts = splitDecision(d.decision);
       const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
       const changes = [...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
-      const asks = d.ask && d.status === 'proposed' ? askCard({ ref: d.ref, ask: d.ask }) : undefined;
+      const asks = d.ask && d.status === 'proposed' ? askCard({ ref: d.ref, ask: d.ask, askFirst: d.askFirst }) : undefined;
       // A revision that came back to its proposer is written again or dropped, never accepted (VAN-3087).
       const rev = d.status === 'accepted' ? d.revision : null;
       const says = rev?.clash ? 'The record changed in the same lines since you proposed this, so the hub could not carry it over. Ask your agent to write it again, or drop it.' : rev?.moved ? 'The record changed since this was proposed. These lines are the change on the record as it reads now.' : null;
@@ -567,7 +568,8 @@ export function askOf(s: BareStage): string {
     case 'conflict':
       return s.row.title;
     case 'question':
-      return s.card.step ? 'This step is yours to do.' : 'Can you answer this?';
+      // The asker's own title is the headline, so the reader knows what it is about before they read on.
+      return titleOf(s.card) ?? (s.card.step ? 'This step is yours to do.' : 'Can you answer this?');
     case 'proposal':
       return 'Approve this roadmap change?';
     case 'insight':

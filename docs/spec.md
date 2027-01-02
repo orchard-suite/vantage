@@ -5440,7 +5440,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   names who wrote the card. Misses are counted (VAN-0014 point 9,
   `tracking/card-misses.ts`): an Explain press, a card left for a
   conversation (`POST /cards/<item>/back`), an ask the hub refused
-  as written, and a card the daily cold reader failed each keep a row in `card_misses` against the card's
+  as written, words the reader stopped on at the door, and an open card
+  it stopped on each keep a row in `card_misses` against the card's
   writer, an agent, a job, a person, or a line of the hub's own by its
   title. The telemetry carries the last seven days as
   `vantage.cards.questions` and `vantage.cards.misses`, by kind of
@@ -5598,6 +5599,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   job, at most 10 MB. `vantage.answers` counts each by kind, outcome, and
   reason. Dispatch reads the mailbox, drops what a machine sent, and
   takes the quoted text off.
+- **A note sent to someone outside** (VAN-3155 point 10,
+  `tracking/note-mail.ts`). Whoever writes a request may send a team note
+  to at most ten addresses, such as a vendor or another team, on a hub
+  that takes answers. The `noted` event names each mail and its address
+  (`sent`), `note_mails` keeps where each stands, and the `note-mail` job
+  hands each to Dispatch with the request's title, the note's words, and
+  its writer's name: no key, no link, and no file. Each mail carries a
+  token of its own (`reply_tokens.mail_id`). An answer on it is a team note
+  in the same thread that names the address it came from (`outside`), with
+  its files, which are the team's (`attached` names the `note`). It is
+  taken from the address the note went to, or from the same person by
+  another address the hub holds for them, and from nobody else; one the
+  hub does not know stays unknown, so the mail is all they ever read. A
+  later note in the thread goes out only when its writer sends it. A note
+  never goes to an asker of its request, to an address a space takes mail
+  at, or past the organization's notice list, and neither a sent note nor
+  its answer can be made public. A sent note keeps its words. An agent
+  sends only to people who have signed in: what goes to anyone else, a
+  person sends. A mail Dispatch does not take says so on the page and to
+  the note's writer.
 - **A job that does what was asked** (VAN-3155 point 20). The jobs are a
   source of that same read (`jobs/answers.ts`): the installs in the spaces
   the asker opens, the ones that name them, and the templates that fit
@@ -6373,6 +6394,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   opening, code in the opening, a long or coded Done when line, a bare
   key a person cannot read); the body is never refused, and the org may
   turn the warning off. Mirrored items and copies are not warned on.
+- **Words at the door** (VAN-0014 point 5). What an agent writes for a
+  person is read by the cold reader (`desk/cold-reader.md`) before it is
+  saved, while the title judge is on: a question, a step, a Start card,
+  an item's text above its section for the agent, a run summary, a note
+  for a person, a comment, a record's ask, and the why beside an act.
+  `ITEM_READERS` (`packages/mcp/src/item-readers.ts`) says who reads each
+  text field of the item tool, and a test fails on one it does not name.
+  Words that stop the reader go back to the agent once with what the
+  reader took them to mean (`writing/words-door.ts`). The second time the
+  hub's writer says them again, the write goes in, and the first words are
+  kept in `words_first` and shown one press away. A judge that is off,
+  down, or slow holds no write. The card pass (`desk/card-pass.ts`) reads
+  each open card an agent wrote that the door did not, once for each
+  wording (`card_reads`), and says again one that stops the reader, as
+  the hub's own act. Each stop is a `cold-write` or `cold-read` miss
+  against its writer.
 - **How a title is written** (VAN-3150). Every title of an item, a goal,
   and a record is one plain sentence: the first line under it, said
   short, that a person back from a month away understands in one read
@@ -8902,10 +8939,8 @@ Required additions, in order:
   writes by. A page the judge cannot act on fails its case like any
   other, and the old "Who owns it?" card is kept as the case the judge
   must fail. The hub's code and the app's are their input, so they run
-  each day main moved. The same run then reads the day's open cards
-  from agents (`GET /cards/unread`), judges each once, and sends the
-  verdict back (`POST /cards/<item>/read`, kept in `card_reads`); a
-  card that fails is a `cold-read` miss against its writer.
+  each day main moved. What agents write is read by the hub itself,
+  before a person sees it ("Words at the door").
 
 ### Agent cost
 

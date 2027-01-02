@@ -20,7 +20,7 @@ export const sizeOverrun: Detector = {
         subject: `${s.scope ?? ''}:${s.kind}:${s.size}`,
         scope: s.scope,
         title: `${s.over} of ${s.finished} items in ${s.name} sized ${s.size} took an agent more than one try`,
-        lead: `A size promises one sitting, and this one no longer fits it here. Split items of size ${s.size}, or change what the size means.`,
+        lead: `Work sized ${s.size} should take one try. Split it into smaller pieces, or change what ${s.size} means here.`,
         severity: share >= 0.75 ? 'medium' : 'low',
         evidence: [
           { line: `${s.over} of ${s.finished} finished in the last ${SIZE_DAYS} days took more than one run`, address: `${listAddress(s.kind)}#sizes` },

@@ -18,6 +18,7 @@ import type { AppContext } from '../context.ts';
 import { deskReads } from './desk-read-run.ts';
 import { reviewChecks } from '../review/check.ts';
 import { explains } from './explain-run.ts';
+import { cardPass } from '../desk/card-pass.ts';
 import { titlePass } from '../desk/title-pass.ts';
 import { saidWords } from '../decisions/said-words.ts';
 import { tellAway } from './hosted-away.ts';
@@ -62,6 +63,7 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     explains(ctx),
     reviewChecks(ctx),
     titlePass(ctx),
+    cardPass(ctx),
     saidWords(ctx),
     pointReads(ctx),
     correctionReads(ctx),

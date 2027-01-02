@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.190.0](https://github.com/orchard-suite/vantage/compare/v11.189.0...v11.190.0) (2027-01-02)
+
+### Features
+
+* **vantage:** check agents' words before people see them ([8a01fbf](https://github.com/orchard-suite/vantage/commit/8a01fbf0e4ba596e99699c1c79be2ef246b5a79d))
+
+### Bug Fixes
+
+* **vantage:** say a card's title once, in one frame ([e0d4a86](https://github.com/orchard-suite/vantage/commit/e0d4a869cee525a75d1e7d4020e06652d624af6c))
+* **vantage:** say why only you can do a step to you ([ca91f60](https://github.com/orchard-suite/vantage/commit/ca91f609bcf810bf57fcc22539551a3cb9c9e04f))
+
+## [11.189.0](https://github.com/orchard-suite/vantage/compare/v11.188.4...v11.189.0) (2027-01-02)
+
+### Features
+
+* **vantage:** email a request's note to a vendor ([56e1202](https://github.com/orchard-suite/vantage/commit/56e1202ea0957245451fa207fde6bd0130299c38))
+
+## [11.188.4](https://github.com/orchard-suite/vantage/compare/v11.188.3...v11.188.4) (2027-01-01)
+
+### Bug Fixes
+
+* **vantage:** keep browsers from saving secrets ([1cf5bf6](https://github.com/orchard-suite/vantage/commit/1cf5bf64cbb33dd9668588fb566fc6010308107a))
+
 ## [11.188.3](https://github.com/orchard-suite/vantage/compare/v11.188.2...v11.188.3) (2027-01-01)
 
 ### Bug Fixes

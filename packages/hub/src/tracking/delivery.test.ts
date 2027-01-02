@@ -170,7 +170,7 @@ describe('a gated path stops at its gate, and a send back is undone by new evide
     const item = (await findItem(t.ctx, me.principal, keys[1]!)).item;
     expect(item.state).toBe('shipped');
     const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and data->>'to' = 'validated'", [item.id]);
-    expect(notes.map((n) => n.note.split(';')[0])).toEqual(['approved in the pipeline by author@example.com']);
+    expect(notes.map((n) => n.note)).toEqual(['It is live in test and production. author@example.com said yes to the release.']);
     await t.ctx.db.close();
   });
 
@@ -241,7 +241,7 @@ describe('work live in production is done, whatever steps it skipped (VAN-3184)'
     const item = (await findItem(t.ctx, me.principal, key)).item;
     expect(item).toMatchObject({ state: 'done', stateSince: '2026-11-02T09:00:00.000Z' });
     const notes = await t.ctx.db.query<{ note: string }>("select data->>'note' as note from item_events where item_id = $1 and data->>'to' = 'done'", [item.id]);
-    expect(notes[0]?.note).toStartWith('live in production before anyone made approve, pass;');
+    expect(notes[0]?.note).toStartWith('Finished. It went live in version 1.0. It went live before these steps: approve and pass.');
     await t.ctx.db.close();
   });
 });

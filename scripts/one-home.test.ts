@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test';
 import { Glob } from 'bun';
 import { join } from 'node:path';
 import { tokenCss } from '../packages/render/src/tokens.ts';
+import { sourceTexts } from './source-texts.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -85,9 +86,9 @@ const MOTION = /(?:transition|animation)(?:-duration|-delay)?:[^;}'"`]*?(?<![\w.
 
 async function hits(pattern: string, re: { test(line: string): boolean }, skip: ReadonlyMap<string, string> = new Map()): Promise<string[]> {
   const out: string[] = [];
-  for (const f of sources(pattern)) {
+  for (const [f, text] of await sourceTexts(ROOT, sources(pattern))) {
     if (skip.has(f)) continue;
-    code(await Bun.file(join(ROOT, f)).text()).forEach((l, i) => {
+    code(text).forEach((l, i) => {
       if (re.test(l)) out.push(`${f}:${i + 1}`);
     });
   }
@@ -180,7 +181,7 @@ describe('one home for every look value', () => {
   test('a name no token has is never drawn from', async () => {
     const files = [...sources('packages/hub/src/web/look*.ts'), ...sources('packages/render/src/*.ts')];
     const setters = sources('packages/{hub,app,render}/src/**/*.{ts,tsx}');
-    const text = new Map(await Promise.all([...new Set([...files, ...setters])].map(async (f) => [f, code(await Bun.file(join(ROOT, f)).text()).join('\n')] as const)));
+    const text = new Map((await sourceTexts(ROOT, [...new Set([...files, ...setters])])).map(([f, body]) => [f, code(body).join('\n')] as const));
     const known = new Set(tokenCss('system').match(/--[a-z0-9-]+(?=:)/g));
     for (const body of text.values()) for (const m of body.matchAll(/(?<!var\()--[a-z0-9-]+/g)) known.add(m[0]);
     // `kit.ts` sets each family's five from the theme.
@@ -192,8 +193,8 @@ describe('one home for every look value', () => {
   test('layout and render sizes live in style.ts', async () => {
     const out: string[] = [];
     for (const pattern of ['packages/layout/src/**/*.ts', 'packages/render/src/**/*.ts']) {
-      for (const f of sources(pattern)) {
-        code(await Bun.file(join(ROOT, f)).text()).forEach((l, i) => {
+      for (const [f, text] of await sourceTexts(ROOT, sources(pattern))) {
+        code(text).forEach((l, i) => {
           const m = /^(?:export )?const ([A-Za-z_][\w]*)\s*(?::\s*number)?\s*=\s*-?[0-9][0-9_.]*\s*;/.exec(l);
           if (m && !NOT_SIZES.has(`${f}:${m[1]}`)) out.push(`${f}:${i + 1} ${m[1]}`);
         });
@@ -204,9 +205,9 @@ describe('one home for every look value', () => {
 
   test('the layout engine writes no size inline', async () => {
     const out: string[] = [];
-    for (const f of sources('packages/layout/src/**/*.ts')) {
+    for (const [f, text] of await sourceTexts(ROOT, sources('packages/layout/src/**/*.ts'))) {
       const rel = f.replace('packages/layout/src/', '');
-      codeOnly(await Bun.file(join(ROOT, f)).text()).forEach((l, i) => {
+      codeOnly(text).forEach((l, i) => {
         const declared = /^(?:export )?const ([A-Za-z_]\w*)\s*(?::\s*number)?\s*=\s*-?[0-9][0-9_.]*\s*;/.exec(l);
         if (declared && NOT_SIZES.has(`${f}:${declared[1]}`)) return;
         for (const m of l.matchAll(/(?<![\w.$])\d+(?![\w.])/g)) {

@@ -4,6 +4,8 @@
  * search, history, and what a document's boxes are governed by. A record
  * in a registry the reader cannot open shows as its citation alone.
  */
+import { askKey } from './ask-words.ts';
+import { firstUnder } from '../writing/first-words.ts';
 import { openToNamed } from '../in-service.ts';
 import { keySearch } from '../tracking/keys.ts';
 import { closedAnswer, goneAnswer } from '../identity/reach.ts';
@@ -181,7 +183,10 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
   const challenged = await openChallenges(ctx.db, p.orgId, rows.map((x) => x.id));
   const replacing = [...challenged.values()].flatMap((cs) => cs.flatMap((c) => ('by' in c.better && !others.has(c.better.by) ? [c.better.by] : [])));
   for (const o of replacing.length ? await placedByIds(ctx.db, p.orgId, replacing) : []) others.set(o.id, o);
+  const askKeys = new Map(await Promise.all(rows.flatMap((r) => (r.ask && r.status === 'proposed' ? [askKey(r.ask).then((k) => [r.id, k] as const)] : []))));
+  const firsts = await firstUnder(ctx.db, p.orgId, [...askKeys.values()]);
   const out = rows.map((row): Decision => {
+    const askFirst = firsts.get(askKeys.get(row.id) ?? '');
     const registry = registries.get(row.registry_id) ?? own.get(row.registry_id);
     const governs: Governs[] = [];
     for (const l of links) {
@@ -217,6 +222,7 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
       words: row.words ?? [],
       batch: row.batch ?? null,
       ask: row.ask ?? null,
+      ...(askFirst ? { askFirst } : {}),
       unproven: unproven.get(row.id) ?? null,
       challenges: (challenged.get(row.id) ?? []).map((c) => ({ number: c.number, passage: c.quote, better: 'words' in c.better ? c.better.words : null, by: 'by' in c.better ? stub(c.better.by) : null, reason: c.reason, declined: c.declined, filed: c.filed, ...(c.changes ? { changes: c.changes } : {}) })),
       consequences: row.consequences,

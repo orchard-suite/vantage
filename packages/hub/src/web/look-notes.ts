@@ -28,6 +28,11 @@ export const NOTES_CSS = `
 .nt-files{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
 .nt .nt-files{margin-top:8px}
 .nt-files li{display:inline-flex;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}
+.nt-to{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;width:100%;margin-top:8px;font-size:13px;color:var(--muted)}
+.nt-settle .nt-to{margin-top:0}
+.nt-who{display:inline-flex;align-items:center;max-width:100%;padding-left:10px;border-radius:var(--r-m);background:var(--accent-soft);color:var(--ink);overflow-wrap:anywhere}
+.nt-to .field{flex:1 1 220px;min-width:0;min-height:0;height:32px;padding:0 10px;font-size:13px}
+.nt-to small{flex-basis:100%;font-size:13px}
 .nt-about{display:none;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--muted)}
 .nt-say:is(.on,:focus-within) .nt-about{display:flex}
 .nt .v-chip-x{min-width:24px;min-height:24px;margin-right:-8px}
@@ -80,6 +85,9 @@ export const NOTES_CSS = `
 .nt-w :is(ul,ol){padding-left:20px}
 .nt-w ul{list-style:disc}
 .nt-w :is(h1,h2,h3,h4){font:590 14px/22px var(--font);color:var(--ink)}
+.nt-first{font-size:13px;color:var(--muted)}
+.nt-first>summary{cursor:pointer}
+.nt-first>p{max-width:540px;margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .nt-on{box-sizing:border-box;width:100%;max-width:540px;margin:0;padding:0 0 0 10px;border:0;border-left:2px solid var(--accent);background:none;font:inherit;font-size:13px;line-height:20px;color:var(--muted);text-align:start;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 button.nt-on{padding-block:2px;cursor:pointer}
 button.nt-on:hover{color:var(--ink)}
@@ -106,6 +114,7 @@ button.nt-on:hover{color:var(--ink)}
 .hi-day li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;padding:4px 0;font-size:13px;line-height:1.5}
 .hi-day li time{text-align:right;font-variant-numeric:tabular-nums}
 .hi-day b{font-weight:590}
+.hi-day .nt-first{grid-column:2}
 .hi-day p{color:var(--ink2);overflow-wrap:anywhere}
 .hi-day p>span:not(.hi-w){color:var(--muted)}
 .hi-d{display:block;padding:8px 0 4px;color:var(--muted);font-size:13px;font-weight:590}

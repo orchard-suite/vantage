@@ -1,4 +1,4 @@
-.PHONY: check evals eval-schedule picture-schedule land proof
+.PHONY: check evals eval-schedule picture-schedule land proof scan
 
 # The check: sizes, the typecheck, and tests. On the machine that lands it
 # waits its turn in the landing line (scripts/turn.ts), then runs the tests
@@ -9,7 +9,7 @@ check:
 	@bun scripts/turn.ts $(MAKE) check-now
 
 .PHONY: check-now
-check-now:
+check-now: scan
 	$(if $(filter-out 1/%,$(PART)),,cd reader && go vet ./... && go test ./...)
 	bun install --frozen-lockfile
 	bun run build
@@ -96,3 +96,8 @@ proof:
 	docker run -d --rm --name vantage-proof-pg -e POSTGRES_PASSWORD=proof -e POSTGRES_DB=proof -p $(PROOF_PORT):5432 postgres:17 >/dev/null
 	until docker exec vantage-proof-pg pg_isready -U postgres -d proof >/dev/null 2>&1; do sleep 1; done
 	VANTAGE_TEST_DATABASE_URL=postgres://postgres:proof@localhost:$(PROOF_PORT)/proof bun test --timeout 120000 $(addprefix ./,$(PROOFS)); status=$$?; docker stop vantage-proof-pg >/dev/null; exit $$status
+
+# Security flaws: the scanner reads what this change adds, and laws/caliper.yaml
+# says what stops it. A machine without code-scan says so and goes on.
+scan:
+	@if command -v code-scan >/dev/null; then code-scan; else echo "scan: code-scan is not installed here, so the code was not scanned" >&2; fi

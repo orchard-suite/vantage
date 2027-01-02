@@ -91,13 +91,12 @@ const WRITES: Readonly<Record<string, unknown>> = {
   'POST /items/:item/start': {},
   'POST /cards/:item/explain': { card: 'one' },
   'POST /cards/:item/back': { card: 'one' },
-  'POST /cards/:item/read': { card: 'one', pass: true, why: 'Clear.' },
   'POST /approvals/card/:item': { question: 'one', option: 'Yes' },
   'POST /desk/feedback/:item': new URLSearchParams({ rows: JSON.stringify([{ problem: 'broken', comment: 'It broke.' }]) }),
   'POST /insights/:item/settle': { keep: 'It holds.' },
 };
 /** The writes no person's standing opens: a Platform admin's, and a runtime's. Their refusal names whose they are. */
-const OTHERS: Readonly<Record<string, string>> = { 'DELETE /items/:item': 'Platform admin required', 'POST /cards/:item/read': 'Platform admin required', 'POST /items/:item/runs': 'as its agent or its module' };
+const OTHERS: Readonly<Record<string, string>> = { 'DELETE /items/:item': 'Platform admin required', 'POST /items/:item/runs': 'as its agent or its module' };
 
 describe('a stakeholder of a space', () => {
   test('reads every open request and roadmap item in public on every way out, and no word of the team, no private request, no other kind, and no document', async () => {

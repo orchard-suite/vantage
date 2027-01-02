@@ -278,7 +278,7 @@ const prose = (html: string): Prose => ({ html });
 /** The ask while the record waits as proposed; an admin's answer rules for the person it waits on (VAN-3073). */
 function askOfView(d: Decision, ruling: RulingAs): RecordAskView | undefined {
   if (!d.ask || d.status !== 'proposed' || d.promotion) return undefined;
-  const card = askCard({ ref: d.ref, ask: d.ask }, d.waitsOn?.suggested ? `${d.waitsOn.suggested.by} picks ${d.waitsOn.suggested.ruling === 'accept' ? 'accepting it' : 'declining it'}: ${d.waitsOn.suggested.note}` : undefined);
+  const card = askCard({ ref: d.ref, ask: d.ask, askFirst: d.askFirst }, d.waitsOn?.suggested ? `${d.waitsOn.suggested.by} picks ${d.waitsOn.suggested.ruling === 'accept' ? 'accepting it' : 'declining it'}: ${d.waitsOn.suggested.note}` : undefined);
   return { card: ruling === 'admin' ? { ...card, api: `${card.api}?forOwner=true` } : card, answers: !!ruling };
 }
 

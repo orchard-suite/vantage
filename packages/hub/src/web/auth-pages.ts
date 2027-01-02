@@ -31,7 +31,7 @@ ${error ? alert(error) : ''}
 <p class="auth-note">Connecting an agent? It signs in from its own machine, once, and shows up under your Tokens page. Got a guest link? Open it directly; no account needed.</p>`, nonce);
 }
 
-/** `wait` is how long until the next try, in words, once too many were wrong. */
+/** `wait` is how long until the next try, in words, once too many were wrong. The box is text drawn as dots, never a password box, so a browser does not offer to save the passcode. */
 export function passcodeHtml(action: string, nonce: string, wrong: boolean, wait?: string): string {
   if (wait) {
     return frame('Passcode', `<span class="auth-tile" aria-hidden="true">${MARK}</span>
@@ -40,7 +40,7 @@ export function passcodeHtml(action: string, nonce: string, wrong: boolean, wait
   }
   return frame('Passcode', `<span class="auth-tile" aria-hidden="true">${MARK}</span>
 <div><h1>Someone shared a diagram with you</h1><p class="lede">This link asks for a passcode. The person who shared it should have sent it separately.</p></div>
-<form method="post" action="${escapeHtml(action)}"><label for="passcode">Passcode</label><input class="field code" id="passcode" type="password" name="passcode" autocomplete="off" autofocus required${wrong ? ' aria-invalid="true" aria-describedby="pc-error"' : ''}>${wrong ? `<span class="f-error" id="pc-error" role="alert">${ico('error', 13)}That passcode did not match. Check for a typo and try again.</span>` : ''}<button class="btn primary lg">Open the diagram</button></form>
+<form method="post" action="${escapeHtml(action)}"><label for="passcode">Passcode</label><input class="field code" id="passcode" type="text" data-secret="masked" name="passcode" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore autofocus required${wrong ? ' aria-invalid="true" aria-describedby="pc-error"' : ''}>${wrong ? `<span class="f-error" id="pc-error" role="alert">${ico('error', 13)}That passcode did not match. Check for a typo and try again.</span>` : ''}<button class="btn primary lg">Open the diagram</button></form>
 <p class="auth-note">You can look and walk through. Editing needs an account.</p>`, nonce);
 }
 

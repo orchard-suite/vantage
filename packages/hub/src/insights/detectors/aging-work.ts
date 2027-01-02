@@ -24,7 +24,7 @@ export const agingWork: Detector = {
         subject: `${a.scope ?? ''}:${a.kind}:${a.parts ? 'parts' : 'single'}`,
         scope: a.scope,
         title: n === 1 ? `${a.items[0]!.key} has been under way longer than most finished work like it took` : `${n} ${like} in ${a.name} have been under way longer than most finished ones took`,
-        lead: `Of the ${like} in ${a.name} that finished here in the last ${FLOW_WINDOW_DAYS} days, 85 percent took ${days} or less from start to done. ${n === 1 ? 'This one has' : 'These have'} taken longer. Finish ${n === 1 ? 'it' : 'each one'}, split it, clear what holds it, or drop it.`,
+        lead: `Of the ${like} in ${a.name} that finished here in the last ${FLOW_WINDOW_DAYS} days, 85 percent took ${days} or less from start to done. ${n === 1 ? 'This one has' : 'These have'} taken longer. Finish ${n === 1 ? 'it' : 'each one'}, split it, clear what is in its way, or drop it.`,
         severity: 'low' as const,
         evidence: [
           ...a.items.slice(0, NAMED_MAX).map((x) => ({ line: `${x.key} began ${x.began} and passed ${days} on ${x.passed}`, address: `${x.key}#history` })),

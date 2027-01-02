@@ -33,8 +33,8 @@ Under each button are a few words that say what happens to the work.
 
 ## Answer a question
 
-1. Read **What led here** and **Why now**.
-2. Press an answer. **Recommended** marks the one the asker would pick, and the green line says why.
+1. Read the title and the words under it. They say what is wrong and what is asked.
+2. Press an answer. **Recommended** marks the one the asker would pick, and says why.
 3. If none fits, write your own in the box and press **Send**. You can add a picture.
 
 ![A question with three answers to pick from](pictures/inbox-answer.webp)

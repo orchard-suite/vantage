@@ -37,6 +37,8 @@ const PACKAGES: Readonly<Record<string, string>> = {
 };
 
 const HOME = join(homedir(), '.cache', 'vantage', 'test-postgres');
+/** Where servers keep their files. A server runs at the speed of whoever started it, so a run that must not wait on a slowed one names a folder of its own. Keep it short: a socket's path has a limit. */
+const SERVERS = process.env['VANTAGE_TEST_POSTGRES'] ?? HOME;
 /** What each server is started with. No test's database outlives a run, so nothing waits for the disk. */
 const SETTINGS = {
   listen_addresses: '',
@@ -74,7 +76,7 @@ function readBoot(): string {
   // On a busy machine Bun now and then hands back nothing of what a short program printed. A run that took nothing for the id would use a server of its own.
   for (let tries = 0; tries < 50; tries++) {
     const boot = read();
-    if (/^[0-9a-f-]{36}$/i.test(boot)) return join(HOME, `boot-${createHash('sha256').update(`${VERSION} ${boot}`).digest('hex').slice(0, 12)}`);
+    if (/^[0-9a-f-]{36}$/i.test(boot)) return join(SERVERS, `boot-${createHash('sha256').update(`${VERSION} ${boot}`).digest('hex').slice(0, 12)}`);
   }
   throw new Error('this machine did not say which start it is on, so the tests cannot find their Postgres');
 }
@@ -158,7 +160,7 @@ async function start(): Promise<void> {
     if (made.exitCode !== 0) throw new Error(`the tests' Postgres could not make its files: ${made.stderr.toString()}`);
     moveInto(part, data);
     rmSync(part, { recursive: true, force: true });
-    for (const old of readdirSync(HOME)) if (old.startsWith('boot-') && join(HOME, old) !== dir && !serves(join(HOME, old))) rmSync(join(HOME, old), { recursive: true, force: true });
+    for (const old of readdirSync(SERVERS)) if (old.startsWith('boot-') && join(SERVERS, old) !== dir && !serves(join(SERVERS, old))) rmSync(join(SERVERS, old), { recursive: true, force: true });
   }
   const log = openSync(join(dir, 'log'), 'a');
   const settings = Object.entries({ ...SETTINGS, unix_socket_directories: dir }).flatMap(([k, v]) => ['-c', `${k}=${v}`]);

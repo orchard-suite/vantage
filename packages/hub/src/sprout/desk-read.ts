@@ -8,6 +8,7 @@
  * pick. The call is metered to the person against their limits, and the
  * cards past the read's cost limit go unread.
  */
+import { opensWith } from '../tracking/card-box.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -84,7 +85,7 @@ export function cardText(n: number, s: Stage, options: readonly string[]): strin
   const lines = [`## Card ${n}: ${s.ask}`, `${r.key}: ${oneLine(r.title)}`, `From ${said(r.who)}; ${r.what}; ${r.where}; waiting since ${r.at.slice(0, 10)}.`];
   if ('item' in s && s.item) lines.push(`The item is ${s.item.state}${s.item.owner ? `, owned by ${s.item.owner}` : ''}.${s.item.excerpt ? ` ${s.item.excerpt}` : ''}`);
   if (s.form === 'question') {
-    lines.push(`The question: ${s.card.header}.${s.card.why ? ` Why now: ${s.card.why}` : ''}`, oneLine(s.card.text).slice(0, 1200));
+    lines.push(`The question: ${s.card.header}.${opensWith(s.card) ? ` ${opensWith(s.card)}` : ''}`, oneLine(s.card.text).slice(0, 1200));
     for (const c of s.card.choices) lines.push(`- ${c.label}${c.line ? `: ${c.line}` : ''}${c.pick ? ` (the asker's pick${c.because ? `, because ${c.because}` : ''})` : ''}`);
   }
   if (s.form === 'proposal') lines.push(`Its reason: ${oneLine(s.reason)}`, ...s.cards.slice(0, 8).map((c) => `- ${c.title}${c.field ? `: ${c.field} ${c.from ?? ''} to ${c.to ?? ''}` : ''}`));

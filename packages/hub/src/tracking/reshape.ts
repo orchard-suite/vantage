@@ -10,7 +10,9 @@
  */
 import { mint } from './codes.ts';
 import { tooLong, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
+import { withSwaps } from '../writing/body-door.ts';
 import { keepTitles } from '../writing/title.ts';
+import { bothRead, plainBodies } from './put-words.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -118,8 +120,8 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
   closePath(def, s, act.do === 'merge');
   if (act.do === 'split') {
     if (act.into.length < 2 || act.into.length > SPLIT_MAX) throw badRequest(`a split makes 2 to ${SPLIT_MAX} items`);
-    const titled = await keepTitles(ctx, p, act.into.map((x) => x.title), shapeOfKind(f.kind.definition), act.into.map((x) => x.body));
-    const into = act.into.map((x, i) => ({ ...x, title: titled.titles[i] ?? x.title }));
+    const [titled, texts] = await bothRead(keepTitles(ctx, p, act.into.map((x) => x.title), shapeOfKind(f.kind.definition), act.into.map((x) => x.body)), plainBodies(ctx, p, act.into));
+    const into = act.into.map((x, i) => ({ ...x, title: titled.titles[i] ?? x.title, ...(texts[i]!.swaps.length ? { body: withSwaps(x.body ?? '', texts[i]!.swaps) } : {}) }));
     const links: ItemLink[][] = [];
     for (const piece of into) {
       if (!piece.title.trim()) throw badRequest(`each piece has a title; ${WRITTEN_TITLE_RULE}`);
@@ -134,7 +136,7 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
       }
       links.push(kept);
     }
-    return { ...base, act: { ...act, into }, said: titled.said, also: [], links, kind: { row: f.kind, members, at: { scope: s.scope, steward: s.owner } } };
+    return { ...base, act: { ...act, into }, said: `${titled.said}${texts.map((t) => t.said).join('')}`, also: [], links, kind: { row: f.kind, members, at: { scope: s.scope, steward: s.owner } } };
   }
   const kept = await findItem(ctx, p, act.into);
   if (kept.item.id === s.id) throw badRequest(`${s.key} cannot merge into itself; into names the item that takes it in`);

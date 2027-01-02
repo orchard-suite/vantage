@@ -34,7 +34,7 @@ describe('roadmap health', () => {
     const found = waitOrder.detect(f);
     expect(found.map((x) => x.subject)).toEqual(['PLAN-7 holds work up', 'PLAN-4 holds work up']);
     expect(found.map((x) => x.title)).toEqual(['PLAN-7 is planned too late for the 2 items that wait on it', 'PLAN-4 is planned too late for the item that waits on it']);
-    expect(found[0]!.lead).toBe('They cannot start before PLAN-7. Add PLAN-7 to the running plan they are in, or take them out of their plan.');
+    expect(found[0]!.lead).toBe('The items that wait cannot start before this one is done. Put this one in the running plan they are in, or take them out of that plan.');
   });
 
   test('wait-broken: a loop of waits is one finding, and a wait on a dropped item is another', () => {
@@ -55,7 +55,7 @@ describe('roadmap health', () => {
 
   test('seamless-record: a record filed since the spine that sits on no seam', () => {
     const [x] = seamlessRecord.detect(facts({ seamless: [{ record: 'SHOP-3009', title: 'Buttons are green', status: 'accepted', scope: 'payments', decided: '2026-12-02', spine: 'shop/spine' }] }));
-    expect(x).toMatchObject({ subject: 'SHOP-3009', title: "SHOP-3009 is cited nowhere in the program's design" });
+    expect(x).toMatchObject({ subject: 'SHOP-3009', title: 'Nothing in its program points to the decision SHOP-3009' });
     expect(x!.evidence[1]!.address).toBe('shop/spine');
   });
 });

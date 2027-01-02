@@ -2,13 +2,11 @@
  * A card's way out that is not an answer (VAN-0014 points 6 and 7):
  * Explain, one press, in place. The other two ways are an answer, on the
  * item's own routes, and a conversation, which the page opens with Sprout;
- * leaving a card for one is counted here (point 9). The daily cold reader
- * reads the cards agents wrote through it too (point 5).
+ * leaving a card for one is counted here (point 9).
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
-import { dayCards, keepRead } from '../desk/cold-cards.ts';
 import { explain, explainedOn, leftForTalk } from '../desk/explain.ts';
 import { backlogCounts } from '../desk/title-pass.ts';
 import { requirePlatform } from '../roles.ts';
@@ -45,14 +43,6 @@ export function cardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   });
   app.post('/cards/:item/back', async (c) => {
     await leftForTalk(ctx, principal(c), c.req.param('item'), (await body(c, CardBody)).card);
-    return c.body(null, 204);
-  });
-  reg.add({ method: 'get', path: '/cards/unread', summary: "The open cards agents wrote that the daily cold reader has not read (VAN-0014 point 5), oldest first, each as the plain facts its reader sees. For the eval run; a platform admin's call", tag: 'cards', auth: 'user', responses: { '200': 'cards: item, card, text' } });
-  app.get('/cards/unread', async (c) => c.json({ cards: await dayCards(ctx, principal(c)) }));
-  const ReadBody = z.object({ card: z.string().min(1).max(600), pass: z.boolean(), why: z.string().max(4_000) }).strict();
-  reg.add({ method: 'post', path: '/cards/:item/read', summary: "Keeps the cold reader's verdict on a card. A card that fails is a miss against whoever wrote it (VAN-0014 points 5 and 9). A card is read once: a second verdict changes nothing. A platform admin's call", tag: 'cards', params: ['item'], body: { card: 'the card, by its id', pass: 'whether the reader could act on it', why: "the judge's reason" }, auth: 'user', responses: { '204': 'kept', '409': 'the item no longer shows this card' } });
-  app.post('/cards/:item/read', async (c) => {
-    await keepRead(ctx, principal(c), c.req.param('item'), await body(c, ReadBody));
     return c.body(null, 204);
   });
   reg.add({ method: 'get', path: '/admin/title-judge', summary: "The title judge (VAN-0023): whether it reads every title an agent writes, the model it reads with and the one that writes a title again, whether the hub can reach a model, and how far the rewording of every title has gone. A platform admin's call", tag: 'admin', auth: 'admin', responses: { '200': 'setting, model, writer, reachable, reworded, left' } });
