@@ -80,7 +80,7 @@ export async function checkpointPart(ctx: AppContext, p: Principal, f: Found, ch
   if (!isGoal(f.kind.definition)) throw badRequest(`${s.key} is not a goal; only a goal has #checkpoint`);
   const owner = s.owner?.kind === 'user' ? s.owner.id : undefined;
   if (!owner) throw badRequest(`${s.key} is owned by ${s.owner ? 'a team' : 'no one'}, and a checkpoint is one person's review; it keeps none`);
-  if (!(await readsCheckpoints(ctx.dbRead, p, owner))) throw forbidden(`${s.key}'s checkpoints are read by its owner and their manager, and nobody else`);
+  if (!(await readsCheckpoints(ctx.dbRead, p, owner))) throw forbidden(`${s.key}'s checkpoints are shared with its owner and their manager`);
   const today = dayOf();
   const year = round ? roundYear(round) : (yearOf(s.labels) ?? Number(today.slice(0, 4)));
   const list = await checkpointsFor(ctx.dbRead, p.orgId, owner, year, f.kind.definition);

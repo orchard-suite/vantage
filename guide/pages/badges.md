@@ -185,15 +185,15 @@ To change it, open **Preferences**, then **Notifications**, and go to **New badg
 | Your office, who you report to, and who reports to you | Everyone in your organization, on your profile |
 | What you work on, and what you did lately | Each person sees only the lines they may open |
 | The badges you hold | Everyone, from the day you earn them, less any you keep to yourself |
-| Your counts, your progress, and your year | Only you |
+| Your counts, your progress, and your year | You, on your own page |
 
 To check it, press **See it as others do** on your profile.
 
 To keep a badge to yourself, press **Choose badges**, then **Keep some to yourself**. You can press one badge, or keep all of them.
 
-The part that only you see is at the foot of your profile. It has the badges closest to you, your year in numbers, and the features that you have not tried yet.
+**Your own part** is at the foot of your profile. It has the badges closest to you, your year in numbers, and the features that you have not tried yet.
 
-![The part of a profile that only its owner sees](pictures/badge-own.webp)
+![Your own part of your profile](pictures/badge-own.webp)
 
 ## Take a quiz {#quizzes}
 

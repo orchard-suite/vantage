@@ -19,7 +19,7 @@ function holdsSection(holds: RecordsText['holds'], platform: boolean, name: Read
   const rows = platform
     ? holds.map((h, i) => row(`${h.person ? (name.get(h.person) ?? h.person) : 'Everyone'}${span(h)}`, h.why, { kind: 'call', label: 'Take it off', method: 'PATCH', url: SETTINGS, body: setting('records.holds', holds.filter((_, x) => x !== i)), confirm: 'Take this hold off? What it kept is deleted when its days are over.' }))
     : [];
-  return section('holds', 'Holds', rows.length ? rows : [{ kind: 'words', text: holds.length ? `${count(holds.length)} ${holds.length === 1 ? 'hold' : 'holds'}. Only a Platform admin sees whose.` : 'None. A hold keeps conversations from being deleted, for a matter you name.', quiet: true }], {
+  return section('holds', 'Holds', rows.length ? rows : [{ kind: 'words', text: holds.length ? `${count(holds.length)} ${holds.length === 1 ? 'hold' : 'holds'}.` : 'None. A hold keeps conversations from being deleted, for a matter you name.', quiet: true }], {
     says: 'Nothing a hold covers is deleted until you take the hold off.',
     acts: when<Act>(platform, {
       kind: 'form',

@@ -109,7 +109,7 @@ export function useMailing(at: NotePlace, first: readonly string[] = [], start =
             <option key={p.id} value={p.label} />
           ))}
         </datalist>
-        <small id={`${id}-says`}>They get your words and the request&apos;s title. What they answer comes back here, and the asker sees none of it.</small>
+        <small id={`${id}-says`}>They get your words and the request&apos;s title. What they answer comes back here, as a note for the team.</small>
       </div>
     ),
   };

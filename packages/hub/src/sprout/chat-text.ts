@@ -50,7 +50,7 @@ export const chatAddress = (id: string): string => `${CHATS}/${id}`;
 /** The caller as the owner of chats: a person, or their own agent; never one who views as them, a connector, a module, or a job at work by itself. */
 export async function ownerOf(ctx: AppContext, p: Principal): Promise<Owner> {
   if (p.viewAs) throw forbidden("a person's chats are their own; viewing as them does not open them");
-  if (p.connector || p.module || p.mirror || p.token?.kind === 'automation') throw forbidden('chats belong to people, and only a person and their own agents read them');
+  if (p.connector || p.module || p.mirror || p.token?.kind === 'automation') throw forbidden('a chat belongs to its person, and is read by them and their own agents');
   const o = { orgId: p.orgId, userId: p.userId };
   if (p.conversation && (await ownConversation(ctx.db, o, p.conversation).catch(() => undefined))?.job_run) throw forbidden("a job's run works by itself, and does not read or message its person's chats");
   return o;
